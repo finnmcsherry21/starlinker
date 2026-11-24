@@ -58,6 +58,32 @@ export function sigmaForCpk(mean: number, usl: number, lsl: number, target: numb
   return room / (3 * cpk)
 }
 
+const XBAR = {
+  2: { a2: 1.88, d4: 3.267 },
+  3: { a2: 1.023, d4: 2.574 },
+  4: { a2: 0.729, d4: 2.282 },
+  5: { a2: 0.577, d4: 2.114 },
+} as const
+
+/** X̄-R limits. Subgroups share one size from 2 to 5. Constants are the usual control-chart factors. */
+export function xbarR(subgroups: number[][]): { xbar: number; rbar: number; ucl: number; lcl: number; uclR: number } {
+  if (subgroups.length < 2) throw new Error('Need at least two subgroups.')
+  const size = subgroups[0]?.length ?? 0
+  const factors = XBAR[size as 2 | 3 | 4 | 5]
+  if (!factors) throw new Error('Subgroup size must be 2, 3, 4, or 5.')
+  const means: number[] = []
+  const ranges: number[] = []
+  for (const group of subgroups) {
+    if (group.length !== size) throw new Error('Every subgroup needs the same count.')
+    const values = group.map((value, index) => requireFinite(`Point ${index + 1}`, value))
+    means.push(values.reduce((sum, value) => sum + value, 0) / size)
+    ranges.push(Math.max(...values) - Math.min(...values))
+  }
+  const xbar = means.reduce((sum, value) => sum + value, 0) / means.length
+  const rbar = ranges.reduce((sum, value) => sum + value, 0) / ranges.length
+  return { xbar, rbar, ucl: xbar + factors.a2 * rbar, lcl: xbar - factors.a2 * rbar, uclR: factors.d4 * rbar }
+}
+
 export function parseMeasurements(text: string): number[] {
   const tokens = text.split(/[\s,;]+/).map((token) => token.trim()).filter(Boolean)
   if (tokens.length === 0) throw new Error('Paste at least two measurements.')

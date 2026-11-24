@@ -10,6 +10,7 @@ import { BallscrewCalc, BearingCalc } from '@/modules/calculators/LifeCalcs'
 import { MotorCalc } from '@/modules/calculators/MotorCalc'
 import { AirCalc, BudgetCalc, FixtureCalc, HertzCalc, PlateCalc, SafetyCalc, VacuumCalc } from '@/modules/calculators/PlantCalcs'
 import { PneumaticCalc } from '@/modules/calculators/PneumaticCalc'
+import { CabinetCalc, CarrierCalc, CliCalc, DoeCalc, FractureCalc, FrameCalc, MechanismCalc, MohrCalc, PipingCalc, PokaCalc, PpapCalc, RobotCalc, SmedCalc, StockCalc, WeibullCalc, WorksheetCalc } from '@/modules/calculators/GapCalcs'
 import { BalanceCalc, CostCalc, DriveCalc, FinishCalc, FrequencyCalc, GageCalc, GdtCalc, NioshCalc } from '@/modules/calculators/QualityCalcs'
 import { SectionCalc } from '@/modules/calculators/SectionCalc'
 import { SpringCalc } from '@/modules/calculators/SpringCalc'
@@ -50,4 +51,20 @@ export const CALCULATOR_VIEWS: Record<CalculatorId, () => ReactElement> = {
   gage: GageCalc,
   finish: FinishCalc,
   gdt: GdtCalc,
+  mohr: MohrCalc,
+  frame: FrameCalc,
+  fracture: FractureCalc,
+  stock: StockCalc,
+  worksheets: WorksheetCalc,
+  mechanisms: MechanismCalc,
+  robot: RobotCalc,
+  carrier: CarrierCalc,
+  piping: PipingCalc,
+  cabinet: CabinetCalc,
+  poka: PokaCalc,
+  cli: CliCalc,
+  weibull: WeibullCalc,
+  doe: DoeCalc,
+  smed: SmedCalc,
+  ppap: PpapCalc,
 }

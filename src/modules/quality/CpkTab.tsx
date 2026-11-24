@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Empty, Page } from '@/components/Page'
 import { Callout, LimitBadge, limitTone } from '@/components/Readout'
 import { Button, Input } from '@/components/ui'
-import { capability, parseMeasurements, sigmaForCpk } from '@/lib/machine/spc'
+import { capability, parseMeasurements, sigmaForCpk, xbarR } from '@/lib/machine/spc'
 import type { CpkStudy } from '@/lib/storage'
 import { parseLooseNumber } from '@/lib/validate'
 import { useApp } from '@/state/useApp'
@@ -53,6 +53,16 @@ function StudyForm({
   stacks: { id: string; name: string }[]
   onChange: (study: CpkStudy) => void
 }) {
+  const [groups, setGroups] = useState('1, 3\n2, 2')
+  const chart = useMemo(() => {
+    try {
+      const subgroups = groups.split('\n').map((line) => line.split(/[,\s]+/).filter(Boolean).map(Number)).filter((row) => row.length)
+      if (subgroups.length < 2) return null
+      return xbarR(subgroups)
+    } catch {
+      return null
+    }
+  }, [groups])
   const result = useMemo(() => {
     try {
       const values = parseMeasurements(study.csv)
@@ -113,6 +123,10 @@ function StudyForm({
         />
       ) : null}
       {result.ok ? result.stats.warnings.map((warning) => <Callout key={warning}>{warning}</Callout>) : null}
+      <label className="block text-sm">Subgroups for an X̄-R chart, one line each
+        <textarea className="mt-1 min-h-20 w-full rounded-md border border-line bg-panel px-2 py-1 font-mono text-sm" value={groups} onChange={(event) => setGroups(event.target.value)} />
+      </label>
+      {chart ? <p className="text-sm">X̄ {chart.xbar.toFixed(3)} · UCL {chart.ucl.toFixed(3)} · LCL {chart.lcl.toFixed(3)} · R̄ {chart.rbar.toFixed(3)}</p> : <p className="text-sm text-muted">Subgroups need two to five points each, and at least two lines.</p>}
       <p className="text-xs text-muted">
         NIST process capability:{' '}
         <a className="text-accent-2 underline-offset-2 hover:underline" href="https://www.itl.nist.gov/div898/handbook/pmc/section1/pmc16.htm" target="_blank" rel="noreferrer">handbook chapter</a>.

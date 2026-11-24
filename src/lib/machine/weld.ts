@@ -11,6 +11,12 @@ export function filletThroat(leg: number): number {
   return 0.707 * positive('Weld leg', leg)
 }
 
+/** Triangular fillet cross-section, times length, times the number of welds. */
+export function filletVolume(leg: number, length: number, count = 1): number {
+  const welds = requireFinite('Weld count', count, { min: 1, integer: true })
+  return welds * (positive('Weld leg', leg) ** 2 / 2) * positive('Weld length', length)
+}
+
 export function filletShear(force: number, leg: number, length: number): { throat: number; shear: number } {
   const throat = filletThroat(leg)
   const span = positive('Weld length', length)

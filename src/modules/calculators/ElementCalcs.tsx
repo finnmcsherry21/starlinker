@@ -14,7 +14,7 @@ import {
 } from '@/lib/machine/concentration'
 import { UNC_TAP_DRILLS, boltPattern, metricTapDrill } from '@/lib/machine/pattern'
 import { keyStress, shaftFatigue, solveShaftDiameter, type FatigueCriterion, type Reliability, type SurfaceFinish } from '@/lib/machine/shaft'
-import { adhesiveShear, bracketWeld, filletShear } from '@/lib/machine/weld'
+import { adhesiveShear, bracketWeld, filletShear, filletVolume } from '@/lib/machine/weld'
 import { attempt, read } from '@/modules/calculators/read'
 
 const SHAFT: Record<string, string> = {
@@ -284,7 +284,8 @@ export function WeldCalc() {
         const allowable = read(values, 'allowable', 'pressure', 'Weld allowable')
         const adhesive = adhesiveShear(force, read(values, 'width', 'length', 'Width'), read(values, 'overlap', 'length', 'Overlap'))
         const adhesiveAllow = read(values, 'adhesiveAllow', 'pressure', 'Adhesive allowable')
-        return { shear, allowable, throat: line.throat, adhesive, adhesiveAllow, fillet }
+        const volume = filletVolume(leg, length, values.mode === 'bracket' ? 2 : 1)
+        return { shear, allowable, throat: line.throat, adhesive, adhesiveAllow, fillet, volume }
       }),
     [values],
   )
@@ -308,6 +309,7 @@ export function WeldCalc() {
           <>
             <WeldSketch />
             <Quantity label="Throat" value={result.value.throat} dimension="length" />
+            <p className="border-b border-line py-2.5 text-sm">Weld metal <span className="num">{(result.value.volume * 1e9).toFixed(1)} mm³</span></p>
             <Quantity label="Weld shear" value={result.value.shear} dimension="pressure" />
             <LimitBadge
               tone={limitTone(result.value.allowable, result.value.shear)}

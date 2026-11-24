@@ -32,6 +32,8 @@ export function StackTab() {
         name: row.name || 'Contributor',
         nominal: parseLooseNumber(row.nominal, `${row.name || 'Contributor'} nominal`),
         tolerance: parseLooseNumber(row.tolerance, `${row.name || 'Contributor'} tolerance`),
+        plus: row.plus?.trim() ? parseLooseNumber(row.plus, `${row.name || 'Contributor'} plus`) : undefined,
+        minus: row.minus?.trim() ? parseLooseNumber(row.minus, `${row.name || 'Contributor'} minus`) : undefined,
         direction: row.direction === '-1' ? -1 : 1,
       })))
     } catch (caught) {
@@ -110,6 +112,8 @@ export function StackTab() {
                   <th className="px-2 py-2">Contributor</th>
                   <th className="px-2 py-2">Nominal</th>
                   <th className="px-2 py-2">± tolerance</th>
+                  <th className="px-2 py-2">Plus, if different</th>
+                  <th className="px-2 py-2">Minus, if different</th>
                   <th className="px-2 py-2">Direction</th>
                   <th className="px-2 py-2" />
                 </tr>
@@ -120,6 +124,8 @@ export function StackTab() {
                     <td className="px-2 py-1"><Input aria-label="Contributor name" value={row.name} onChange={(event) => save(patchRow(study, row.id, { name: event.target.value }))} /></td>
                     <td className="px-2 py-1"><Input aria-label="Nominal" value={row.nominal} onChange={(event) => save(patchRow(study, row.id, { nominal: event.target.value }))} /></td>
                     <td className="px-2 py-1"><Input aria-label="Tolerance" value={row.tolerance} onChange={(event) => save(patchRow(study, row.id, { tolerance: event.target.value }))} /></td>
+                    <td className="px-2 py-1"><Input aria-label="Plus tolerance" value={row.plus ?? ''} onChange={(event) => save(patchRow(study, row.id, { plus: event.target.value }))} /></td>
+                    <td className="px-2 py-1"><Input aria-label="Minus tolerance" value={row.minus ?? ''} onChange={(event) => save(patchRow(study, row.id, { minus: event.target.value }))} /></td>
                     <td className="px-2 py-1">
                       <select aria-label="Direction" className="h-9 rounded-md border border-line bg-panel px-2" value={row.direction} onChange={(event) => save(patchRow(study, row.id, { direction: event.target.value === '-1' ? '-1' : '1' }))}>
                         <option value="1">Adds</option>

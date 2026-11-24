@@ -34,7 +34,7 @@ export type StackStudy = {
   assumedCpk: number
   cpkStudyId: string
   fmeaId: string
-  rows: { id: string; name: string; nominal: string; tolerance: string; direction: '1' | '-1' }[]
+  rows: { id: string; name: string; nominal: string; tolerance: string; plus?: string; minus?: string; direction: '1' | '-1' }[]
 }
 
 export type CpkStudy = {
@@ -329,6 +329,8 @@ function asStack(value: unknown): StackStudy | null {
           name: text(row.name, 120),
           nominal: text(row.nominal, 40),
           tolerance: text(row.tolerance, 40),
+          plus: text(row.plus, 40),
+          minus: text(row.minus, 40),
           direction: row.direction === '-1' ? '-1' as const : '1' as const,
         }]
       })

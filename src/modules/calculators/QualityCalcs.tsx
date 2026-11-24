@@ -99,13 +99,15 @@ export function BalanceCalc() {
     () =>
       attempt(() => {
         const tasks = values.tasks.split('\n').map((line) => line.trim()).filter(Boolean).map((line) => {
-          const match = line.match(/^(.*?)(-?\d+(?:\.\d+)?)\s*$/)
+          const match = line.match(/^(.*?)(-?\d+(?:\.\d+)?)(?:\s+(va|nva))?\s*$/i)
           if (!match) throw new Error(`Use "name seconds" on each line. Could not read "${line}".`)
-          return { name: match[1].trim() || 'Task', seconds: Number(match[2]) }
+          return { name: match[1].trim() || 'Task', seconds: Number(match[2]), kind: match[3]?.toLowerCase() === 'nva' ? 'nva' as const : 'va' as const }
         })
         const line = lineBalance(tasks, read(values, 'takt', 'time', 'Takt'))
         const target = read(values, 'target', 'dimensionless', 'Efficiency target')
-        return { line, target }
+        const valueAdd = tasks.filter((task) => task.kind === 'va').reduce((sum, task) => sum + task.seconds, 0)
+        const waste = tasks.filter((task) => task.kind === 'nva').reduce((sum, task) => sum + task.seconds, 0)
+        return { line, target, valueAdd, waste, total: valueAdd + waste }
       }),
     [values],
   )
@@ -129,6 +131,12 @@ export function BalanceCalc() {
             {result.value.line.stations.map((station, index) => (
               <p key={station.tasks.map((task) => task.name).join('-')} className="text-xs text-muted">Station {index + 1}: {station.tasks.map((task) => task.name).join(', ')} ({station.seconds.toFixed(1)} s)</p>
             ))}
+            {result.value.total > 0 ? (
+              <div className="flex h-3 overflow-hidden rounded-full bg-fail/40" title="Green is value-add, the rest is waste">
+                <div className="bg-pass" style={{ width: `${(result.value.valueAdd / result.value.total) * 100}%` }} />
+              </div>
+            ) : null}
+            <p className="text-xs text-muted">Value-add {result.value.valueAdd.toFixed(0)} s · waste {result.value.waste.toFixed(0)} s. End a line with nva to count it as waste.</p>
             <LimitBadge
               tone={result.value.line.overTakt.length ? 'fail' : result.value.line.efficiency >= result.value.target ? 'pass' : 'fail'}
               word="Balance"
@@ -144,7 +152,7 @@ export function BalanceCalc() {
         <UnitField label="Takt" dimension="time" value={values.takt} onChange={(value) => set('takt', value)} />
         <UnitField label="Efficiency target" dimension="dimensionless" value={values.target} onChange={(value) => set('target', value)} />
       </div>
-      <label className="block text-sm">Tasks, one per line, name then seconds
+      <label className="block text-sm">Tasks, one per line: name, seconds, optional nva
         <textarea className="mt-1 min-h-28 w-full rounded-md border border-line bg-panel px-2 py-1 font-mono text-sm" value={values.tasks} onChange={(event) => set('tasks', event.target.value)} />
       </label>
     </CalculatorShell>
@@ -373,7 +381,8 @@ export function FinishCalc() {
           <p className="text-sm">{band.process}</p>
           <p className="num text-lg">{band.band}</p>
           <LimitBadge tone="na" word="Shop band" detail="Typical range only. There is no pass line on this page." />
-          <Callout>A fixture steel that still machines well is often below the low 30s HRC. A case-hardened wear face is often in the 50s or 60s HRC. Do not convert HRC to HB with this tool.</Callout>
+          <Callout>Ra 3.2 is often a careful mill. Ra 0.8 usually means a grind. Ra 0.2 is a process change, not a note on the same setup. Rz is not a fixed multiple of Ra.</Callout>
+          <Callout>A fixture steel that still machines well is often below the low 30s HRC. A case-hardened wear face is often in the 50s or 60s HRC. Convert scales in ASTM E140 for that alloy. This page does not.</Callout>
         </>
       }
     >

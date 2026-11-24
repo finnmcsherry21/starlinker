@@ -330,4 +330,84 @@ export const CALC_BRIEFS: Record<string, CalcBrief> = {
     reference: [{ source: 'SDOF √(k/m) / 2π, and the standard beam frequency coefficients.' }],
     validation: 'Checked against √(k/m) for a unit mass on a 1000 N/m spring.',
   },
+  mohr: {
+    instructions: ['Enter the plane-stress components. Tension is positive.', 'The circle radius is the distance from the average normal stress to either principal stress.'],
+    reference: [{ source: 'Plane-stress transformation. Mohr’s circle is the picture of that algebra.' }],
+    validation: '80 MPa, 20 MPa, and 30 MPa of shear put the principals 42.4 MPa either side of 50 MPa.',
+  },
+  frame: {
+    instructions: ['The root is fixed. The load is vertical at the free end.', 'Compare the element to PL³/3EI, which is printed beside it.'],
+    reference: [{ source: 'Euler-Bernoulli beam element, three degrees of freedom per node.' }],
+    validation: 'A 2 m element at 200 GPa and I of 1e-6 m⁴ under 500 N matches PL³/3EI.',
+  },
+  fracture: {
+    instructions: ['Enter the stress range and the crack depth.', 'Paris C and m come from the material data you trust. This page does not supply them.'],
+    reference: [{ source: 'Edge-crack K_I with the 1.12 free-surface factor, and Paris da/dN = C (ΔK)^m.' }],
+    validation: 'K_I matches 1.12 σ √(πa). One Paris step grows the crack by C (ΔK)^m times the cycles in the step.',
+  },
+  stock: {
+    instructions: ['Outside width, outside height, and wall. The hole is centered.', 'Use a preset or type a size. Then take I into the beam calculator.'],
+    reference: [{ source: 'Sharp-corner tube formulas. AISC shapes stay in the AISC tables.' }],
+    validation: 'Area of a 40 mm square tube with a 3 mm wall is the outer square minus the inner square.',
+  },
+  worksheets: {
+    instructions: ['The arm is horizontal. Set acceleration to zero for the holding torque.', 'Index time and angle use a triangular move. Turntable adds friction at the rim.', 'Air and electric are energies you already estimated, in joules.'],
+    reference: [{ source: 'Rigid-body torque. Oriental Motor’s mechanism sizers are the place to finish a motor pick.', href: 'https://www.orientalmotor.com/motor-sizing/index.html' }],
+    validation: 'A 2 kg arm, 0.4 m long, with no acceleration, holds at m g L.',
+  },
+  mechanisms: {
+    instructions: ['Read the when, then open the linked calculator for the first number.', 'Write down why you picked it before the review.'],
+    reference: [{ source: 'A short when-to-use list. Not a mechanism catalog.' }],
+    validation: 'No numeric test. The cards only route you to a calculator that has one.',
+  },
+  robot: {
+    instructions: ['Rated payload is taken at the rated reach.', 'If the real tool sits closer in, the moment drops with the reach you enter.'],
+    reference: [{ source: 'Static moment comparison. The robot maker’s payload curve is the authority.' }],
+    validation: '5 kg at 0.8 m against 10 kg at 1 m is a factor of 2.5.',
+  },
+  carrier: {
+    instructions: ['One cable area per line, with units.', '60% is the screening ceiling. A maker may publish a lower fill.'],
+    reference: [{ source: 'Carrier fill fraction. Confirm the opening in the igus or equivalent catalog before you buy.' }],
+    validation: '0.4 of area in a unit opening is a 40% fill.',
+  },
+  piping: {
+    instructions: ['Straight tube only. Add fittings on top.', 'Viscosity is a plain number in Pa·s. 1.8e-5 is room air.'],
+    reference: [{ source: 'Darcy-Weisbach with laminar 64/Re and Swamee-Jain when turbulent.' }],
+    validation: 'A slow, small tube stays laminar and the drop matches f L/D times dynamic pressure.',
+  },
+  cabinet: {
+    instructions: ['Film coefficient is W/m²K, typed as a number. 8 is a free-air starting point.', 'The rise is steady. A fan changes h, which you type.'],
+    reference: [{ source: 'Newton cooling, ΔT = P / (h A).' }],
+    validation: '100 W on 2 m² at 10 W/m²K is a 5 K rise.',
+  },
+  poka: {
+    instructions: ['Write what physically stops the mistake.', 'A sensor sentence does not clear the row.'],
+    reference: [{ source: 'Shingo’s order: make the mistake hard, then detect it.' }],
+    validation: 'The badge passes only when all four mistakes have text.',
+  },
+  cli: {
+    instructions: ['Take each lifting index from the NIOSH calculator.', 'The larger index stays whole. The smaller one is scaled by its share of the lifts.'],
+    reference: [{ source: 'A two-task screening composite. The NIOSH applications manual has the full worksheet.', href: 'https://www.cdc.gov/niosh/ergonomics/about/rnle.html' }],
+    validation: 'Indexes 0.8 and 0.4 at the same frequency give 1.0.',
+  },
+  weibull: {
+    instructions: ['Shape above 1 means wear-out. Shape below 1 means early failures.', 'B10 is the 90% reliability life.'],
+    reference: [{ source: 'Two-parameter Weibull reliability.' }],
+    validation: 'At time zero the reliability is 1. B10 for shape 1 is η times −ln(0.9).',
+  },
+  doe: {
+    instructions: ['Comma-separated readings at the low setting, then at the high setting.', 'The effect is in the same units as the readings.'],
+    reference: [{ source: 'Two-level one-factor effect, high mean minus low mean.' }],
+    validation: 'Readings 1 and 3 against 5 and 7 have an effect of 4.',
+  },
+  smed: {
+    instructions: ['List internal minutes, the ones that stop the machine.', 'The moved time has to be smaller than that internal pile.'],
+    reference: [{ source: 'Shingo single-minute exchange: separate internal and external, then convert internal to external.' }],
+    validation: 'Moving 6 minutes out of a longer internal list saves 6 minutes of stopped time.',
+  },
+  ppap: {
+    instructions: ['Check an element only when the file exists.', 'The buyoff tab holds the measured characteristics. This list does not.'],
+    reference: [{ source: 'A short contents list inspired by the PPAP element names. Not the AIAG manual.' }],
+    validation: 'The badge reaches pass when every box is checked.',
+  },
 }

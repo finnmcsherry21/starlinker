@@ -595,6 +595,13 @@ export function SafetyCalc() {
         </>
       }
     >
+      <ul className="list-disc space-y-1 pl-5 text-sm text-muted">
+        <li>Crushing and shear at the clamp, the nest, and the press.</li>
+        <li>Draw-in at belts, rolls, and the screw.</li>
+        <li>Ejection of a part or a tool.</li>
+        <li>Stored air, springs, and gravity that can move after you think it is off.</li>
+        <li>A lift of the whole machine, which the lug check below only starts.</li>
+      </ul>
       <div className="grid gap-3 sm:grid-cols-2">
         <SelectField label="Severity" value={values.severity} onChange={(value) => set('severity', value)}>
           <option value="S1">S1 slight, normally reversible</option>
