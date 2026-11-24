@@ -163,10 +163,12 @@ export function buildReport(state: Persisted, projectId: string, flags: ReportFl
     })
   }
   if (flags.joints) {
+    const saved = (state.jointPresets ?? []).map((preset) => `${preset.name}: ${preset.summary || 'inputs saved'}`)
+    const body = [...saved, ...joints]
     sections.push({
       id: 'joints',
       title: 'Bolted joints',
-      body: joints.length ? joints : ['No bolted joint is saved in the work library.'],
+      body: body.length ? body : ['No bolted joint is saved in the notebook or the work library.'],
     })
   }
 

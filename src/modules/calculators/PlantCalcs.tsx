@@ -6,7 +6,7 @@ import { AIR_LINKS, SAFETY_LINKS, VendorLinks } from '@/components/VendorLinks'
 import { useDraft } from '@/hooks/useDraft'
 import { airConsumption, cupDiameterForForce, cupsRequired, cyclesForBudget, vacuumGrip } from '@/lib/machine/air'
 import { errorBudget } from '@/lib/machine/budget'
-import { clampForce, diamondLand, hertzSphere, locatingCount, simplySupportedPlate, veeNormal } from '@/lib/machine/fixture'
+import { clampDeflection, clampForce, diamondLand, hertzSphere, locatingCount, simplySupportedPlate, veeNormal } from '@/lib/machine/fixture'
 import { liftingLug, requiredPerformance, type Avoidance, type Frequency, type Severity } from '@/lib/machine/safety'
 import { attempt, read } from '@/modules/calculators/read'
 
@@ -461,7 +461,11 @@ export function FixtureCalc() {
         )
         const available = read(values, 'available', 'force', 'Available clamp')
         const landNow = read(values, 'land', 'length', 'Land width')
-        return { locating, land, landNow, normal, contact, required, available }
+        const span = values.span?.trim() ? read(values, 'span', 'length', 'Span') : 0.08
+        const inertia = values.inertia?.trim() ? read(values, 'inertia', 'secondMoment', 'Inertia') : 1e-8
+        const tolerance = values.tolerance?.trim() ? read(values, 'tolerance', 'length', 'Tolerance') : 0.05e-3
+        const deflection = clampDeflection(available, span, read(values, 'modulus', 'pressure', 'Modulus'), inertia)
+        return { locating, land, landNow, normal, contact, required, available, deflection, tolerance }
       }),
     [values],
   )
@@ -489,7 +493,9 @@ export function FixtureCalc() {
             <Quantity label="Face normal" value={result.value.normal} dimension="force" />
             <Quantity label="Hertz peak" value={result.value.contact.peakPressure} dimension="pressure" />
             <Quantity label="Clamp required" value={result.value.required} dimension="force" />
-            <LimitBadge tone={limitTone(result.value.available, result.value.required)} word="Clamp" detail={`Available clamp against the required force. Target is the process factor ${values.factor}.`} />
+            <LimitBadge tone={limitTone(result.value.available, result.value.required)} word="Clamp" detail={`${result.value.locating.constrained} of 6 degrees of freedom. ${values.mode === 'positive' ? 'The locator takes the cut.' : 'Friction has to hold the cut.'} Target factor ${values.factor}.`} />
+            <Quantity label="Clamp deflection" value={result.value.deflection} dimension="length" note="PL³/3EI" />
+            <LimitBadge tone={limitTone(result.value.tolerance, result.value.deflection)} word="Distortion" detail="Deflection against the locating tolerance. Over the tolerance, the clamp is bending the part." />
           </>
         ) : <Callout tone="warn">{result.error}</Callout>
       }
@@ -513,6 +519,9 @@ export function FixtureCalc() {
         <UnitField label="Friction" dimension="dimensionless" value={values.friction} onChange={(value) => set('friction', value)} />
         <UnitField label="Clamp factor" dimension="dimensionless" value={values.factor} onChange={(value) => set('factor', value)} />
         <UnitField label="Available clamp" dimension="force" value={values.available} onChange={(value) => set('available', value)} />
+        <UnitField label="Part span" dimension="length" value={values.span ?? '80 mm'} onChange={(value) => set('span', value)} />
+        <UnitField label="Part inertia" dimension="secondMoment" value={values.inertia ?? '1e-8 m^4'} onChange={(value) => set('inertia', value)} />
+        <UnitField label="Locating tolerance" dimension="length" value={values.tolerance ?? '0.05 mm'} onChange={(value) => set('tolerance', value)} />
       </div>
     </CalculatorShell>
   )

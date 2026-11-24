@@ -6,6 +6,10 @@ import { SelectField, UnitField } from '@/components/UnitField'
 import { Button, FieldLabel, Input } from '@/components/ui'
 import { useReportValidity } from '@/components/FieldGate'
 import { useDraft } from '@/hooks/useDraft'
+import { deleteJointPreset, duplicateJointPreset, renameJointPreset, saveJointPreset } from '@/lib/joint/presets'
+import { downloadPdf } from '@/lib/reportPdf'
+import type { ReportDocument } from '@/lib/report'
+import { useApp } from '@/state/useApp'
 import { GRADES } from '@/lib/bolts'
 import { jointSummary, type JointResult } from '@/lib/joint/analyze'
 import { INCH_LENGTHS_IN, JOINT_THREADS, METRIC_LENGTHS_MM } from '@/lib/joint/catalog'
@@ -18,6 +22,7 @@ import { parseToSi } from '@/lib/units'
 
 export function JointCalc() {
   const { values, set, replace } = useDraft('joint', ECCENTRIC_EXAMPLE)
+  const { jointPresets, mutate } = useApp()
   const result = useMemo(() => attempt(() => jointFromFields(values)), [values])
   const [library, setLibrary] = useState<LibraryRecord[]>([])
   const [notice, setNotice] = useState<string | null>(null)
@@ -64,12 +69,15 @@ export function JointCalc() {
               </ul>
             ) : null}
             <div className="grid items-start gap-4 lg:grid-cols-[280px_minmax(0,1fr)]">
-              <PatternPlot
-                bolts={result.value.bolts}
-                centroid={{ x: result.value.centroidX, y: result.value.centroidY }}
-                load={values.usePoint === 'yes' && result.ok ? loadPoint(values) : null}
-                criticalId={result.value.criticalId}
-              />
+              <div>
+                <PatternPlot
+                  bolts={result.value.bolts}
+                  centroid={{ x: result.value.centroidX, y: result.value.centroidY }}
+                  load={values.usePoint === 'yes' && result.ok ? loadPoint(values) : null}
+                  criticalId={result.value.criticalId}
+                />
+                <PreloadBand min={result.value.preloadMin} nominal={result.value.preloadNominal} max={result.value.preloadMax} />
+              </div>
               <BoltTable result={result.value} />
             </div>
           </div>
@@ -83,7 +91,52 @@ export function JointCalc() {
         <Button variant="ghost" size="sm" onClick={() => replace(FATIGUE_EXAMPLE)}>
           Fatigue example
         </Button>
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => {
+            if (!result.ok) {
+              setNotice(result.error)
+              return
+            }
+            const document = jointPacket(values.name.trim() || 'Bolted joint', values, summary)
+            downloadPdf(document, `${(values.name || 'joint').replace(/[^\w\- ]+/g, '')}.pdf`).catch((caught: unknown) => {
+              setNotice(caught instanceof Error ? caught.message : 'Could not build the PDF.')
+            })
+          }}
+        >
+          Export PDF
+        </Button>
       </div>
+      <PresetBar
+        presets={jointPresets ?? []}
+        onSave={() => {
+          if (!result.ok) {
+            setNotice(result.error)
+            return
+          }
+          mutate((state) => ({ ...state, jointPresets: saveJointPreset(state.jointPresets, values.name || 'Bolted joint', values, summary) }))
+          setNotice('Saved in the notebook. It is included in the JSON and zip backup.')
+        }}
+        onLoad={(id) => {
+          const preset = jointPresets.find((entry) => entry.id === id)
+          if (!preset) return
+          replace({ ...ECCENTRIC_EXAMPLE, ...preset.inputs, name: preset.name })
+          setNotice(`Loaded “${preset.name}”.`)
+        }}
+        onRename={(id) => {
+          const preset = jointPresets.find((entry) => entry.id === id)
+          const name = preset ? window.prompt('New name', preset.name) : null
+          if (!name) return
+          mutate((state) => ({ ...state, jointPresets: renameJointPreset(state.jointPresets, id, name) }))
+        }}
+        onDuplicate={(id) => mutate((state) => ({ ...state, jointPresets: duplicateJointPreset(state.jointPresets, id) }))}
+        onDelete={(id) => {
+          const preset = jointPresets.find((entry) => entry.id === id)
+          if (!preset || !window.confirm(`Delete “${preset.name}”?`)) return
+          mutate((state) => ({ ...state, jointPresets: deleteJointPreset(state.jointPresets, id) }))
+        }}
+      />
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
           <FieldLabel htmlFor="joint-name">Joint name</FieldLabel>
@@ -247,6 +300,29 @@ export function JointCalc() {
           </div>
         ))}
         <UnitField label="Modulus override" dimension="pressure" value={values.eOverride} onChange={(value) => set('eOverride', value)} optional hint="Blank uses each layer’s own modulus." />
+        <SelectField label="Gasket" value={values.gasket ?? 'no'} onChange={(gasket) => set('gasket', gasket)}>
+          <option value="no">No gasket</option>
+          <option value="yes">Gasket in the stack</option>
+        </SelectField>
+        {values.gasket === 'yes' ? (
+          <>
+            <UnitField label="Gasket thickness" dimension="length" value={values.gasketT ?? '2 mm'} onChange={(value) => set('gasketT', value)} />
+            <UnitField label="Gasket modulus" dimension="pressure" value={values.gasketE ?? '100 MPa'} onChange={(value) => set('gasketE', value)} hint="A compressed sheet is often near 100 MPa to a few GPa. You enter it." />
+            <UnitField label="Gasket expansion" dimension="cte" value={values.gasketA ?? '200 ppm/K'} onChange={(value) => set('gasketA', value)} />
+          </>
+        ) : null}
+        <SelectField label="Shear pins" value={values.dowels ?? 'no'} onChange={(dowels) => set('dowels', dowels)}>
+          <option value="no">Bolts carry the shear</option>
+          <option value="yes">Dowels carry the pattern shear</option>
+        </SelectField>
+        {values.dowels === 'yes' ? (
+          <>
+            <UnitField label="Dowel count" dimension="dimensionless" value={values.dowelN ?? '2'} onChange={(value) => set('dowelN', value)} minimum={1} />
+            <UnitField label="Dowel diameter" dimension="length" value={values.dowelD ?? '8 mm'} onChange={(value) => set('dowelD', value)} />
+            <UnitField label="Bearing thickness" dimension="length" value={values.dowelT ?? '10 mm'} onChange={(value) => set('dowelT', value)} />
+            <UnitField label="Dowel yield" dimension="pressure" value={values.dowelSy ?? '370 MPa'} onChange={(value) => set('dowelSy', value)} />
+          </>
+        ) : null}
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
@@ -283,7 +359,19 @@ export function JointCalc() {
             <UnitField label="Under-head friction" dimension="dimensionless" value={values.muC} onChange={(value) => set('muC', value)} minimum={0} />
           </>
         ) : (
-          <UnitField label="Nut factor K" dimension="dimensionless" value={values.k} onChange={(value) => set('k', value)} minimum={0} hint="T = K F d. Dry steel is often 0.20." />
+          <>
+            <UnitField label="Nut factor K" dimension="dimensionless" value={values.k} onChange={(value) => set('k', value)} minimum={0} hint="T = K F d. Dry steel is often 0.20." />
+            <SelectField label="K range" value={values.kBand ?? 'no'} onChange={(kBand) => set('kBand', kBand)}>
+              <option value="no">Single K</option>
+              <option value="yes">Low and high K</option>
+            </SelectField>
+            {values.kBand === 'yes' ? (
+              <>
+                <UnitField label="Low nut factor" dimension="dimensionless" value={values.kMin ?? '0.15'} onChange={(value) => set('kMin', value)} minimum={0} />
+                <UnitField label="High nut factor" dimension="dimensionless" value={values.kMax ?? '0.25'} onChange={(value) => set('kMax', value)} minimum={0} />
+              </>
+            ) : null}
+          </>
         )}
         <UnitField label="Tightening factor α_A" dimension="dimensionless" value={values.alphaA} onChange={(value) => set('alphaA', value)} minimum={1} hint="VDI 2230. 1 is no scatter. The band sits around the torque." />
         <UnitField label="Embedding" dimension="length" value={values.embed} onChange={(value) => set('embed', value)} hint="A few micrometres is typical. Try 0.005 mm." />
@@ -376,6 +464,13 @@ function Summary({ result }: { result: JointResult }) {
       <Quantity label="Nominal preload" value={result.preloadNominal} dimension="force" />
       <Quantity label="Minimum preload" value={result.preloadMin} dimension="force" note="Separation and slip" />
       <Quantity label="Maximum preload" value={result.preloadMax} dimension="force" note="Bolt stress" />
+      <p className="text-xs text-muted">{result.interaction}</p>
+      {result.dowel ? (
+        <>
+          <Quantity label="Dowel shear" value={result.dowel.shearStress} dimension="pressure" note={`n ${cell(result.dowel.shearFactor)} on 0.577 Sy`} />
+          <Quantity label="Dowel bearing" value={result.dowel.bearingStress} dimension="pressure" note={`n ${cell(result.dowel.bearingFactor)}`} />
+        </>
+      ) : null}
       {bolt ? (
         <>
           <p className="text-sm font-medium">Critical bolt {bolt.id}</p>
@@ -451,13 +546,25 @@ function loadPoint(values: Record<string, string>): { x: number; y: number } | n
   }
 }
 
+function marginTone(margin: number): string {
+  if (!Number.isFinite(margin)) return 'var(--pass)'
+  if (margin >= 0) return 'var(--pass)'
+  if (margin >= -0.1) return 'var(--warn)'
+  return 'var(--fail)'
+}
+
+function worstMargin(bolt: JointResult['bolts'][number]): number {
+  const values = [bolt.yieldMargin, bolt.ultimateMargin, bolt.separationMargin, bolt.slipMargin].filter((value) => Number.isFinite(value))
+  return values.length ? Math.min(...values) : 0
+}
+
 function PatternPlot({
   bolts,
   centroid,
   load,
   criticalId,
 }: {
-  bolts: { id: string; x: number; y: number }[]
+  bolts: JointResult['bolts']
   centroid: { x: number; y: number }
   load: { x: number; y: number } | null
   criticalId: string
@@ -483,14 +590,21 @@ function PatternPlot({
   const sx = (x: number) => ((x - x0) / size) * width
   const sy = (y: number) => width - ((y - y0) / size) * width
   return (
+    <>
     <svg viewBox={`0 0 ${width} ${width}`} className="w-full rounded-lg border border-line bg-panel" role="img" aria-label={`Bolt pattern. Critical bolt ${criticalId}.`}>
       <title>Bolt pattern, centroid, and load point</title>
-      {bolts.map((bolt) => (
-        <g key={bolt.id}>
-          <circle cx={sx(bolt.x)} cy={sy(bolt.y)} r={bolt.id === criticalId ? 9 : 6} fill={bolt.id === criticalId ? 'var(--fail)' : 'var(--accent-2)'} />
-          <text x={sx(bolt.x) + 10} y={sy(bolt.y) + 4} fill="var(--ink)" fontSize="10">{bolt.id}</text>
-        </g>
-      ))}
+      {bolts.map((bolt) => {
+        const margin = worstMargin(bolt)
+        const label = `${bolt.id}, shear ${(bolt.shear / 1000).toFixed(2)} kN, margin ${cell(margin)}`
+        return (
+          <g key={bolt.id} tabIndex={0} role="img" aria-label={label} className="outline-none focus:outline focus:outline-2 focus:outline-offset-2">
+            <title>{label}</title>
+            <circle cx={sx(bolt.x)} cy={sy(bolt.y)} r={bolt.id === criticalId ? 9 : 6} fill={marginTone(margin)} stroke={bolt.id === criticalId ? 'var(--ink)' : 'none'} strokeWidth="1.5" />
+            <text x={sx(bolt.x) + 10} y={sy(bolt.y) - 2} fill="var(--ink)" fontSize="10">{bolt.id}</text>
+            <text x={sx(bolt.x) + 10} y={sy(bolt.y) + 10} fill="var(--muted)" fontSize="9">{(bolt.shear / 1000).toFixed(1)} kN</text>
+          </g>
+        )
+      })}
       <path d={`M ${sx(centroid.x) - 8} ${sy(centroid.y)} H ${sx(centroid.x) + 8} M ${sx(centroid.x)} ${sy(centroid.y) - 8} V ${sy(centroid.y) + 8}`} stroke="var(--ink)" strokeWidth="1.5" />
       <text x={sx(centroid.x) + 8} y={sy(centroid.y) - 8} fill="var(--muted)" fontSize="10">centroid</text>
       {load ? (
@@ -500,7 +614,77 @@ function PatternPlot({
         </g>
       ) : null}
     </svg>
+    <ul className="mt-2 flex flex-wrap gap-3 text-xs text-muted" aria-label="Margin colors">
+      <li><span className="mr-1 inline-block h-2 w-2 rounded-full bg-pass" /> Margin at least 0</li>
+      <li><span className="mr-1 inline-block h-2 w-2 rounded-full bg-warn" /> Within 0.1 under</li>
+      <li><span className="mr-1 inline-block h-2 w-2 rounded-full bg-fail" /> Further under</li>
+    </ul>
+    </>
   )
+}
+
+function PreloadBand({ min, nominal, max }: { min: number; nominal: number; max: number }) {
+  const low = Math.min(min, nominal, max)
+  const high = Math.max(min, nominal, max, low + 1)
+  const pos = (value: number) => ((value - low) / (high - low)) * 100
+  return (
+    <div className="mt-3">
+      <p className="text-xs text-muted">Preload band. Minimum is used for separation and slip. Maximum is used for bolt stress.</p>
+      <div className="relative mt-2 h-3 rounded bg-panel-2" role="img" aria-label={`Preload from ${(min / 1000).toFixed(1)} to ${(max / 1000).toFixed(1)} kilonewtons, nominal ${(nominal / 1000).toFixed(1)}`}>
+        <div className="absolute top-0 h-3 rounded bg-accent/50" style={{ left: `${pos(min)}%`, width: `${Math.max(2, pos(max) - pos(min))}%` }} />
+        <div className="absolute top-0 h-3 w-0.5 bg-ink" style={{ left: `${pos(nominal)}%` }} />
+      </div>
+    </div>
+  )
+}
+
+function PresetBar({
+  presets,
+  onSave,
+  onLoad,
+  onRename,
+  onDuplicate,
+  onDelete,
+}: {
+  presets: { id: string; name: string }[]
+  onSave: () => void
+  onLoad: (id: string) => void
+  onRename: (id: string) => void
+  onDuplicate: (id: string) => void
+  onDelete: (id: string) => void
+}) {
+  const [id, setId] = useState('')
+  return (
+    <div className="space-y-2 rounded-lg border border-line bg-panel-2/60 p-3">
+      <p className="text-sm font-medium">Named joints</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button size="sm" onClick={onSave}>Save preset</Button>
+        <select aria-label="Saved joints" className="h-8 rounded-md border border-line bg-panel px-2 text-sm" value={id} onChange={(event) => setId(event.target.value)}>
+          <option value="">{presets.length ? 'Choose a preset' : 'No presets yet'}</option>
+          {presets.map((preset) => <option key={preset.id} value={preset.id}>{preset.name}</option>)}
+        </select>
+        <Button variant="secondary" size="sm" onClick={() => id && onLoad(id)}>Load</Button>
+        <Button variant="secondary" size="sm" onClick={() => id && onRename(id)}>Rename</Button>
+        <Button variant="secondary" size="sm" onClick={() => id && onDuplicate(id)}>Duplicate</Button>
+        <Button variant="secondary" size="sm" onClick={() => id && onDelete(id)}>Delete</Button>
+      </div>
+    </div>
+  )
+}
+
+function jointPacket(name: string, inputs: Record<string, string>, summary: string): ReportDocument {
+  return {
+    meta: { project: name, author: '', revision: '', date: new Date().toISOString().slice(0, 10), notes: 'First-pass bolted joint. Confirm the fastener specification.' },
+    sections: [
+      { id: 'inputs', title: 'Inputs', body: Object.entries(inputs).filter(([, value]) => value.trim()).map(([key, value]) => `${key}: ${value}`) },
+      { id: 'results', title: 'Results', body: [summary] },
+      { id: 'assumptions', title: 'Assumptions', body: [
+        'Cone stiffness, Shigley Chapter 8. Minimum preload for separation and slip. Maximum preload for bolt stress.',
+        'Interaction (σ/Sy)² + (τ/(Sy/√3))² = 1/n², distortion-energy.',
+        'Nut-factor range and α_A both widen the preload band. The wider end is used.',
+      ] },
+    ],
+  }
 }
 
 function CoordinateField({ value, onChange }: { value: string; onChange: (value: string) => void }) {

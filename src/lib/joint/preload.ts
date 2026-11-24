@@ -41,6 +41,37 @@ export function equivalentNutFactor(input: Omit<Parameters<typeof preloadFromFri
  * Place α_A geometrically about the nominal, then apply embedding (a loss) and the signed thermal change.
  * VDI 2230 defines α_A as F_Mmax / F_Mmin. A value of 1 is perfect tightening.
  */
+/**
+ * For a fixed torque, F = T/(K d). The high nut factor gives the low preload.
+ * Shigley, T = K F d.
+ */
+export function preloadFromNutRange(torque: number, kLow: number, kHigh: number, diameter: number): { min: number; max: number } {
+  if (!(torque > 0) || !(diameter > 0)) throw new Error('Torque and diameter must be positive.')
+  if (!(kLow > 0) || !(kHigh > 0)) throw new Error('Nut factors must be positive.')
+  if (kHigh < kLow) throw new Error('The high nut factor must be at least the low nut factor.')
+  return {
+    min: torque / (kHigh * diameter),
+    max: torque / (kLow * diameter),
+  }
+}
+
+/**
+ * The scatter band is the wider of the nut-factor range and the VDI 2230 α_A band about the nominal.
+ * Embedding is then removed and the signed thermal change is applied to both ends.
+ */
+export function preloadEnvelope(
+  nominal: number,
+  alphaA: number,
+  kRange: { min: number; max: number } | null,
+  embedLoss: number,
+  thermal: number,
+): { min: number; max: number } {
+  const band = preloadBand(nominal, alphaA, 0, 0)
+  const low = kRange ? Math.min(band.min, kRange.min) : band.min
+  const high = kRange ? Math.max(band.max, kRange.max) : band.max
+  return { min: low - embedLoss + thermal, max: high - embedLoss + thermal }
+}
+
 export function preloadBand(nominal: number, alphaA: number, embedLoss: number, thermal: number): { min: number; max: number } {
   if (!(nominal > 0)) throw new Error('Nominal preload must be positive.')
   if (!(alphaA >= 1)) throw new Error('Tightening factor α_A must be at least 1.')

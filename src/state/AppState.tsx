@@ -47,6 +47,7 @@ type AppContextValue = {
   gantt: Persisted['gantt']
   checks: Persisted['checks']
   takt: Persisted['takt']
+  jointPresets: Persisted['jointPresets']
   mutate: (recipe: (current: Persisted) => Persisted) => void
   cloneFrom: (sourceId: string, name: string) => void
   drafts: Record<string, Record<string, string>>
@@ -172,6 +173,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       gantt: state.gantt,
       checks: state.checks,
       takt: state.takt,
+      jointPresets: state.jointPresets,
       mutate,
       cloneFrom: (sourceId, name) => setState((current) => cloneProject(current, sourceId, name)),
       prefill,

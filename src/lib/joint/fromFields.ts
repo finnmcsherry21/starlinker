@@ -86,6 +86,17 @@ export function jointFromFields(values: Record<string, string>): JointResult {
   if (ends >= 1) layers.unshift(washer)
   if (ends === 2) layers.push({ ...washer })
   if (values.joint === 'tapped' && ends === 2) notes.push('A tapped hole does not use a nut-side washer. The extra washer is still in the grip because both ends were selected.')
+  if (values.gasket === 'yes') {
+    layers.splice(Math.max(1, layers.length - 1), 0, {
+      name: 'Gasket',
+      thickness: read(values, 'gasketT', 'length', 'Gasket thickness'),
+      modulus: read(values, 'gasketE', 'pressure', 'Gasket modulus'),
+      yield: 5e6,
+      ultimate: 15e6,
+      alpha: read(values, 'gasketA', 'cte', 'Gasket expansion'),
+    })
+    notes.push('The gasket is in series with the plates. A soft gasket drops km and raises C.')
+  }
 
   const pattern = values.pattern
   const bolts =
@@ -163,6 +174,12 @@ export function jointFromFields(values: Record<string, string>): JointResult {
     bearingYield: structural[0]?.yield ?? bolt.yield,
     endurance: values.enduranceMode === 'entered' ? read(values, 'se', 'pressure', 'Endurance') : null,
     threadCut: values.threadFinish === 'cut',
+    kMin: values.kBand === 'yes' ? read(values, 'kMin', 'dimensionless', 'Low nut factor') : undefined,
+    kMax: values.kBand === 'yes' ? read(values, 'kMax', 'dimensionless', 'High nut factor') : undefined,
+    dowelCount: values.dowels === 'yes' ? whole(read(values, 'dowelN', 'dimensionless', 'Dowel count'), 'Dowel count') : 0,
+    dowelDiameter: values.dowels === 'yes' ? read(values, 'dowelD', 'length', 'Dowel diameter') : undefined,
+    dowelThickness: values.dowels === 'yes' ? read(values, 'dowelT', 'length', 'Dowel bearing thickness') : undefined,
+    dowelYield: values.dowels === 'yes' ? read(values, 'dowelSy', 'pressure', 'Dowel yield') : undefined,
   })
 
   const needed = values.joint === 'tapped' ? grip - (structural[structural.length - 1]?.thickness ?? 0) + read(values, 'engagement', 'length', 'Thread engagement') : grip + 0.8 * diameter

@@ -1,4 +1,5 @@
 import type { CheckMark } from '@/data/checklists'
+import type { JointPreset } from '@/lib/joint/presets'
 import type { CalculatorId } from '@/data/catalog'
 
 export type Project = {
@@ -177,6 +178,8 @@ export type Persisted = {
   takt: TaktRecord[]
   drafts: Record<string, Record<string, string>>
   lastHash: string
+  /** Named bolted-joint setups. They travel with the notebook JSON and the zip. */
+  jointPresets: JointPreset[]
 }
 
 export const STORAGE_KEY = 'bench.v2'
@@ -265,6 +268,7 @@ export function defaultPersisted(): Persisted {
     takt: [],
     drafts: {},
     lastHash: '#/calculators',
+    jointPresets: [],
   }
 }
 
@@ -311,6 +315,24 @@ export function sanitizePersisted(value: unknown): Persisted | null {
     takt: keep(readList(value.takt, asTakt)),
     drafts,
     lastHash: typeof value.lastHash === 'string' ? value.lastHash : '#/calculators',
+    jointPresets: readList(value.jointPresets, asJointPreset),
+  }
+}
+
+function asJointPreset(value: unknown): JointPreset | null {
+  if (!isRecord(value) || typeof value.id !== 'string' || typeof value.name !== 'string') return null
+  const inputs = isRecord(value.inputs) ? value.inputs : null
+  if (!inputs) return null
+  const next: Record<string, string> = {}
+  for (const [key, entry] of Object.entries(inputs)) {
+    if (typeof entry === 'string') next[key] = entry.slice(0, 4000)
+  }
+  return {
+    id: value.id.slice(0, 80),
+    name: value.name.slice(0, 80),
+    inputs: next,
+    summary: typeof value.summary === 'string' ? value.summary.slice(0, 2000) : '',
+    updatedAt: typeof value.updatedAt === 'string' ? value.updatedAt : new Date().toISOString(),
   }
 }
 
@@ -570,6 +592,7 @@ export function mergePersisted(current: Persisted, incoming: Persisted): Persist
     gantt: [...current.gantt, ...retarget(incoming.gantt, idMap)],
     checks: [...current.checks, ...retarget(incoming.checks, idMap)],
     takt: [...current.takt, ...retargetTakt(incoming.takt, idMap)],
+    jointPresets: [...current.jointPresets, ...incoming.jointPresets.filter((preset) => !current.jointPresets.some((entry) => entry.id === preset.id))],
   }
 }
 

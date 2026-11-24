@@ -14,7 +14,7 @@ import {
 } from '@/lib/machine/concentration'
 import { UNC_TAP_DRILLS, boltPattern, metricTapDrill } from '@/lib/machine/pattern'
 import { keyStress, shaftFatigue, solveShaftDiameter, type FatigueCriterion, type Reliability, type SurfaceFinish } from '@/lib/machine/shaft'
-import { adhesiveShear, bracketWeld, filletShear, filletVolume } from '@/lib/machine/weld'
+import { adhesiveShear, bracketWeld, electrodeAllowable, filletCapacity, filletShear, filletVolume, grooveStress, weldFatigueShear } from '@/lib/machine/weld'
 import { attempt, read } from '@/modules/calculators/read'
 
 const SHAFT: Record<string, string> = {
@@ -284,8 +284,14 @@ export function WeldCalc() {
         const allowable = read(values, 'allowable', 'pressure', 'Weld allowable')
         const adhesive = adhesiveShear(force, read(values, 'width', 'length', 'Width'), read(values, 'overlap', 'length', 'Overlap'))
         const adhesiveAllow = read(values, 'adhesiveAllow', 'pressure', 'Adhesive allowable')
-        const volume = filletVolume(leg, length, values.mode === 'bracket' ? 2 : 1)
-        return { shear, allowable, throat: line.throat, adhesive, adhesiveAllow, fillet, volume }
+        const count = values.mode === 'bracket' ? 2 : 1
+        const volume = filletVolume(leg, length, count)
+        const ksi = values.electrode === 'E60' ? 60 : 70
+        const electrode = electrodeAllowable(ksi * 6.894757293168361e6)
+        const capacity = filletCapacity(leg, length, electrode, count)
+        const groove = grooveStress(force, values.thickness?.trim() ? read(values, 'thickness', 'length', 'Thickness') : leg, length)
+        const fatigue = weldFatigueShear(values.endurance?.trim() ? read(values, 'endurance', 'pressure', 'Endurance') : 65.4e6, 2.7)
+        return { shear, allowable, throat: line.throat, adhesive, adhesiveAllow, fillet, volume, capacity, electrode, groove, fatigue }
       }),
     [values],
   )
@@ -311,6 +317,9 @@ export function WeldCalc() {
             <Quantity label="Throat" value={result.value.throat} dimension="length" />
             <p className="border-b border-line py-2.5 text-sm">Weld metal <span className="num">{(result.value.volume * 1e9).toFixed(1)} mm³</span></p>
             <Quantity label="Weld shear" value={result.value.shear} dimension="pressure" />
+            <Quantity label="E60/E70 capacity" value={result.value.capacity} dimension="force" note="0.30 FEXX on the throat, Shigley Table 9-6" />
+            <Quantity label="Groove stress" value={result.value.groove.stress} dimension="pressure" note="Force over plate thickness times length" />
+            <Quantity label="Fatigue allowable shear" value={result.value.fatigue} dimension="pressure" note="Se / 2.7, Shigley Table 9-5" />
             <LimitBadge
               tone={limitTone(result.value.allowable, result.value.shear)}
               word="Fillet"
@@ -342,6 +351,12 @@ export function WeldCalc() {
         <UnitField label="Bond width" dimension="length" value={values.width} onChange={(value) => set('width', value)} />
         <UnitField label="Overlap" dimension="length" value={values.overlap} onChange={(value) => set('overlap', value)} />
         <UnitField label="Adhesive shear allowable" dimension="pressure" value={values.adhesiveAllow} onChange={(value) => set('adhesiveAllow', value)} />
+        <SelectField label="Electrode" value={values.electrode ?? 'E70'} onChange={(value) => set('electrode', value)}>
+          <option value="E60">E60xx</option>
+          <option value="E70">E70xx</option>
+        </SelectField>
+        <UnitField label="Groove thickness" dimension="length" value={values.thickness ?? '8 mm'} onChange={(value) => set('thickness', value)} />
+        <UnitField label="Weld endurance" dimension="pressure" value={values.endurance ?? '65.4 MPa'} onChange={(value) => set('endurance', value)} hint="Table 9-5 divides this by Kfs = 2.7." />
       </div>
     </CalculatorShell>
   )

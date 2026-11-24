@@ -2,18 +2,38 @@ import { requireFinite } from '@/lib/validate'
 
 export function locatingCount(primary: number, secondary: number, tertiary: number): {
   deterministic: boolean
+  constrained: number
+  over: boolean
+  under: boolean
   message: string
 } {
   const p = requireFinite('Primary locators', primary, { min: 0, integer: true })
   const s = requireFinite('Secondary locators', secondary, { min: 0, integer: true })
   const t = requireFinite('Tertiary locators', tertiary, { min: 0, integer: true })
+  // Hoffman, Jig and Fixture Design: 3-2-1. Primary takes 3 DOF, secondary 2, tertiary 1.
+  const constrained = Math.min(p, 3) + Math.min(s, 2) + Math.min(t, 1)
+  const over = p > 3 || s > 2 || t > 1 || p + s + t > 6
+  const under = constrained < 6
   if (p === 3 && s === 2 && t === 1) {
-    return { deterministic: true, message: '3-2-1 removes the six rigid-body degrees of freedom once.' }
+    return { deterministic: true, constrained: 6, over: false, under: false, message: '3-2-1 removes the six rigid-body degrees of freedom once.' }
   }
-  if (p + s + t > 6) {
-    return { deterministic: false, message: 'More than six locators. The nest is overconstrained unless the extras are compliant.' }
+  if (over && under) {
+    return { deterministic: false, constrained, over, under, message: 'The count is over six in one plane and short in another. The nest both fights itself and leaves a free direction.' }
   }
-  return { deterministic: false, message: 'Fewer than a 3-2-1 set. The part can still move in at least one direction.' }
+  if (over) {
+    return { deterministic: false, constrained, over, under, message: 'More locators than a 3-2-1 set. The nest is overconstrained unless the extras are compliant.' }
+  }
+  return { deterministic: false, constrained, over, under: true, message: `Only ${constrained} of 6 degrees of freedom are constrained. The part can still move.` }
+}
+
+/** Cantilever deflection PL³/3EI. A warning when the clamp bends the part more than the locating tolerance. */
+export function clampDeflection(force: number, length: number, modulus: number, inertia: number): number {
+  const f = requireFinite('Clamp force', force, { min: 0 })
+  const l = requireFinite('Span', length)
+  const e = requireFinite('Modulus', modulus)
+  const i = requireFinite('Inertia', inertia)
+  if (!(l > 0) || !(e > 0) || !(i > 0)) throw new Error('Span, modulus, and inertia must be positive.')
+  return (f * l ** 3) / (3 * e * i)
 }
 
 /**

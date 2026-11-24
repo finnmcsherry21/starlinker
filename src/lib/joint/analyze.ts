@@ -1,7 +1,7 @@
 import { threadEngagement } from '@/lib/bolts'
 import { boltPattern } from '@/lib/machine/pattern'
 import type { JointPoint } from '@/lib/joint/pattern'
-import { embeddingForce, preloadBand, preloadFromFriction, stackAlpha, thermalForce } from '@/lib/joint/preload'
+import { embeddingForce, preloadEnvelope, preloadFromFriction, preloadFromNutRange, stackAlpha, thermalForce } from '@/lib/joint/preload'
 import { boltStiffness, jointFactor, jointSpring, memberStiffness } from '@/lib/joint/stiffness'
 import { preloadFromTorque } from '@/lib/bolts'
 
@@ -72,6 +72,14 @@ export type JointInput = {
   /** Null uses the screening endurance. */
   endurance: number | null
   threadCut: boolean
+  /** Nut-factor range. When omitted, only α_A scatters the nominal. */
+  kMin?: number
+  kMax?: number
+  /** Shear pins or dowels. Zero count leaves the bolts to carry shear. */
+  dowelCount?: number
+  dowelDiameter?: number
+  dowelThickness?: number
+  dowelYield?: number
 }
 
 export type BoltReport = {
@@ -117,6 +125,15 @@ export type JointResult = {
   momentZ: number
   endurance: number
   warnings: string[]
+  /** Distortion-energy interaction, Shigley: (σ/Sy)² + (τ/(Sy/√3))² = 1/n². */
+  interaction: string
+  dowel: {
+    count: number
+    shearStress: number
+    bearingStress: number
+    shearFactor: number
+    bearingFactor: number
+  } | null
 }
 
 export function screeningEndurance(ultimate: number, cut: boolean): number {
@@ -227,7 +244,11 @@ export function analyzeJoint(input: JointInput): JointResult {
           faceDiameter: input.faceDiameter,
           holeDiameter: input.holeDiameter,
         })
-  const band = preloadBand(nominal, input.alphaA, embedLoss, thermalDelta)
+  const kRange =
+    input.preloadMode === 'nut-factor' && input.kMin != null && input.kMax != null
+      ? preloadFromNutRange(input.torque, input.kMin, input.kMax, input.diameter)
+      : null
+  const band = preloadEnvelope(nominal, input.alphaA, kRange, embedLoss, thermalDelta)
   const preloadMin = Math.max(0, band.min)
   const preloadMax = Math.max(0, band.max)
 
@@ -348,6 +369,32 @@ export function analyzeJoint(input: JointInput): JointResult {
   if (!chosen) throw new Error('The pattern produced no bolts.')
   chosen.critical = true
 
+  const groupShear = Math.hypot(
+    shearLimit.bolts.reduce((sum, bolt) => sum + bolt.fx, 0),
+    shearLimit.bolts.reduce((sum, bolt) => sum + bolt.fy, 0),
+  )
+  const dowelCount = input.dowelCount ?? 0
+  let dowel: JointResult['dowel'] = null
+  if (dowelCount > 0) {
+    if (!Number.isInteger(dowelCount)) throw new Error('Dowel count must be a whole number.')
+    const diameter = input.dowelDiameter ?? 0
+    const thickness = input.dowelThickness ?? 0
+    const yieldStrength = input.dowelYield ?? 0
+    if (!(diameter > 0) || !(thickness > 0) || !(yieldStrength > 0)) throw new Error('Dowel diameter, thickness, and yield must be positive.')
+    const area = dowelCount * (Math.PI / 4) * diameter * diameter
+    const bearing = dowelCount * diameter * thickness
+    const shearStress = groupShear / area
+    const bearingStress = groupShear / bearing
+    dowel = {
+      count: dowelCount,
+      shearStress,
+      bearingStress,
+      shearFactor: groupShear === 0 ? Number.POSITIVE_INFINITY : (0.577 * yieldStrength) / shearStress,
+      bearingFactor: groupShear === 0 ? Number.POSITIVE_INFINITY : yieldStrength / bearingStress,
+    }
+    warnings.push('Dowels are checked in shear and bearing for the whole pattern shear. Friction grip is still reported on each bolt.')
+  }
+
   return {
     bolts: reports,
     criticalId: chosen.id,
@@ -365,6 +412,8 @@ export function analyzeJoint(input: JointInput): JointResult {
     momentZ,
     endurance,
     warnings,
+    interaction: '(σ/Sy)² + (τ/(Sy/√3))² = 1/n². Distortion-energy, Shigley.',
+    dowel,
   }
 }
 
