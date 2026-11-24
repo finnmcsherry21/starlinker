@@ -30,7 +30,33 @@ export type StackStudy = {
   projectId: string
   name: string
   unit: string
+  governing: 'worst' | 'rss'
+  assumedCpk: number
+  cpkStudyId: string
+  fmeaId: string
   rows: { id: string; name: string; nominal: string; tolerance: string; direction: '1' | '-1' }[]
+}
+
+export type CpkStudy = {
+  id: string
+  projectId: string
+  name: string
+  usl: string
+  lsl: string
+  target: string
+  csv: string
+  stackId: string
+  minimumCpk: number
+}
+
+export type FaiRow = {
+  id: string
+  projectId: string
+  characteristic: string
+  spec: string
+  actual: string
+  gauge: string
+  result: 'open' | 'pass' | 'fail'
 }
 
 export type FmeaRow = {
@@ -47,6 +73,9 @@ export type FmeaRow = {
   action: string
   owner: string
   status: 'open' | 'doing' | 'closed'
+  stackId: string
+  cpkStudyId: string
+  controlPlan: string
 }
 
 export type RiskItem = {
@@ -117,6 +146,8 @@ export type Persisted = {
   calcs: SavedCalc[]
   bom: BomLine[]
   stacks: StackStudy[]
+  cpk: CpkStudy[]
+  fai: FaiRow[]
   fmea: FmeaRow[]
   risks: RiskItem[]
   todos: TodoItem[]
@@ -199,6 +230,8 @@ export function defaultPersisted(): Persisted {
     calcs: [],
     bom: [],
     stacks: [],
+    cpk: [],
+    fai: [],
     fmea: [],
     risks: [],
     todos: [],
@@ -243,6 +276,8 @@ export function sanitizePersisted(value: unknown): Persisted | null {
     calcs: calcs.filter((calc) => ids.has(calc.projectId)),
     bom: keep(readList(value.bom, asBom)),
     stacks: keep(readList(value.stacks, asStack)),
+    cpk: keep(readList(value.cpk, asCpk)),
+    fai: keep(readList(value.fai, asFai)),
     fmea: keep(readList(value.fmea, asFmea)),
     risks: keep(readList(value.risks, asRisk)),
     todos: keep(readList(value.todos, asTodo)),
@@ -298,7 +333,46 @@ function asStack(value: unknown): StackStudy | null {
         }]
       })
     : []
-  return { id: value.id, projectId: value.projectId, name: text(value.name, 120) || 'Stack', unit: text(value.unit, 16) || 'mm', rows }
+  return {
+    id: value.id,
+    projectId: value.projectId,
+    name: text(value.name, 120) || 'Stack',
+    unit: text(value.unit, 16) || 'mm',
+    governing: value.governing === 'rss' ? 'rss' : 'worst',
+    assumedCpk: typeof value.assumedCpk === 'number' && Number.isFinite(value.assumedCpk) ? value.assumedCpk : 1.33,
+    cpkStudyId: text(value.cpkStudyId, 80),
+    fmeaId: text(value.fmeaId, 80),
+    rows,
+  }
+}
+
+function asCpk(value: unknown): CpkStudy | null {
+  if (!isRecord(value) || typeof value.id !== 'string' || typeof value.projectId !== 'string') return null
+  return {
+    id: value.id,
+    projectId: value.projectId,
+    name: text(value.name, 120) || 'Capability',
+    usl: text(value.usl, 40),
+    lsl: text(value.lsl, 40),
+    target: text(value.target, 40),
+    csv: text(value.csv, 20000),
+    stackId: text(value.stackId, 80),
+    minimumCpk: typeof value.minimumCpk === 'number' && Number.isFinite(value.minimumCpk) ? value.minimumCpk : 1.33,
+  }
+}
+
+function asFai(value: unknown): FaiRow | null {
+  if (!isRecord(value) || typeof value.id !== 'string' || typeof value.projectId !== 'string') return null
+  const result = value.result === 'pass' || value.result === 'fail' ? value.result : 'open'
+  return {
+    id: value.id,
+    projectId: value.projectId,
+    characteristic: text(value.characteristic, 160),
+    spec: text(value.spec, 80),
+    actual: text(value.actual, 80),
+    gauge: text(value.gauge, 80),
+    result,
+  }
 }
 
 function asFmea(value: unknown): FmeaRow | null {
@@ -318,6 +392,9 @@ function asFmea(value: unknown): FmeaRow | null {
     action: text(value.action, 200),
     owner: text(value.owner, 80),
     status,
+    stackId: text(value.stackId, 80),
+    cpkStudyId: text(value.cpkStudyId, 80),
+    controlPlan: text(value.controlPlan, 200),
   }
 }
 
@@ -424,13 +501,16 @@ export function mergePersisted(current: Persisted, incoming: Persisted): Persist
     idMap.set(project.id, id)
     projects.push({ ...project, id })
   }
+  const linked = linkedBundle(incoming.stacks, incoming.cpk, incoming.fmea, incoming.fai, idMap)
   return {
     ...current,
     projects,
     calcs: [...current.calcs, ...retarget(incoming.calcs, idMap)],
     bom: [...current.bom, ...retarget(incoming.bom, idMap)],
-    stacks: [...current.stacks, ...retargetStacks(incoming.stacks, idMap)],
-    fmea: [...current.fmea, ...retarget(incoming.fmea, idMap)],
+    stacks: [...current.stacks, ...linked.stacks],
+    cpk: [...current.cpk, ...linked.cpk],
+    fai: [...current.fai, ...linked.fai],
+    fmea: [...current.fmea, ...linked.fmea],
     risks: [...current.risks, ...retarget(incoming.risks, idMap)],
     todos: [...current.todos, ...retarget(incoming.todos, idMap)],
     gantt: [...current.gantt, ...retarget(incoming.gantt, idMap)],
@@ -447,17 +527,42 @@ function retarget<T extends { id: string; projectId: string }>(rows: T[], idMap:
   })
 }
 
-function retargetStacks(rows: StackStudy[], idMap: Map<string, string>): StackStudy[] {
-  return rows.flatMap((row) => {
-    const projectId = idMap.get(row.projectId)
+function remember<T extends { id: string; projectId: string }>(rows: T[], projectMap: Map<string, string>) {
+  const idMap = new Map<string, string>()
+  const next = rows.flatMap((row) => {
+    const projectId = projectMap.get(row.projectId)
     if (!projectId) return []
-    return [{
-      ...row,
-      id: crypto.randomUUID(),
-      projectId,
-      rows: row.rows.map((item) => ({ ...item, id: crypto.randomUUID() })),
-    }]
+    const id = crypto.randomUUID()
+    idMap.set(row.id, id)
+    return [{ ...row, id, projectId }]
   })
+  return { rows: next, idMap }
+}
+
+function look(map: Map<string, string>, id: string) {
+  return id ? (map.get(id) ?? '') : ''
+}
+
+function linkedBundle(stacks: StackStudy[], cpk: CpkStudy[], fmea: FmeaRow[], fai: FaiRow[], projectMap: Map<string, string>) {
+  const stackPack = remember(stacks, projectMap)
+  const cpkPack = remember(cpk, projectMap)
+  const fmeaPack = remember(fmea, projectMap)
+  const faiPack = remember(fai, projectMap)
+  return {
+    stacks: stackPack.rows.map((row) => ({
+      ...row,
+      rows: row.rows.map((item) => ({ ...item, id: crypto.randomUUID() })),
+      cpkStudyId: look(cpkPack.idMap, row.cpkStudyId),
+      fmeaId: look(fmeaPack.idMap, row.fmeaId),
+    })),
+    cpk: cpkPack.rows.map((row) => ({ ...row, stackId: look(stackPack.idMap, row.stackId) })),
+    fmea: fmeaPack.rows.map((row) => ({
+      ...row,
+      stackId: look(stackPack.idMap, row.stackId),
+      cpkStudyId: look(cpkPack.idMap, row.cpkStudyId),
+    })),
+    fai: faiPack.rows,
+  }
 }
 
 function retargetTakt(rows: TaktRecord[], idMap: Map<string, string>): TaktRecord[] {
@@ -478,6 +583,8 @@ export function forgetProject(state: Persisted, id: string): Persisted {
     calcs: drop(state.calcs),
     bom: drop(state.bom),
     stacks: drop(state.stacks),
+    cpk: drop(state.cpk),
+    fai: drop(state.fai),
     fmea: drop(state.fmea),
     risks: drop(state.risks),
     todos: drop(state.todos),
@@ -496,14 +603,23 @@ export function cloneProject(state: Persisted, sourceId: string, name: string): 
   project.revision = source.revision
   project.notes = source.notes
   const idMap = new Map([[sourceId, project.id]])
+  const linked = linkedBundle(
+    state.stacks.filter((row) => row.projectId === sourceId),
+    state.cpk.filter((row) => row.projectId === sourceId),
+    state.fmea.filter((row) => row.projectId === sourceId),
+    state.fai.filter((row) => row.projectId === sourceId),
+    idMap,
+  )
   return {
     ...state,
     projects: [...state.projects, project],
     activeProjectId: project.id,
     calcs: [...state.calcs, ...retarget(state.calcs.filter((row) => row.projectId === sourceId), idMap)],
     bom: [...state.bom, ...retarget(state.bom.filter((row) => row.projectId === sourceId), idMap)],
-    stacks: [...state.stacks, ...retargetStacks(state.stacks.filter((row) => row.projectId === sourceId), idMap)],
-    fmea: [...state.fmea, ...retarget(state.fmea.filter((row) => row.projectId === sourceId), idMap)],
+    stacks: [...state.stacks, ...linked.stacks],
+    cpk: [...state.cpk, ...linked.cpk],
+    fai: [...state.fai, ...linked.fai],
+    fmea: [...state.fmea, ...linked.fmea],
     risks: [...state.risks, ...retarget(state.risks.filter((row) => row.projectId === sourceId), idMap)],
     todos: [...state.todos, ...retarget(state.todos.filter((row) => row.projectId === sourceId), idMap)],
     gantt: [...state.gantt, ...retarget(state.gantt.filter((row) => row.projectId === sourceId), idMap)],
@@ -524,6 +640,8 @@ export function projectSnapshot(state: Persisted, projectId: string): Persisted 
     calcs: only(state.calcs),
     bom: only(state.bom),
     stacks: only(state.stacks),
+    cpk: only(state.cpk),
+    fai: only(state.fai),
     fmea: only(state.fmea),
     risks: only(state.risks),
     todos: only(state.todos),

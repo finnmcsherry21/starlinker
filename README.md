@@ -21,21 +21,31 @@ npm run preview
 
 `dist/` is a static site. The router uses the URL hash, so it works on any static host.
 
-## What v1 does
+One self-contained file, for a machine with no server and no network:
+
+```bash
+npm run build:single
+```
+
+That writes `dist-single/index.html`. Double-click it. JavaScript, CSS, and fonts are inlined. Calculations, the notebook, and the work library stay in the browser.
+
+## What it does
 
 - **Equations.** Searchable library of core mechanical formulas, rendered with KaTeX, with symbols, units, assumptions, and a link into a calculator.
 - **Materials.** Aluminum, steel, stainless, titanium, polymers, and G10/FR-4, with modulus, shear modulus, Poisson's ratio, yield, ultimate, density, CTE, and conductivity. Sort, filter, compare three, and send one into the calculators. Sources and the limits of the numbers are on each row.
-- **Calculators.** Beam deflection and stress with a moment and deflection plot. Section properties for rectangle, round, tube, rectangular tube, I-beam, and published 80/20, item, and Bosch extrusion profiles. Combined stress with von Mises. Euler and Johnson buckling. Thermal growth, locked bars, and two-material mismatch. Bolt torque, preload, and a first-order thread engagement check. Compression spring rate and Wahl stress. Pneumatic cylinder force and a standard bore. Motor sizing for a screw, belt, or rotary axis, including RMS torque and a stepper-versus-servo read.
+- **Calculators.** Beam, section, combined stress, buckling, and thermal growth. Bolts, a bolt pattern, tap drill, springs, cylinder force, and air consumption. Motor sizing. Bearing and rail L10, ballscrew speed, DN, buckling, and life. ISO 286 fits and ISO 2768. Press fits. Shaft fatigue and keys. Stress concentration. Fillet welds and adhesive shear. Plates and Hertz contact. Vacuum grip. Error budget, 3-2-1 locating, diamond pins, and clamps. Safety triage (ISO 13849 risk graph and a lifting lug). NIOSH lift. Line balance. Belt and gear. Make-versus-buy at rates you edit. Gage R&R. Natural frequency. Finish bands and a GD&T reminder. Each calculator has instructions, a source, and a validation note. Pass, short, and fail use a limit written on the badge.
 - **Units.** Free-form expressions with dimensional checks. Inputs accept `mm`, `in`, `N`, `lbf`, `MPa`, `psi`, `ksi`, `rpm`, and the rest of the usual shop set.
 - **Projects.** Name, author, revision, notes, saved calculations, and clone.
 - **BOM.** Quantity, unit cost, mass, material, process, make/buy, vendor, part number, totals, CSV import and export.
-- **Stack-up.** One-direction worst case and RSS, with the dominant contributor named.
+- **Stack-up.** One-direction worst case and RSS, with the dominant contributor, the variance share, and a seeded Monte Carlo draw. RSS is not allowed to govern unless a linked Cpk study meets the capability the stack assumes.
 - **Process advisor.** Ranks extrusion, machining, turning, weldment, sheet, polymer, and print from material, quantity, tolerance, and geometry. Guidance, not a quote.
-- **PFMEA and risks.** Severity, occurrence, detection, RPN, a screening action priority, and a separate risk register.
+- **PFMEA and risks.** Severity, occurrence, detection, RPN, a screening action priority, a control-plan line, and a link to a stack and a Cpk study. Risks that are not failure modes stay in the register.
 - **Tracker.** To-dos, a revisit list, percent complete that stays under 100 while a high finding is open, and a simple Gantt.
 - **Takt / OEE.** Available time, demand, availability, performance, quality, and whether the cycle fits takt.
-- **Design review.** Safety, structure, motion, and buyoff checklists.
-- **Report.** Choose sections, preview the HTML, and download Markdown, HTML, or PDF with a title block.
+- **Capability.** Paste measurements. Cp, Cpk, and Cpm, with the sample size and normality caveats from the NIST handbook. Default pass is Cpk 1.33.
+- **Buyoff.** Characteristic, spec, as-built, gauge, and pass or fail.
+- **Design review.** Safety, structure, motion, poka-yoke, and buyoff checklists.
+- **Report.** The design-review packet. Choose sections, preview the HTML, and download Markdown, HTML, or PDF. Excel exports the stack with live formulas and a Prepared / Checked / Approved block. The sign-off block is on every packet.
 - **Work library.** Notes, machine records, templates, and files (PDF, images, CSV, spreadsheets). Search and filter. Start a new project from a saved template. Zip backup of the notebook and the files.
 
 CAD import and automatic drawings are not in this version.
@@ -55,7 +65,7 @@ Inputs are strings with units. `parseToSi` is the only place a string becomes a 
 
 Material rows are typical published room-temperature values (ASM Handbook class, ASTM minimums where noted, and producer datasheets such as Victrex 450G). Extrusion geometry is copied from 80/20, item, and Bosch Rexroth product data, with the source on each profile. Yield on an 80/20 page is not used as the material yield.
 
-These are not MMPDS allowables, not a joint design code, and not a substitute for a mill cert. Polymer yields are short-term and dry. G10 is anisotropic. Bolt thread shear uses a first-order half-cylinder area, not an ASME B1.1 tolerance stack. The motor recommendation is a heuristic, not a catalog selection.
+These are not MMPDS allowables, not a joint design code, and not a substitute for a mill cert. Polymer yields are short-term and dry. G10 is anisotropic. Bolt thread shear uses a first-order half-cylinder area, not an ASME B1.1 tolerance stack. The motor recommendation is a heuristic, not a catalog selection. Bearing, ballscrew, vacuum, and safety results are first passes: the part number and the certified performance level come from SKF, THK, SMC, Festo, or SISTEMA. Hardness is not converted; use ASTM E140. The ISO 13849 letter is a risk-graph triage, not a certification. The lifting lug is not a below-the-hook design.
 
 ## Tests
 

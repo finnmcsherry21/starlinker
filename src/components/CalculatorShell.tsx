@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Formula } from '@/components/Formula'
 import { Button, FieldLabel, Input, Modal } from '@/components/ui'
+import { CALC_BRIEFS } from '@/data/calcBriefs'
 import { useApp } from '@/state/useApp'
 
 export function CalculatorShell({
@@ -28,6 +29,7 @@ export function CalculatorShell({
   const [open, setOpen] = useState(false)
   const [name, setName] = useState(title)
   const [saved, setSaved] = useState(false)
+  const brief = CALC_BRIEFS[calculatorId]
 
   return (
     <section>
@@ -50,6 +52,13 @@ export function CalculatorShell({
       <div className="mt-4 overflow-hidden rounded-lg border border-line bg-panel px-4 py-2">
         <Formula tex={latex} />
       </div>
+      {brief ? (
+        <div className="mt-3 space-y-2">
+          <DocList title="Instructions" items={brief.instructions} open />
+          <DocLinks title="Reference" items={brief.reference} />
+          <DocList title="Validation" items={[brief.validation]} />
+        </div>
+      ) : null}
       <details open className="mt-3 rounded-lg border border-line bg-panel-2/60 px-3 py-2">
         <summary className="cursor-pointer text-sm font-medium">Assumptions</summary>
         <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-muted">
@@ -95,5 +104,39 @@ export function CalculatorShell({
         {saved ? <p className="mt-3 text-sm text-pass">Saved to {activeProject?.name}.</p> : null}
       </Modal>
     </section>
+  )
+}
+
+function DocList({ title, items, open = false }: { title: string; items: string[]; open?: boolean }) {
+  return (
+    <details open={open} className="rounded-lg border border-line bg-panel-2/60 px-3 py-2">
+      <summary className="cursor-pointer text-sm font-medium">{title}</summary>
+      <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-muted">
+        {items.map((item) => (
+          <li key={item}>{item}</li>
+        ))}
+      </ul>
+    </details>
+  )
+}
+
+function DocLinks({ title, items }: { title: string; items: { source: string; href?: string }[] }) {
+  return (
+    <details className="rounded-lg border border-line bg-panel-2/60 px-3 py-2">
+      <summary className="cursor-pointer text-sm font-medium">{title}</summary>
+      <ul className="mt-2 space-y-1 text-sm text-muted">
+        {items.map((item) => (
+          <li key={item.source}>
+            {item.href ? (
+              <a className="text-accent-2 underline-offset-2 hover:underline" href={item.href} target="_blank" rel="noreferrer">
+                {item.source}
+              </a>
+            ) : (
+              item.source
+            )}
+          </li>
+        ))}
+      </ul>
+    </details>
   )
 }

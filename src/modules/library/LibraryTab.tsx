@@ -211,6 +211,8 @@ function snapshotState(app: ReturnType<typeof useApp>) {
     calcs: app.calcs,
     bom: app.bom,
     stacks: app.stacks,
+    cpk: app.cpk,
+    fai: app.fai,
     fmea: app.fmea,
     risks: app.risks,
     todos: app.todos,

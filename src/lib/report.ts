@@ -40,7 +40,20 @@ export function reportMarkdown(document: ReportDocument): string {
     if (section.body.length === 0) lines.push('_Nothing selected in this section._', '')
     else lines.push(...section.body.flatMap((paragraph) => [paragraph, '']))
   }
-  lines.push('---', '', DISCLAIMER, '')
+  lines.push(
+    '## Sign-off',
+    '',
+    'Prepared: ____________________  Date: __________',
+    '',
+    'Checked: ____________________  Date: __________',
+    '',
+    'Approved: ____________________  Date: __________',
+    '',
+    '---',
+    '',
+    DISCLAIMER,
+    '',
+  )
   return lines.join('\n')
 }
 
@@ -90,6 +103,12 @@ export function reportHtml(document: ReportDocument): string {
 </header>
 ${notes}
 ${sectionHtml}
+<section>
+  <h2>Sign-off</h2>
+  <p>Prepared: ____________________ &nbsp; Date: __________</p>
+  <p>Checked: ____________________ &nbsp; Date: __________</p>
+  <p>Approved: ____________________ &nbsp; Date: __________</p>
+</section>
 <footer>${escapeHtml(DISCLAIMER)}</footer>
 </main>
 </body>

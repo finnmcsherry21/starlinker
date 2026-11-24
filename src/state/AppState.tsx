@@ -39,6 +39,8 @@ type AppContextValue = {
   openCalc: (calc: SavedCalc) => void
   bom: Persisted['bom']
   stacks: Persisted['stacks']
+  cpk: Persisted['cpk']
+  fai: Persisted['fai']
   fmea: Persisted['fmea']
   risks: Persisted['risks']
   todos: Persisted['todos']
@@ -162,6 +164,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       updateDraft,
       bom: state.bom,
       stacks: state.stacks,
+      cpk: state.cpk,
+      fai: state.fai,
       fmea: state.fmea,
       risks: state.risks,
       todos: state.todos,

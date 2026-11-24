@@ -82,6 +82,15 @@ export async function downloadPdf(document: ReportDocument, filename: string) {
   }
 
   y += 8
+  pdf.setFont('times', 'bold')
+  pdf.setFontSize(13)
+  ensure(20)
+  pdf.text('Sign-off', margin, y)
+  y += 16
+  paragraph('Prepared: ____________________    Date: __________')
+  paragraph('Checked: ____________________    Date: __________')
+  paragraph('Approved: ____________________    Date: __________')
+  y += 8
   paragraph('Personal engineering notes. Typical published data and textbook formulas. Not a released-design allowable and not company data.', 9, 12)
   footer()
   pdf.save(filename)

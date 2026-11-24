@@ -7,6 +7,8 @@ export type RouteName =
   | 'projects'
   | 'bom'
   | 'stack'
+  | 'cpk'
+  | 'fai'
   | 'process'
   | 'fmea'
   | 'tracker'
@@ -26,6 +28,8 @@ const PAGES = new Set<RouteName>([
   'projects',
   'bom',
   'stack',
+  'cpk',
+  'fai',
   'process',
   'fmea',
   'tracker',

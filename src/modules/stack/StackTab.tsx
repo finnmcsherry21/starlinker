@@ -1,14 +1,17 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Empty, Page } from '@/components/Page'
-import { Callout } from '@/components/Readout'
+import { Callout, LimitBadge } from '@/components/Readout'
 import { Button, Input } from '@/components/ui'
-import { toleranceStack } from '@/lib/stack'
+import { measuredCpk } from '@/lib/machine/studyLink'
+import { monteCarloStack } from '@/lib/machine/montecarlo'
+import { traceStack } from '@/lib/machine/trace'
+import { stackShares, toleranceStack } from '@/lib/stack'
 import type { StackStudy } from '@/lib/storage'
 import { parseLooseNumber } from '@/lib/validate'
 import { useApp } from '@/state/useApp'
 
 export function StackTab() {
-  const { activeProjectId, stacks, mutate } = useApp()
+  const { activeProjectId, stacks, cpk, fmea, mutate, go } = useApp()
   const studies = stacks.filter((study) => study.projectId === activeProjectId)
   const [activeId, setActiveId] = useState<string | null>(studies[0]?.id ?? null)
   const study = studies.find((entry) => entry.id === activeId) ?? studies[0] ?? null
@@ -18,6 +21,8 @@ export function StackTab() {
     mutate((state) => ({ ...state, stacks: [...state.stacks.filter((entry) => entry.projectId !== activeProjectId), ...next] }))
   }
   const save = (next: StackStudy) => saveAll(studies.map((entry) => (entry.id === next.id ? next : entry)))
+  const projectCpk = cpk.filter((entry) => entry.projectId === activeProjectId)
+  const projectFmea = fmea.filter((entry) => entry.projectId === activeProjectId)
 
   let result: ReturnType<typeof toleranceStack> | null = null
   let error: string | null = null
@@ -38,7 +43,7 @@ export function StackTab() {
     <Page
       kicker="Project"
       title="Tolerance stack"
-      lede="One direction. Nominals add with the sign you set. Tolerances always open the gap: worst case is the sum, RSS is the root-sum-square for independent contributors."
+      lede="One direction. Nominals add with the sign you set. Tolerances always open the gap. RSS is only allowed to govern when a linked Cpk study supports it."
       actions={
         <>
           <Button variant="secondary" onClick={() => {
@@ -71,7 +76,33 @@ export function StackTab() {
             <label className="text-sm">Unit
               <Input className="mt-1" value={study.unit} onChange={(event) => save({ ...study, unit: event.target.value })} />
             </label>
+            <label className="text-sm">Governing result
+              <select className="mt-1 h-9 w-full rounded-md border border-line bg-panel px-2" value={study.governing} onChange={(event) => save({ ...study, governing: event.target.value === 'rss' ? 'rss' : 'worst' })}>
+                <option value="worst">Worst case</option>
+                <option value="rss">RSS</option>
+              </select>
+            </label>
+            <label className="text-sm">Cpk this RSS assumes
+              <Input className="mt-1" value={String(study.assumedCpk)} onChange={(event) => save({ ...study, assumedCpk: Number(event.target.value) || study.assumedCpk })} />
+            </label>
+            <label className="text-sm">Capability study
+              <select className="mt-1 h-9 w-full rounded-md border border-line bg-panel px-2" value={study.cpkStudyId} onChange={(event) => save({ ...study, cpkStudyId: event.target.value })}>
+                <option value="">None</option>
+                {projectCpk.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
+              </select>
+            </label>
+            <label className="text-sm">PFMEA row
+              <select className="mt-1 h-9 w-full rounded-md border border-line bg-panel px-2" value={study.fmeaId} onChange={(event) => save({ ...study, fmeaId: event.target.value })}>
+                <option value="">None</option>
+                {projectFmea.map((entry) => <option key={entry.id} value={entry.id}>{entry.item || 'Untitled item'}</option>)}
+              </select>
+            </label>
           </div>
+          <div className="flex flex-wrap gap-2 text-sm">
+            <Button variant="secondary" onClick={() => go({ name: 'cpk' })}>Open Cpk</Button>
+            <Button variant="secondary" onClick={() => go({ name: 'fmea' })}>Open PFMEA</Button>
+          </div>
+          <Trace study={study} measured={measuredCpk(projectCpk.find((entry) => entry.id === study.cpkStudyId))} />
           <div className="overflow-x-auto rounded-lg border border-line">
             <table className="w-full min-w-[640px] text-sm">
               <thead className="bg-panel-2 text-left text-[11px] tracking-wide text-muted uppercase">
@@ -104,16 +135,67 @@ export function StackTab() {
           <Button variant="secondary" onClick={() => save({ ...study, rows: [...study.rows, { id: crypto.randomUUID(), name: '', nominal: '0', tolerance: '0', direction: '1' }] })}>Add contributor</Button>
           {error ? <Callout tone="warn">{error}</Callout> : null}
           {result ? (
-            <div className="grid gap-3 sm:grid-cols-3">
-              <Result label={`Nominal (${study.unit})`} value={result.nominal.toFixed(4)} />
-              <Result label="Worst case" value={`±${result.worst.toFixed(4)}`} detail={`${result.worstMin.toFixed(4)} to ${result.worstMax.toFixed(4)}`} />
-              <Result label="RSS" value={`±${result.rss.toFixed(4)}`} detail={`${result.rssMin.toFixed(4)} to ${result.rssMax.toFixed(4)}. Dominant: ${result.dominant ?? '—'}`} />
-            </div>
+            <>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <Result label={`Nominal (${study.unit})`} value={result.nominal.toFixed(4)} />
+                <Result label="Worst case" value={`±${result.worst.toFixed(4)}`} detail={`${result.worstMin.toFixed(4)} to ${result.worstMax.toFixed(4)}`} />
+                <Result label="RSS" value={`±${result.rss.toFixed(4)}`} detail={`${result.rssMin.toFixed(4)} to ${result.rssMax.toFixed(4)}. Dominant: ${result.dominant ?? '—'}`} />
+              </div>
+              <Shares study={study} />
+              <Cloud study={study} />
+            </>
           ) : null}
         </>
       ) : null}
     </Page>
   )
+}
+
+function Trace({ study, measured }: { study: StackStudy; measured: number | null }) {
+  const trace = traceStack({ governing: study.governing, assumedCpk: study.assumedCpk, measuredCpk: measured })
+  return <LimitBadge tone={trace.tone} word={study.governing === 'rss' ? 'RSS link' : 'Worst case'} detail={trace.message} />
+}
+
+function Shares({ study }: { study: StackStudy }) {
+  const shares = shareRows(study)
+  if (!shares) return null
+  return (
+    <ul className="text-sm text-muted">
+      {shares.map((share) => <li key={share.name}>{share.name || 'Contributor'}: {(share.share * 100).toFixed(0)}% of RSS variance</li>)}
+    </ul>
+  )
+}
+
+function shareRows(study: StackStudy) {
+  try {
+    return stackShares(study.rows.map((row) => ({
+      name: row.name || 'Contributor',
+      nominal: parseLooseNumber(row.nominal, 'Nominal'),
+      tolerance: parseLooseNumber(row.tolerance, 'Tolerance'),
+      direction: row.direction === '-1' ? -1 as const : 1 as const,
+    })))
+  } catch {
+    return null
+  }
+}
+
+function Cloud({ study }: { study: StackStudy }) {
+  const cloud = useMemo(() => {
+    try {
+      const rows = study.rows.map((row) => ({
+        name: row.name || 'Contributor',
+        nominal: parseLooseNumber(row.nominal, 'Nominal'),
+        tolerance: parseLooseNumber(row.tolerance, 'Tolerance'),
+        direction: row.direction === '-1' ? -1 as const : 1 as const,
+      }))
+      if (!rows.length) return null
+      return monteCarloStack(rows, 2000, 11, 'uniform')
+    } catch {
+      return null
+    }
+  }, [study])
+  if (!cloud) return null
+  return <p className="text-sm text-muted">2000 uniform draws, seed 11. Mean {cloud.mean.toFixed(4)}, sample sigma {cloud.std.toFixed(4)}, 1st–99th {cloud.low.toFixed(4)} to {cloud.high.toFixed(4)} {study.unit}. A normal draw would treat each tolerance as ±3σ.</p>
 }
 
 function Result({ label, value, detail }: { label: string; value: string; detail?: string }) {
@@ -131,7 +213,7 @@ function patchRow(study: StackStudy, id: string, patch: Partial<StackStudy['rows
 }
 
 function emptyStudy(projectId: string): StackStudy {
-  return { id: crypto.randomUUID(), projectId, name: 'Locating stack', unit: 'mm', rows: [] }
+  return { id: crypto.randomUUID(), projectId, name: 'Locating stack', unit: 'mm', governing: 'worst', assumedCpk: 1.33, cpkStudyId: '', fmeaId: '', rows: [] }
 }
 
 function exampleStudy(projectId: string): StackStudy {
@@ -140,6 +222,10 @@ function exampleStudy(projectId: string): StackStudy {
     projectId,
     name: 'Nest height',
     unit: 'mm',
+    governing: 'rss',
+    assumedCpk: 1.33,
+    cpkStudyId: '',
+    fmeaId: '',
     rows: [
       { id: crypto.randomUUID(), name: 'Plate thickness', nominal: '12', tolerance: '0.1', direction: '1' },
       { id: crypto.randomUUID(), name: 'Shim', nominal: '0.5', tolerance: '0.05', direction: '1' },

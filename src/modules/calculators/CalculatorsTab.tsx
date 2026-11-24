@@ -38,7 +38,7 @@ function CalculatorHome() {
   const groups = [...new Set(CALCULATORS.filter((entry) => !entry.hidden).map((entry) => entry.group))]
   return (
     <section>
-      <p className="text-[11px] font-semibold tracking-[0.16em] text-accent uppercase">v1</p>
+      <p className="text-[11px] font-semibold tracking-[0.16em] text-accent uppercase">Shop checks</p>
       <h1 className="mt-1 text-2xl font-semibold tracking-tight">Calculators</h1>
       <p className="mt-2 max-w-2xl text-sm text-muted">
         Unit-aware checks for the parts that decide whether a station is stiff, strong, and fast enough. Each one shows the formula, the assumptions, and a safety factor.

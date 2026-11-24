@@ -2,14 +2,18 @@ import { useState } from 'react'
 import { Empty, Page } from '@/components/Page'
 import { Button, Input, Segmented } from '@/components/ui'
 import { actionPriority, rpn } from '@/lib/fmea'
-import type { FmeaRow, RiskItem } from '@/lib/storage'
+import { measuredCpk } from '@/lib/machine/studyLink'
+import { traceStack } from '@/lib/machine/trace'
+import type { CpkStudy, FmeaRow, RiskItem, StackStudy } from '@/lib/storage'
 import { useApp } from '@/state/useApp'
 
 export function FmeaTab() {
-  const { activeProjectId, fmea, risks, mutate } = useApp()
+  const { activeProjectId, fmea, risks, stacks, cpk, mutate } = useApp()
   const [view, setView] = useState('pfmea')
   if (!activeProjectId) return <Empty>Create a project before a PFMEA.</Empty>
   const rows = fmea.filter((row) => row.projectId === activeProjectId)
+  const projectStacks = stacks.filter((entry) => entry.projectId === activeProjectId)
+  const projectCpk = cpk.filter((entry) => entry.projectId === activeProjectId)
   const riskRows = risks.filter((row) => row.projectId === activeProjectId)
   const saveRows = (next: FmeaRow[]) => mutate((state) => ({ ...state, fmea: [...state.fmea.filter((row) => row.projectId !== activeProjectId), ...next] }))
   const saveRisks = (next: RiskItem[]) => mutate((state) => ({ ...state, risks: [...state.risks.filter((row) => row.projectId !== activeProjectId), ...next] }))
@@ -56,12 +60,22 @@ export function FmeaTab() {
                     <Score label="Severity" value={row.severity} onChange={(severity) => saveRows(patch(rows, row.id, { severity }))} />
                     <Score label="Occurrence" value={row.occurrence} onChange={(occurrence) => saveRows(patch(rows, row.id, { occurrence }))} />
                     <Score label="Detection" value={row.detection} onChange={(detection) => saveRows(patch(rows, row.id, { detection }))} />
+                    <Input aria-label="Control plan" placeholder="Control plan" value={row.controlPlan} onChange={(event) => saveRows(patch(rows, row.id, { controlPlan: event.target.value }))} />
+                    <select aria-label="Linked stack" className="h-9 rounded-md border border-line bg-panel px-2" value={row.stackId} onChange={(event) => saveRows(patch(rows, row.id, { stackId: event.target.value }))}>
+                      <option value="">No stack</option>
+                      {projectStacks.map((stack) => <option key={stack.id} value={stack.id}>{stack.name}</option>)}
+                    </select>
+                    <select aria-label="Linked Cpk" className="h-9 rounded-md border border-line bg-panel px-2" value={row.cpkStudyId} onChange={(event) => saveRows(patch(rows, row.id, { cpkStudyId: event.target.value }))}>
+                      <option value="">No Cpk study</option>
+                      {projectCpk.map((study) => <option key={study.id} value={study.id}>{study.name}</option>)}
+                    </select>
                     <select aria-label="Status" className="h-9 rounded-md border border-line bg-panel px-2" value={row.status} onChange={(event) => saveRows(patch(rows, row.id, { status: event.target.value as FmeaRow['status'] }))}>
                       <option value="open">Open</option>
                       <option value="doing">Doing</option>
                       <option value="closed">Closed</option>
                     </select>
                   </div>
+                  <StackNote rowStack={row.stackId} stacks={projectStacks} studies={projectCpk} />
                 </article>
               )
             })}
@@ -112,8 +126,27 @@ function patch<T extends { id: string }>(rows: T[], id: string, next: Partial<T>
   return rows.map((row) => (row.id === id ? { ...row, ...next } : row))
 }
 
+function StackNote({
+  rowStack,
+  stacks,
+  studies,
+}: {
+  rowStack: string
+  stacks: StackStudy[]
+  studies: CpkStudy[]
+}) {
+  const stack = stacks.find((entry) => entry.id === rowStack)
+  if (!stack) return null
+  const trace = traceStack({
+    governing: stack.governing,
+    assumedCpk: stack.assumedCpk,
+    measuredCpk: measuredCpk(studies.find((entry) => entry.id === stack.cpkStudyId)),
+  })
+  return <p className={`mt-2 text-xs ${trace.tone === 'fail' ? 'text-fail' : 'text-muted'}`}>{stack.name}: {trace.message}</p>
+}
+
 function blankFmea(projectId: string): FmeaRow {
-  return { id: crypto.randomUUID(), projectId, item: '', failureMode: '', effect: '', severity: 5, cause: '', occurrence: 5, controls: '', detection: 5, action: '', owner: '', status: 'open' }
+  return { id: crypto.randomUUID(), projectId, item: '', failureMode: '', effect: '', severity: 5, cause: '', occurrence: 5, controls: '', detection: 5, action: '', owner: '', status: 'open', stackId: '', cpkStudyId: '', controlPlan: '' }
 }
 
 function blankRisk(projectId: string): RiskItem {

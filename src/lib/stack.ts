@@ -55,3 +55,10 @@ export function toleranceStack(rows: StackContributor[]): StackResult {
     dominant,
   }
 }
+
+/** Fraction of the RSS variance, t² / Σt². */
+export function stackShares(rows: StackContributor[]): { name: string; share: number }[] {
+  const result = toleranceStack(rows)
+  const total = result.rss ** 2
+  return rows.map((row) => ({ name: row.name, share: total === 0 ? 0 : row.tolerance ** 2 / total }))
+}

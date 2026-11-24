@@ -4,6 +4,8 @@ import { actionPriority, rpn } from '@/lib/fmea'
 import { taktAndOee } from '@/lib/oee'
 import { projectProgress } from '@/lib/progress'
 import type { ReportDocument, ReportSection } from '@/lib/report'
+import { measuredCpk } from '@/lib/machine/studyLink'
+import { traceStack } from '@/lib/machine/trace'
 import { toleranceStack } from '@/lib/stack'
 import type { Persisted } from '@/lib/storage'
 import { parseLooseNumber } from '@/lib/validate'
@@ -13,6 +15,8 @@ export type ReportFlags = {
   calcs: boolean
   bom: boolean
   stacks: boolean
+  cpk: boolean
+  fai: boolean
   fmea: boolean
   risks: boolean
   tracker: boolean
@@ -26,6 +30,8 @@ export const REPORT_FLAGS: { id: keyof ReportFlags; label: string }[] = [
   { id: 'calcs', label: 'Saved calculations' },
   { id: 'bom', label: 'BOM' },
   { id: 'stacks', label: 'Tolerance stacks' },
+  { id: 'cpk', label: 'Capability' },
+  { id: 'fai', label: 'Buyoff' },
   { id: 'fmea', label: 'PFMEA' },
   { id: 'risks', label: 'Risk register' },
   { id: 'tracker', label: 'To-dos and schedule' },
@@ -73,11 +79,30 @@ export function buildReport(state: Persisted, projectId: string, flags: ReportFl
             tolerance: parseLooseNumber(row.tolerance || '0', 'Tolerance'),
             direction: row.direction === '-1' ? -1 : 1,
           })))
-          return `${study.name}: nominal ${result.nominal} ${study.unit}, worst case ±${result.worst}, RSS ±${result.rss.toFixed(4)}. Dominant: ${result.dominant ?? '—'}.`
+          const linked = state.cpk.find((entry) => entry.id === study.cpkStudyId)
+          const trace = traceStack({ governing: study.governing, assumedCpk: study.assumedCpk, measuredCpk: measuredCpk(linked) })
+          return `${study.name} (${study.governing}): nominal ${result.nominal} ${study.unit}, worst case ±${result.worst}, RSS ±${result.rss.toFixed(4)}. Dominant: ${result.dominant ?? '—'}. ${trace.message}`
         } catch (error) {
           return `${study.name}: ${error instanceof Error ? error.message : 'incomplete'}`
         }
       }),
+    })
+  }
+  if (flags.cpk) {
+    sections.push({
+      id: 'cpk',
+      title: 'Capability',
+      body: of(state.cpk).map((study) => {
+        const value = measuredCpk(study)
+        return `${study.name}: LSL ${study.lsl}, USL ${study.usl}, Cpk ${value == null ? 'incomplete' : value.toFixed(3)} against ${study.minimumCpk}.`
+      }),
+    })
+  }
+  if (flags.fai) {
+    sections.push({
+      id: 'fai',
+      title: 'Buyoff',
+      body: of(state.fai).map((row) => `${row.characteristic || 'Characteristic'}: spec ${row.spec || '—'}, actual ${row.actual || '—'}, gauge ${row.gauge || '—'} [${row.result}]`),
     })
   }
   if (flags.fmea) {

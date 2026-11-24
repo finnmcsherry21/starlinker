@@ -60,6 +60,39 @@ export function SafetyBadge({
   )
 }
 
+export function LimitBadge({
+  tone,
+  word,
+  detail,
+}: {
+  tone: 'pass' | 'short' | 'fail' | 'na'
+  word: string
+  detail: string
+}) {
+  if (tone === 'na') {
+    return <div className="rounded-md border border-line bg-panel-2 px-3 py-2 text-sm text-muted">{detail}</div>
+  }
+  return (
+    <div
+      className={cn(
+        'rounded-md border px-3 py-2',
+        tone === 'pass' && 'border-pass/40 bg-pass/10 text-pass',
+        tone === 'short' && 'border-warn/40 bg-warn/10 text-warn',
+        tone === 'fail' && 'border-fail/40 bg-fail/10 text-fail',
+      )}
+    >
+      <div className="text-[11px] font-semibold tracking-[0.14em] uppercase">{word}</div>
+      <p className="mt-0.5 text-xs opacity-80">{detail}</p>
+    </div>
+  )
+}
+
+export function limitTone(value: number, target: number): 'pass' | 'short' | 'fail' {
+  if (value >= target) return 'pass'
+  if (value >= target * 0.9) return 'short'
+  return 'fail'
+}
+
 export function Callout({ tone = 'info', children }: { tone?: 'info' | 'warn'; children: ReactNode }) {
   return (
     <div

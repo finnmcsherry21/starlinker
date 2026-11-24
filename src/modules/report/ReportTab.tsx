@@ -6,6 +6,7 @@ import { REPORT_FLAGS, buildReport, type ReportFlags } from '@/lib/buildReport'
 import { listRecords } from '@/lib/libraryDb'
 import { reportHtml, reportMarkdown } from '@/lib/report'
 import { downloadPdf } from '@/lib/reportPdf'
+import { buildPacket } from '@/lib/workbook'
 import { useApp } from '@/state/useApp'
 
 const INITIAL: ReportFlags = {
@@ -13,6 +14,8 @@ const INITIAL: ReportFlags = {
   calcs: true,
   bom: true,
   stacks: true,
+  cpk: true,
+  fai: true,
   fmea: true,
   risks: true,
   tracker: true,
@@ -42,11 +45,21 @@ export function ReportTab() {
     <Page
       kicker="Project"
       title="Report"
-      lede="Pick the sections. The preview is the HTML export. PDF uses the same words in a title-block layout."
+      lede="Pick the sections. This is the design-review packet: the preview, the PDF, and an Excel workbook with live stack formulas and a Prepared, Checked, Approved block."
       actions={
         <>
           <Button onClick={() => downloadBlob(`${filename}.md`, new Blob([reportMarkdown(document)], { type: 'text/markdown' }))}>Markdown</Button>
           <Button variant="secondary" onClick={() => downloadBlob(`${filename}.html`, new Blob([html], { type: 'text/html' }))}>HTML</Button>
+          <Button variant="secondary" onClick={async () => {
+            if (!app.activeProjectId) return
+            try {
+              const buffer = await buildPacket(appAsState(app), app.activeProjectId)
+              downloadBlob(`${filename}.xlsx`, new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }))
+              setMessage(null)
+            } catch (caught) {
+              setMessage(caught instanceof Error ? caught.message : 'Could not build the workbook.')
+            }
+          }}>Excel</Button>
           <Button variant="secondary" onClick={async () => {
             try {
               await downloadPdf(document, `${filename}.pdf`)
@@ -87,6 +100,8 @@ function appAsState(app: ReturnType<typeof useApp>) {
     calcs: app.calcs,
     bom: app.bom,
     stacks: app.stacks,
+    cpk: app.cpk,
+    fai: app.fai,
     fmea: app.fmea,
     risks: app.risks,
     todos: app.todos,

@@ -43,6 +43,18 @@ export const CHECKLISTS: ChecklistTemplate[] = [
     ],
   },
   {
+    id: 'poka',
+    title: 'Poka-yoke',
+    intent: 'The wrong part, the wrong way up, or a missed step should be hard to do.',
+    items: [
+      { id: 'orient', text: 'The part only sits one way. A symmetric outline gets a pin, a notch, or a sensor before it is trusted.' },
+      { id: 'present', text: 'A missing part is caught before the next station, not after the machine has closed.' },
+      { id: 'sequence', text: 'A clamp or a weld cannot start until the locators say the part is home.' },
+      { id: 'count', text: 'Fasteners and clips are counted, or the station cannot release the part.' },
+      { id: 'sensor', text: 'A sensor is the backup for a mechanical mistake, not the only thing standing in the way.' },
+    ],
+  },
+  {
     id: 'buyoff',
     title: 'Documentation and buyoff',
     intent: 'The next person can build, run, and change the tool without calling you.',

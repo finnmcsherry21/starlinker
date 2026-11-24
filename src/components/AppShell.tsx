@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import {
   BookOpen,
   Calculator,
+  BadgeCheck,
   ClipboardCheck,
   Download,
   FolderOpen,
@@ -22,6 +23,8 @@ import { Button, Modal } from '@/components/ui'
 import { materialById } from '@/data/materials'
 import { href, type Route } from '@/lib/router'
 import { BomTab } from '@/modules/bom/BomTab'
+import { CpkTab } from '@/modules/quality/CpkTab'
+import { FaiTab } from '@/modules/quality/FaiTab'
 import { CalculatorsTab } from '@/modules/calculators/CalculatorsTab'
 import { ChecksTab } from '@/modules/checks/ChecksTab'
 import { EquationsTab } from '@/modules/equations/EquationsTab'
@@ -53,7 +56,9 @@ const GROUPS: Array<{ label: string; items: Array<{ route: Route; label: string;
     items: [
       { route: { name: 'bom' }, label: 'BOM', icon: Table },
       { route: { name: 'stack' }, label: 'Stack-up', icon: Ruler },
+      { route: { name: 'cpk' }, label: 'Cpk', icon: Gauge },
       { route: { name: 'fmea' }, label: 'PFMEA', icon: TriangleAlert },
+      { route: { name: 'fai' }, label: 'Buyoff', icon: BadgeCheck },
       { route: { name: 'tracker' }, label: 'Tracker', icon: ListChecks },
       { route: { name: 'takt' }, label: 'Takt / OEE', icon: Gauge },
       { route: { name: 'checks' }, label: 'Design review', icon: ClipboardCheck },
@@ -132,6 +137,8 @@ export function AppShell() {
               {app.route.name === 'projects' ? <ProjectsTab /> : null}
               {app.route.name === 'bom' ? <BomTab /> : null}
               {app.route.name === 'stack' ? <StackTab /> : null}
+              {app.route.name === 'cpk' ? <CpkTab /> : null}
+              {app.route.name === 'fai' ? <FaiTab /> : null}
               {app.route.name === 'process' ? <ProcessTab /> : null}
               {app.route.name === 'fmea' ? <FmeaTab /> : null}
               {app.route.name === 'tracker' ? <TrackerTab /> : null}

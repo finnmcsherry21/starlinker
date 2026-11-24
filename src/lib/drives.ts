@@ -14,6 +14,27 @@ export function beltRatio(driverDiameter: number, drivenDiameter: number): numbe
   return drivenDiameter / driverDiameter
 }
 
+/** Open belt. Length and wrap angles for two pulleys. */
+export function openBelt(center: number, driverDiameter: number, drivenDiameter: number): {
+  length: number
+  smallWrap: number
+  largeWrap: number
+} {
+  if (!(center > 0) || !(driverDiameter > 0) || !(drivenDiameter > 0)) {
+    throw new Error('Center distance and both diameters must be positive.')
+  }
+  const large = Math.max(driverDiameter, drivenDiameter)
+  const small = Math.min(driverDiameter, drivenDiameter)
+  const argument = (large - small) / (2 * center)
+  if (argument >= 1) throw new Error('The pulleys overlap. Increase the center distance.')
+  const opening = 2 * Math.asin(argument)
+  return {
+    length: 2 * center + (Math.PI * (large + small)) / 2 + (large - small) ** 2 / (4 * center),
+    smallWrap: Math.PI - opening,
+    largeWrap: Math.PI + opening,
+  }
+}
+
 export function screwLinearSpeed(revolutionsPerSecond: number, lead: number): number {
   return revolutionsPerSecond * lead
 }
