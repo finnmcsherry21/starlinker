@@ -15,6 +15,7 @@ export function ProjectsTab() {
     deleteProject,
     deleteCalc,
     openCalc,
+    cloneFrom,
   } = useApp()
   const [name, setName] = useState('')
   const saved = calcs.filter((calc) => calc.projectId === activeProjectId)
@@ -61,6 +62,14 @@ export function ProjectsTab() {
                 value={activeProject.name}
                 onChange={(event) => updateProject(activeProject.id, { name: event.target.value })}
               />
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                <label className="text-sm font-medium" htmlFor="project-author">Author
+                  <Input id="project-author" className="mt-1 font-normal" value={activeProject.author} onChange={(event) => updateProject(activeProject.id, { author: event.target.value })} />
+                </label>
+                <label className="text-sm font-medium" htmlFor="project-rev">Revision
+                  <Input id="project-rev" className="mt-1 font-normal" value={activeProject.revision} onChange={(event) => updateProject(activeProject.id, { revision: event.target.value })} />
+                </label>
+              </div>
               <label className="mt-3 block text-sm font-medium" htmlFor="project-notes">Notes</label>
               <TextArea
                 id="project-notes"
@@ -69,7 +78,10 @@ export function ProjectsTab() {
                 onChange={(event) => updateProject(activeProject.id, { notes: event.target.value })}
                 placeholder="What this station is for, what is still unknown."
               />
-              <div className="mt-3">
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Button variant="secondary" size="sm" onClick={() => cloneFrom(activeProject.id, `${activeProject.name} copy`)}>
+                  Clone project
+                </Button>
                 <Button variant="danger" size="sm" onClick={() => deleteProject(activeProject.id)} disabled={projects.length <= 1}>
                   Delete project
                 </Button>

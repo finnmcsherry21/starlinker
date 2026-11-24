@@ -1,0 +1,118 @@
+import { useState } from 'react'
+import { Empty, Page } from '@/components/Page'
+import { Callout } from '@/components/Readout'
+import { Button, Input, Segmented } from '@/components/ui'
+import { actionPriority } from '@/lib/fmea'
+import { projectProgress } from '@/lib/progress'
+import type { GanttTask, TodoItem } from '@/lib/storage'
+import { useApp } from '@/state/useApp'
+
+export function TrackerTab() {
+  const { activeProjectId, todos, gantt, fmea, risks, mutate } = useApp()
+  const [view, setView] = useState('todos')
+  if (!activeProjectId) return <Empty>Create a project before the tracker.</Empty>
+  const items = todos.filter((todo) => todo.projectId === activeProjectId)
+  const tasks = gantt.filter((task) => task.projectId === activeProjectId)
+  const findings = fmea.filter((row) => row.projectId === activeProjectId && row.status !== 'closed' && (actionPriority(row.severity, row.occurrence, row.detection) === 'H' || row.severity >= 9)).length
+  const highRisks = risks.filter((risk) => risk.projectId === activeProjectId && risk.status !== 'closed' && risk.impact === 'high').length
+  const progress = projectProgress({ todos: items, openHighFindings: findings, openHighRisks: highRisks })
+  const saveTodos = (next: TodoItem[]) => mutate((state) => ({ ...state, todos: [...state.todos.filter((todo) => todo.projectId !== activeProjectId), ...next] }))
+  const saveTasks = (next: GanttTask[]) => mutate((state) => ({ ...state, gantt: [...state.gantt.filter((task) => task.projectId !== activeProjectId), ...next] }))
+  const shown = view === 'revisit' ? items.filter((todo) => todo.revisit) : items
+
+  return (
+    <Page
+      kicker="Project"
+      title="Tracker"
+      lede="To-dos, a revisit list, and a simple schedule. Completion is the share of to-dos that are done. It will not show 100% while a high PFMEA finding or a high risk is still open."
+      actions={
+        view === 'schedule' ? (
+          <Button variant="secondary" onClick={() => saveTasks(exampleTasks(activeProjectId))}>Load schedule</Button>
+        ) : (
+          <Button variant="secondary" onClick={() => saveTodos([...items, { id: crypto.randomUUID(), projectId: activeProjectId, title: '', group: 'General', done: false, revisit: view === 'revisit' }])}>Add to-do</Button>
+        )
+      }
+    >
+      <div className="rounded-lg border border-line bg-panel p-4">
+        <p className="text-[11px] tracking-wide text-muted uppercase">Shown completion</p>
+        <p className={`num text-4xl ${progress.held ? 'text-warn' : 'text-ink'}`}>{progress.shown.toFixed(0)}%</p>
+        <p className="text-sm text-muted">{progress.done} of {progress.total} done.</p>
+        {progress.reason ? <div className="mt-2"><Callout tone="warn">{progress.reason}</Callout></div> : null}
+      </div>
+      <Segmented
+        label="Tracker view"
+        value={view}
+        onChange={setView}
+        options={[{ value: 'todos', label: 'To-dos' }, { value: 'revisit', label: 'Revisit' }, { value: 'schedule', label: 'Schedule' }]}
+      />
+      {view === 'schedule' ? <Gantt projectId={activeProjectId} tasks={tasks} onChange={saveTasks} /> : (
+        shown.length === 0 ? <Empty>{view === 'revisit' ? 'Nothing is flagged to revisit.' : 'No to-dos yet.'}</Empty> : (
+          <ul className="space-y-2">
+            {shown.map((todo) => (
+              <li key={todo.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-panel px-3 py-2">
+                <input aria-label={`Done: ${todo.title || 'to-do'}`} type="checkbox" checked={todo.done} onChange={(event) => saveTodos(items.map((entry) => entry.id === todo.id ? { ...entry, done: event.target.checked } : entry))} />
+                <Input aria-label="To-do" className="min-w-40 flex-1" value={todo.title} onChange={(event) => saveTodos(items.map((entry) => entry.id === todo.id ? { ...entry, title: event.target.value } : entry))} />
+                <Input aria-label="Group" className="w-28" value={todo.group} onChange={(event) => saveTodos(items.map((entry) => entry.id === todo.id ? { ...entry, group: event.target.value } : entry))} />
+                <label className="flex items-center gap-1 text-xs text-muted">
+                  <input type="checkbox" checked={todo.revisit} onChange={(event) => saveTodos(items.map((entry) => entry.id === todo.id ? { ...entry, revisit: event.target.checked } : entry))} />
+                  Revisit
+                </label>
+                <button type="button" className="text-xs text-fail" onClick={() => saveTodos(items.filter((entry) => entry.id !== todo.id))}>Remove</button>
+              </li>
+            ))}
+          </ul>
+        )
+      )}
+    </Page>
+  )
+}
+
+function Gantt({ projectId, tasks, onChange }: { projectId: string; tasks: GanttTask[]; onChange: (tasks: GanttTask[]) => void }) {
+  const dated = tasks.filter((task) => /^\d{4}-\d{2}-\d{2}$/.test(task.start) && /^\d{4}-\d{2}-\d{2}$/.test(task.end))
+  const start = Math.min(...dated.map((task) => Date.parse(task.start)))
+  const end = Math.max(...dated.map((task) => Date.parse(task.end)))
+  const span = Math.max(1, end - start)
+  return (
+    <div className="space-y-3">
+      {tasks.length === 0 ? <Empty>No schedule bars yet.</Empty> : null}
+      {tasks.map((task) => {
+        const bad = task.start && task.end && task.end < task.start
+        const left = dated.length && !bad ? ((Date.parse(task.start) - start) / span) * 100 : 0
+        const width = dated.length && !bad ? Math.max(2, ((Date.parse(task.end) - Date.parse(task.start)) / span) * 100) : 0
+        return (
+          <div key={task.id} className="rounded-lg border border-line bg-panel p-3">
+            <div className="grid gap-2 sm:grid-cols-[1fr_9rem_9rem_auto]">
+              <Input aria-label="Task name" value={task.name} onChange={(event) => onChange(tasks.map((entry) => entry.id === task.id ? { ...entry, name: event.target.value } : entry))} />
+              <Input aria-label="Start date" type="date" value={task.start} onChange={(event) => onChange(tasks.map((entry) => entry.id === task.id ? { ...entry, start: event.target.value } : entry))} />
+              <Input aria-label="End date" type="date" value={task.end} onChange={(event) => onChange(tasks.map((entry) => entry.id === task.id ? { ...entry, end: event.target.value } : entry))} />
+              <button type="button" className="text-xs text-fail" onClick={() => onChange(tasks.filter((entry) => entry.id !== task.id))}>Remove</button>
+            </div>
+            {bad ? <p className="mt-1 text-xs text-fail">End date is before the start date.</p> : (
+              <div className="mt-2 h-3 rounded bg-panel-2">
+                <div className="h-3 rounded bg-accent" style={{ marginLeft: `${left}%`, width: `${width}%` }} />
+              </div>
+            )}
+          </div>
+        )
+      })}
+      <Button variant="secondary" onClick={() => onChange([...tasks, { id: crypto.randomUUID(), projectId, name: 'New task', start: iso(0), end: iso(7) }])}>Add bar</Button>
+    </div>
+  )
+}
+
+function iso(offset: number): string {
+  const date = new Date()
+  date.setDate(date.getDate() + offset)
+  return date.toISOString().slice(0, 10)
+}
+
+function exampleTasks(projectId: string): GanttTask[] {
+  const names = ['Design', 'Buy', 'Fab', 'Assemble', 'Debug', 'Buyoff']
+  return names.map((name, index) => ({
+    id: crypto.randomUUID(),
+    projectId,
+    name,
+    start: iso(index * 7),
+    end: iso(index * 7 + 6),
+  }))
+}

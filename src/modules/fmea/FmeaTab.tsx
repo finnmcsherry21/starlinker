@@ -1,0 +1,121 @@
+import { useState } from 'react'
+import { Empty, Page } from '@/components/Page'
+import { Button, Input, Segmented } from '@/components/ui'
+import { actionPriority, rpn } from '@/lib/fmea'
+import type { FmeaRow, RiskItem } from '@/lib/storage'
+import { useApp } from '@/state/useApp'
+
+export function FmeaTab() {
+  const { activeProjectId, fmea, risks, mutate } = useApp()
+  const [view, setView] = useState('pfmea')
+  if (!activeProjectId) return <Empty>Create a project before a PFMEA.</Empty>
+  const rows = fmea.filter((row) => row.projectId === activeProjectId)
+  const riskRows = risks.filter((row) => row.projectId === activeProjectId)
+  const saveRows = (next: FmeaRow[]) => mutate((state) => ({ ...state, fmea: [...state.fmea.filter((row) => row.projectId !== activeProjectId), ...next] }))
+  const saveRisks = (next: RiskItem[]) => mutate((state) => ({ ...state, risks: [...state.risks.filter((row) => row.projectId !== activeProjectId), ...next] }))
+
+  return (
+    <Page
+      kicker="Project"
+      title="PFMEA and risks"
+      lede="Severity, occurrence, and detection are 1 to 10. RPN is their product. Action priority is a screening sort in the shape of AIAG-VDA, not the handbook grid. Risks that are not failure modes stay in the register."
+      actions={
+        view === 'pfmea' ? (
+          <Button variant="secondary" onClick={() => saveRows([...rows, blankFmea(activeProjectId)])}>Add failure mode</Button>
+        ) : (
+          <Button variant="secondary" onClick={() => saveRisks([...riskRows, blankRisk(activeProjectId)])}>Add risk</Button>
+        )
+      }
+    >
+      <Segmented
+        label="Register"
+        value={view}
+        onChange={setView}
+        options={[{ value: 'pfmea', label: 'PFMEA' }, { value: 'risks', label: 'Risk register' }]}
+      />
+      {view === 'pfmea' ? (
+        rows.length === 0 ? <Empty>No failure modes yet.</Empty> : (
+          <div className="space-y-3">
+            {rows.map((row) => {
+              const score = rpn(row.severity, row.occurrence, row.detection)
+              const ap = actionPriority(row.severity, row.occurrence, row.detection)
+              return (
+                <article key={row.id} className="rounded-lg border border-line bg-panel p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className={`text-sm font-semibold ${ap === 'H' ? 'text-fail' : ap === 'M' ? 'text-warn' : 'text-pass'}`}>AP {ap} · RPN {score}</p>
+                    <button type="button" className="text-xs text-fail" onClick={() => saveRows(rows.filter((entry) => entry.id !== row.id))}>Remove</button>
+                  </div>
+                  <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                    <Input aria-label="Item" placeholder="Item" value={row.item} onChange={(event) => saveRows(patch(rows, row.id, { item: event.target.value }))} />
+                    <Input aria-label="Failure mode" placeholder="Failure mode" value={row.failureMode} onChange={(event) => saveRows(patch(rows, row.id, { failureMode: event.target.value }))} />
+                    <Input aria-label="Effect" placeholder="Effect on the station" value={row.effect} onChange={(event) => saveRows(patch(rows, row.id, { effect: event.target.value }))} />
+                    <Input aria-label="Cause" placeholder="Cause" value={row.cause} onChange={(event) => saveRows(patch(rows, row.id, { cause: event.target.value }))} />
+                    <Input aria-label="Controls" placeholder="Current controls" value={row.controls} onChange={(event) => saveRows(patch(rows, row.id, { controls: event.target.value }))} />
+                    <Input aria-label="Action" placeholder="Action" value={row.action} onChange={(event) => saveRows(patch(rows, row.id, { action: event.target.value }))} />
+                    <Input aria-label="Owner" placeholder="Owner" value={row.owner} onChange={(event) => saveRows(patch(rows, row.id, { owner: event.target.value }))} />
+                    <Score label="Severity" value={row.severity} onChange={(severity) => saveRows(patch(rows, row.id, { severity }))} />
+                    <Score label="Occurrence" value={row.occurrence} onChange={(occurrence) => saveRows(patch(rows, row.id, { occurrence }))} />
+                    <Score label="Detection" value={row.detection} onChange={(detection) => saveRows(patch(rows, row.id, { detection }))} />
+                    <select aria-label="Status" className="h-9 rounded-md border border-line bg-panel px-2" value={row.status} onChange={(event) => saveRows(patch(rows, row.id, { status: event.target.value as FmeaRow['status'] }))}>
+                      <option value="open">Open</option>
+                      <option value="doing">Doing</option>
+                      <option value="closed">Closed</option>
+                    </select>
+                  </div>
+                </article>
+              )
+            })}
+          </div>
+        )
+      ) : riskRows.length === 0 ? <Empty>No risks yet. Use this for lead time, an unknown load, or a review that has not happened.</Empty> : (
+        <div className="space-y-3">
+          {riskRows.map((risk) => (
+            <article key={risk.id} className="rounded-lg border border-line bg-panel p-3">
+              <div className="flex justify-between gap-2">
+                <Input aria-label="Risk title" value={risk.title} onChange={(event) => saveRisks(patch(riskRows, risk.id, { title: event.target.value }))} />
+                <button type="button" className="text-xs text-fail" onClick={() => saveRisks(riskRows.filter((entry) => entry.id !== risk.id))}>Remove</button>
+              </div>
+              <textarea aria-label="Risk detail" className="mt-2 min-h-16 w-full rounded-md border border-line bg-panel px-2 py-1 text-sm" value={risk.detail} onChange={(event) => saveRisks(patch(riskRows, risk.id, { detail: event.target.value }))} />
+              <div className="mt-2 grid gap-2 sm:grid-cols-3">
+                <select aria-label="Impact" className="h-9 rounded-md border border-line bg-panel px-2" value={risk.impact} onChange={(event) => saveRisks(patch(riskRows, risk.id, { impact: event.target.value as RiskItem['impact'] }))}>
+                  <option value="low">Low</option>
+                  <option value="medium">Medium</option>
+                  <option value="high">High</option>
+                </select>
+                <select aria-label="Risk status" className="h-9 rounded-md border border-line bg-panel px-2" value={risk.status} onChange={(event) => saveRisks(patch(riskRows, risk.id, { status: event.target.value as RiskItem['status'] }))}>
+                  <option value="open">Open</option>
+                  <option value="watching">Watching</option>
+                  <option value="closed">Closed</option>
+                </select>
+                <Input aria-label="Risk owner" placeholder="Owner" value={risk.owner} onChange={(event) => saveRisks(patch(riskRows, risk.id, { owner: event.target.value }))} />
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+    </Page>
+  )
+}
+
+function Score({ label, value, onChange }: { label: string; value: number; onChange: (value: number) => void }) {
+  return (
+    <label className="text-sm">
+      {label}
+      <select aria-label={label} className="mt-1 h-9 w-full rounded-md border border-line bg-panel px-2" value={value} onChange={(event) => onChange(Number(event.target.value))}>
+        {Array.from({ length: 10 }, (_, index) => index + 1).map((score) => <option key={score} value={score}>{score}</option>)}
+      </select>
+    </label>
+  )
+}
+
+function patch<T extends { id: string }>(rows: T[], id: string, next: Partial<T>): T[] {
+  return rows.map((row) => (row.id === id ? { ...row, ...next } : row))
+}
+
+function blankFmea(projectId: string): FmeaRow {
+  return { id: crypto.randomUUID(), projectId, item: '', failureMode: '', effect: '', severity: 5, cause: '', occurrence: 5, controls: '', detection: 5, action: '', owner: '', status: 'open' }
+}
+
+function blankRisk(projectId: string): RiskItem {
+  return { id: crypto.randomUUID(), projectId, title: '', detail: '', impact: 'medium', status: 'open', owner: '' }
+}

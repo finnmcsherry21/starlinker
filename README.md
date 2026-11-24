@@ -1,8 +1,8 @@
 # Bench
 
-Personal engineering notebook for production equipment: fixtures, tooling, automation, and test stations. The point of v1 is to check the numbers that decide whether a tool is stiff, strong, cheap to run, and documented, before any of the later project tabs exist.
+Personal engineering notebook for production equipment: fixtures, tooling, automation, and test stations. Calculations, a project record, and a local work library. No account and no company data.
 
-It is a static client app. Calculations run in the browser. Saved work stays in `localStorage`, with JSON export and import. There is no account and no company data.
+Everything runs in the browser. The notebook is in `localStorage`. Library files are in IndexedDB. Export a zip when you want a backup.
 
 ## Run
 
@@ -27,8 +27,18 @@ npm run preview
 - **Materials.** Aluminum, steel, stainless, titanium, polymers, and G10/FR-4, with modulus, shear modulus, Poisson's ratio, yield, ultimate, density, CTE, and conductivity. Sort, filter, compare three, and send one into the calculators. Sources and the limits of the numbers are on each row.
 - **Calculators.** Beam deflection and stress with a moment and deflection plot. Section properties for rectangle, round, tube, rectangular tube, I-beam, and published 80/20, item, and Bosch extrusion profiles. Combined stress with von Mises. Euler and Johnson buckling. Thermal growth, locked bars, and two-material mismatch. Bolt torque, preload, and a first-order thread engagement check. Compression spring rate and Wahl stress. Pneumatic cylinder force and a standard bore. Motor sizing for a screw, belt, or rotary axis, including RMS torque and a stepper-versus-servo read.
 - **Units.** Free-form expressions with dimensional checks. Inputs accept `mm`, `in`, `N`, `lbf`, `MPa`, `psi`, `ksi`, `rpm`, and the rest of the usual shop set.
-- **Projects.** Save a calculation into a local project. Export or import the whole notebook as JSON.
-- **Later tabs.** BOM and cost, tolerance stack, process selection, FMEA, risks, to-dos, schedule, completion, and CAD/NX import are in the navigation as placeholders.
+- **Projects.** Name, author, revision, notes, saved calculations, and clone.
+- **BOM.** Quantity, unit cost, mass, material, process, make/buy, vendor, part number, totals, CSV import and export.
+- **Stack-up.** One-direction worst case and RSS, with the dominant contributor named.
+- **Process advisor.** Ranks extrusion, machining, turning, weldment, sheet, polymer, and print from material, quantity, tolerance, and geometry. Guidance, not a quote.
+- **PFMEA and risks.** Severity, occurrence, detection, RPN, a screening action priority, and a separate risk register.
+- **Tracker.** To-dos, a revisit list, percent complete that stays under 100 while a high finding is open, and a simple Gantt.
+- **Takt / OEE.** Available time, demand, availability, performance, quality, and whether the cycle fits takt.
+- **Design review.** Safety, structure, motion, and buyoff checklists.
+- **Report.** Choose sections, preview the HTML, and download Markdown, HTML, or PDF with a title block.
+- **Work library.** Notes, machine records, templates, and files (PDF, images, CSV, spreadsheets). Search and filter. Start a new project from a saved template. Zip backup of the notebook and the files.
+
+CAD import and automatic drawings are not in this version.
 
 Safety factors are colored. Pass means the factor is at or above the target you set. Short means it is within 10% under that target. Fail means it is further under.
 
@@ -51,16 +61,6 @@ These are not MMPDS allowables, not a joint design code, and not a substitute fo
 
 `npm test` checks the calculation functions against textbook formulas and worked numbers: beam appendix cases, Roark square-bar torsion, Euler and Johnson columns, Shigley torque-preload and tensile stress area, Wahl factor, thin-wall pressure, gear ratio, and natural frequency. A second file checks that every equation either evaluates its own default inputs or opens a calculator that exists.
 
-## Roadmap
+## Not in this version
 
-| Tab | What it becomes |
-| --- | --- |
-| BOM & cost | Purchased parts, stock, and shop time against a station budget. Public prices or a price file you import. |
-| Tolerance stack | Worst-case and RSS stacks for a locating nest, tied to the same project as the calcs. |
-| Process selection | Extrusion, weldment, plate, billet, or print from load, tolerance, and quantity. |
-| FMEA | Failure mode, effect on quality and takt, and the calc that is supposed to prevent it. |
-| Risks | Open items that are not failure modes: unknown load, lead time, a review that has not happened. |
-| To-dos | Build list by subsystem. A done item can require a passing safety factor. |
-| Schedule | One Gantt from design through buyoff. |
-| Completion | Percent complete that cannot go green while a safety risk or a failing calc is open. |
-| CAD / NX import | A pluggable reader. First a neutral JSON of area, inertia, and mass. STEP and NX reports behind that. Drawings only after the import is honest about what it read. |
+CAD, NX, and automatic drawings stay out until the written record is the thing you trust. A future importer should start from a neutral JSON of area, inertia, and mass, and it should say what it read.

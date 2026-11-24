@@ -2,11 +2,11 @@ import { createContext, useCallback, useEffect, useMemo, useState, type ReactNod
 import type { CalculatorId } from '@/data/catalog'
 import { materialById } from '@/data/materials'
 import {
+  cloneProject,
   createProject,
+  forgetProject,
   loadPersisted,
-  mergePersisted,
   newSavedCalc,
-  sanitizePersisted,
   savePersisted,
   toExport,
   type Persisted,
@@ -32,18 +32,29 @@ type AppContextValue = {
   activeProject: Project | null
   setActiveProjectId: (id: string) => void
   createNamedProject: (name: string) => void
-  updateProject: (id: string, patch: { name?: string; notes?: string }) => void
+  updateProject: (id: string, patch: { name?: string; notes?: string; author?: string; revision?: string }) => void
   deleteProject: (id: string) => void
   saveCalc: (input: { calculatorId: string; title: string; inputs: Record<string, string>; summary: string }) => void
   deleteCalc: (id: string) => void
   openCalc: (calc: SavedCalc) => void
+  bom: Persisted['bom']
+  stacks: Persisted['stacks']
+  fmea: Persisted['fmea']
+  risks: Persisted['risks']
+  todos: Persisted['todos']
+  gantt: Persisted['gantt']
+  checks: Persisted['checks']
+  takt: Persisted['takt']
+  mutate: (recipe: (current: Persisted) => Persisted) => void
+  cloneFrom: (sourceId: string, name: string) => void
   drafts: Record<string, Record<string, string>>
   updateDraft: (id: string, values: Record<string, string>) => void
   prefill: Prefill | null
   route: Route
   go: (route: Route) => void
   exportJson: () => void
-  importJson: (raw: string, mode: 'merge' | 'replace') => string | null
+  exportBackup: () => Promise<void>
+  importFile: (file: File, mode: 'merge' | 'replace') => Promise<string | null>
 }
 
 export const AppContext = createContext<AppContextValue | null>(null)
@@ -85,6 +96,10 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     setState((current) => ({ ...current, drafts: { ...current.drafts, [id]: values } }))
   }, [])
 
+  const mutate = useCallback((recipe: (current: Persisted) => Persisted) => {
+    setState((current) => recipe(current))
+  }, [])
+
   const value = useMemo<AppContextValue>(() => {
     const activeProject = state.projects.find((project) => project.id === state.activeProjectId) ?? null
     return {
@@ -115,24 +130,15 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
                   ...patch,
                   name: patch.name?.slice(0, 120) ?? project.name,
                   notes: patch.notes?.slice(0, 4000) ?? project.notes,
+                  author: patch.author?.slice(0, 80) ?? project.author,
+                  revision: patch.revision?.slice(0, 20) ?? project.revision,
                   updatedAt: new Date().toISOString(),
                 }
               : project,
           ),
         }))
       },
-      deleteProject: (id) => {
-        setState((current) => {
-          if (current.projects.length <= 1) return current
-          const projects = current.projects.filter((project) => project.id !== id)
-          return {
-            ...current,
-            projects,
-            calcs: current.calcs.filter((calc) => calc.projectId !== id),
-            activeProjectId: current.activeProjectId === id ? projects[0].id : current.activeProjectId,
-          }
-        })
-      },
+      deleteProject: (id) => setState((current) => forgetProject(current, id)),
       saveCalc: (input) => {
         setState((current) => {
           const projectId = current.activeProjectId ?? current.projects[0]?.id
@@ -154,6 +160,16 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       },
       drafts: state.drafts,
       updateDraft,
+      bom: state.bom,
+      stacks: state.stacks,
+      fmea: state.fmea,
+      risks: state.risks,
+      todos: state.todos,
+      gantt: state.gantt,
+      checks: state.checks,
+      takt: state.takt,
+      mutate,
+      cloneFrom: (sourceId, name) => setState((current) => cloneProject(current, sourceId, name)),
       prefill,
       route,
       go,
@@ -166,18 +182,24 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         link.click()
         URL.revokeObjectURL(url)
       },
-      importJson: (raw, mode) => {
+      exportBackup: async () => {
+        const { listFiles, listRecords } = await import('@/lib/libraryDb')
+        const { buildBackupZip, downloadBlob } = await import('@/lib/backup')
+        const blob = await buildBackupZip(state, await listRecords(), await listFiles())
+        downloadBlob('bench-backup.zip', blob)
+      },
+      importFile: async (file, mode) => {
         try {
-          const parsed = sanitizePersisted(JSON.parse(raw))
-          if (!parsed) return 'That file is not a Bench notebook.'
-          setState((current) => (mode === 'replace' ? { ...parsed, drafts: current.drafts } : mergePersisted(current, parsed)))
+          const { restoreBackup } = await import('@/lib/backup')
+          const next = await restoreBackup(file, mode, state)
+          setState(next)
           return null
-        } catch {
-          return 'Could not read that JSON file.'
+        } catch (error) {
+          return error instanceof Error ? error.message : 'Could not read that backup.'
         }
       },
     }
-  }, [go, prefill, route, state, updateDraft])
+  }, [go, mutate, prefill, route, state, updateDraft])
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>
 }

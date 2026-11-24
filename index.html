@@ -11,7 +11,7 @@
     <title>Bench — production equipment toolkit</title>
     <script>
       try {
-        const raw = localStorage.getItem('bench.v1')
+        const raw = localStorage.getItem('bench.v2') || localStorage.getItem('bench.v1')
         const theme = raw ? JSON.parse(raw).theme : 'dark'
         if (theme !== 'light') document.documentElement.classList.add('dark')
       } catch (e) {

@@ -1,11 +1,100 @@
+import type { CheckMark } from '@/data/checklists'
 import type { CalculatorId } from '@/data/catalog'
 
 export type Project = {
   id: string
   name: string
   notes: string
+  author: string
+  revision: string
   createdAt: string
   updatedAt: string
+}
+
+export type BomLine = {
+  id: string
+  projectId: string
+  description: string
+  partNumber: string
+  vendor: string
+  qty: number
+  unitCost: number
+  massEachKg: number
+  material: string
+  process: string
+  source: 'make' | 'buy'
+}
+
+export type StackStudy = {
+  id: string
+  projectId: string
+  name: string
+  unit: string
+  rows: { id: string; name: string; nominal: string; tolerance: string; direction: '1' | '-1' }[]
+}
+
+export type FmeaRow = {
+  id: string
+  projectId: string
+  item: string
+  failureMode: string
+  effect: string
+  severity: number
+  cause: string
+  occurrence: number
+  controls: string
+  detection: number
+  action: string
+  owner: string
+  status: 'open' | 'doing' | 'closed'
+}
+
+export type RiskItem = {
+  id: string
+  projectId: string
+  title: string
+  detail: string
+  impact: 'low' | 'medium' | 'high'
+  status: 'open' | 'watching' | 'closed'
+  owner: string
+}
+
+export type TodoItem = {
+  id: string
+  projectId: string
+  title: string
+  group: string
+  done: boolean
+  revisit: boolean
+}
+
+export type GanttTask = {
+  id: string
+  projectId: string
+  name: string
+  start: string
+  end: string
+}
+
+export type CheckState = {
+  id: string
+  projectId: string
+  listId: string
+  itemId: string
+  mark: CheckMark
+  note: string
+}
+
+export type TaktRecord = {
+  projectId: string
+  availableMinutes: string
+  demand: string
+  plannedMinutes: string
+  runMinutes: string
+  idealSeconds: string
+  measuredSeconds: string
+  totalCount: string
+  goodCount: string
 }
 
 export type SavedCalc = {
@@ -20,17 +109,26 @@ export type SavedCalc = {
 }
 
 export type Persisted = {
-  version: 1
+  version: 2
   theme: 'dark' | 'light'
   activeMaterialId: string
   activeProjectId: string | null
   projects: Project[]
   calcs: SavedCalc[]
+  bom: BomLine[]
+  stacks: StackStudy[]
+  fmea: FmeaRow[]
+  risks: RiskItem[]
+  todos: TodoItem[]
+  gantt: GanttTask[]
+  checks: CheckState[]
+  takt: TaktRecord[]
   drafts: Record<string, Record<string, string>>
   lastHash: string
 }
 
-export const STORAGE_KEY = 'bench.v1'
+export const STORAGE_KEY = 'bench.v2'
+const LEGACY_KEY = 'bench.v1'
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -53,6 +151,8 @@ function asProject(value: unknown): Project | null {
     id: value.id,
     name: value.name.slice(0, 120),
     notes: typeof value.notes === 'string' ? value.notes.slice(0, 4000) : '',
+    author: typeof value.author === 'string' ? value.author.slice(0, 80) : '',
+    revision: typeof value.revision === 'string' ? value.revision.slice(0, 20) : '',
     createdAt: typeof value.createdAt === 'string' ? value.createdAt : new Date().toISOString(),
     updatedAt: typeof value.updatedAt === 'string' ? value.updatedAt : new Date().toISOString(),
   }
@@ -81,6 +181,8 @@ export function createProject(name: string): Project {
     id: crypto.randomUUID(),
     name,
     notes: '',
+    author: '',
+    revision: 'A',
     createdAt: now,
     updatedAt: now,
   }
@@ -89,12 +191,20 @@ export function createProject(name: string): Project {
 export function defaultPersisted(): Persisted {
   const project = createProject('Bench notebook')
   return {
-    version: 1,
+    version: 2,
     theme: 'dark',
     activeMaterialId: 'al-6061-t6',
     activeProjectId: project.id,
     projects: [project],
     calcs: [],
+    bom: [],
+    stacks: [],
+    fmea: [],
+    risks: [],
+    todos: [],
+    gantt: [],
+    checks: [],
+    takt: [],
     drafts: {},
     lastHash: '#/calculators',
   }
@@ -121,23 +231,172 @@ export function sanitizePersisted(value: unknown): Persisted | null {
     typeof value.activeProjectId === 'string' && projectIds.has(value.activeProjectId)
       ? value.activeProjectId
       : (projects[0]?.id ?? null)
+  const kept = projects.length > 0 ? projects : fallback.projects
+  const ids = new Set(kept.map((project) => project.id))
+  const keep = <T extends { projectId: string }>(rows: T[]) => rows.filter((row) => ids.has(row.projectId))
   return {
-    version: 1,
+    version: 2,
     theme: value.theme === 'light' ? 'light' : 'dark',
     activeMaterialId: typeof value.activeMaterialId === 'string' ? value.activeMaterialId : fallback.activeMaterialId,
-    activeProjectId,
-    projects: projects.length > 0 ? projects : fallback.projects,
-    calcs: calcs.filter((calc) => projectIds.has(calc.projectId) || projects.length === 0),
+    activeProjectId: activeProjectId && ids.has(activeProjectId) ? activeProjectId : (kept[0]?.id ?? null),
+    projects: kept,
+    calcs: calcs.filter((calc) => ids.has(calc.projectId)),
+    bom: keep(readList(value.bom, asBom)),
+    stacks: keep(readList(value.stacks, asStack)),
+    fmea: keep(readList(value.fmea, asFmea)),
+    risks: keep(readList(value.risks, asRisk)),
+    todos: keep(readList(value.todos, asTodo)),
+    gantt: keep(readList(value.gantt, asGantt)),
+    checks: keep(readList(value.checks, asCheck)),
+    takt: keep(readList(value.takt, asTakt)),
     drafts,
     lastHash: typeof value.lastHash === 'string' ? value.lastHash : '#/calculators',
   }
 }
 
+function readList<T>(value: unknown, parse: (entry: unknown) => T | null): T[] {
+  if (!Array.isArray(value)) return []
+  return value.map(parse).filter((entry): entry is T => entry !== null)
+}
+
+function text(value: unknown, max: number): string {
+  return typeof value === 'string' ? value.slice(0, max) : ''
+}
+
+function num(value: unknown, fallback = 0): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : fallback
+}
+
+function asBom(value: unknown): BomLine | null {
+  if (!isRecord(value) || typeof value.id !== 'string' || typeof value.projectId !== 'string') return null
+  return {
+    id: value.id,
+    projectId: value.projectId,
+    description: text(value.description, 200),
+    partNumber: text(value.partNumber, 80),
+    vendor: text(value.vendor, 80),
+    qty: num(value.qty),
+    unitCost: num(value.unitCost),
+    massEachKg: num(value.massEachKg),
+    material: text(value.material, 80),
+    process: text(value.process, 80),
+    source: value.source === 'make' ? 'make' : 'buy',
+  }
+}
+
+function asStack(value: unknown): StackStudy | null {
+  if (!isRecord(value) || typeof value.id !== 'string' || typeof value.projectId !== 'string') return null
+  const rows = Array.isArray(value.rows)
+    ? value.rows.flatMap((row) => {
+        if (!isRecord(row) || typeof row.id !== 'string') return []
+        return [{
+          id: row.id,
+          name: text(row.name, 120),
+          nominal: text(row.nominal, 40),
+          tolerance: text(row.tolerance, 40),
+          direction: row.direction === '-1' ? '-1' as const : '1' as const,
+        }]
+      })
+    : []
+  return { id: value.id, projectId: value.projectId, name: text(value.name, 120) || 'Stack', unit: text(value.unit, 16) || 'mm', rows }
+}
+
+function asFmea(value: unknown): FmeaRow | null {
+  if (!isRecord(value) || typeof value.id !== 'string' || typeof value.projectId !== 'string') return null
+  const status = value.status === 'doing' || value.status === 'closed' ? value.status : 'open'
+  return {
+    id: value.id,
+    projectId: value.projectId,
+    item: text(value.item, 120),
+    failureMode: text(value.failureMode, 200),
+    effect: text(value.effect, 200),
+    severity: clampScore(value.severity),
+    cause: text(value.cause, 200),
+    occurrence: clampScore(value.occurrence),
+    controls: text(value.controls, 200),
+    detection: clampScore(value.detection),
+    action: text(value.action, 200),
+    owner: text(value.owner, 80),
+    status,
+  }
+}
+
+function asRisk(value: unknown): RiskItem | null {
+  if (!isRecord(value) || typeof value.id !== 'string' || typeof value.projectId !== 'string') return null
+  return {
+    id: value.id,
+    projectId: value.projectId,
+    title: text(value.title, 160),
+    detail: text(value.detail, 500),
+    impact: value.impact === 'low' || value.impact === 'high' ? value.impact : 'medium',
+    status: value.status === 'watching' || value.status === 'closed' ? value.status : 'open',
+    owner: text(value.owner, 80),
+  }
+}
+
+function asTodo(value: unknown): TodoItem | null {
+  if (!isRecord(value) || typeof value.id !== 'string' || typeof value.projectId !== 'string') return null
+  return {
+    id: value.id,
+    projectId: value.projectId,
+    title: text(value.title, 200),
+    group: text(value.group, 40) || 'General',
+    done: value.done === true,
+    revisit: value.revisit === true,
+  }
+}
+
+function asGantt(value: unknown): GanttTask | null {
+  if (!isRecord(value) || typeof value.id !== 'string' || typeof value.projectId !== 'string') return null
+  return {
+    id: value.id,
+    projectId: value.projectId,
+    name: text(value.name, 120),
+    start: text(value.start, 10),
+    end: text(value.end, 10),
+  }
+}
+
+function asCheck(value: unknown): CheckState | null {
+  if (!isRecord(value) || typeof value.id !== 'string' || typeof value.projectId !== 'string') return null
+  const mark = value.mark === 'pass' || value.mark === 'fail' || value.mark === 'na' ? value.mark : 'open'
+  return {
+    id: value.id,
+    projectId: value.projectId,
+    listId: text(value.listId, 40),
+    itemId: text(value.itemId, 40),
+    mark,
+    note: text(value.note, 300),
+  }
+}
+
+function asTakt(value: unknown): TaktRecord | null {
+  if (!isRecord(value) || typeof value.projectId !== 'string') return null
+  return {
+    projectId: value.projectId,
+    availableMinutes: text(value.availableMinutes, 40),
+    demand: text(value.demand, 40),
+    plannedMinutes: text(value.plannedMinutes, 40),
+    runMinutes: text(value.runMinutes, 40),
+    idealSeconds: text(value.idealSeconds, 40),
+    measuredSeconds: text(value.measuredSeconds, 40),
+    totalCount: text(value.totalCount, 40),
+    goodCount: text(value.goodCount, 40),
+  }
+}
+
+function clampScore(value: unknown): number {
+  const score = num(value, 1)
+  return Math.min(10, Math.max(1, Math.round(score)))
+}
+
 export function loadPersisted(): Persisted {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return defaultPersisted()
-    return sanitizePersisted(JSON.parse(raw)) ?? defaultPersisted()
+    const current = localStorage.getItem(STORAGE_KEY)
+    if (current) return sanitizePersisted(JSON.parse(current)) ?? defaultPersisted()
+    const legacy = localStorage.getItem(LEGACY_KEY)
+    if (legacy) return sanitizePersisted(JSON.parse(legacy)) ?? defaultPersisted()
+    return defaultPersisted()
   } catch {
     return defaultPersisted()
   }
@@ -165,13 +424,114 @@ export function mergePersisted(current: Persisted, incoming: Persisted): Persist
     idMap.set(project.id, id)
     projects.push({ ...project, id })
   }
-  const calcs = [...current.calcs]
-  for (const calc of incoming.calcs) {
-    const projectId = idMap.get(calc.projectId)
-    if (!projectId) continue
-    calcs.push({ ...calc, id: crypto.randomUUID(), projectId })
+  return {
+    ...current,
+    projects,
+    calcs: [...current.calcs, ...retarget(incoming.calcs, idMap)],
+    bom: [...current.bom, ...retarget(incoming.bom, idMap)],
+    stacks: [...current.stacks, ...retargetStacks(incoming.stacks, idMap)],
+    fmea: [...current.fmea, ...retarget(incoming.fmea, idMap)],
+    risks: [...current.risks, ...retarget(incoming.risks, idMap)],
+    todos: [...current.todos, ...retarget(incoming.todos, idMap)],
+    gantt: [...current.gantt, ...retarget(incoming.gantt, idMap)],
+    checks: [...current.checks, ...retarget(incoming.checks, idMap)],
+    takt: [...current.takt, ...retargetTakt(incoming.takt, idMap)],
   }
-  return { ...current, projects, calcs }
+}
+
+function retarget<T extends { id: string; projectId: string }>(rows: T[], idMap: Map<string, string>): T[] {
+  return rows.flatMap((row) => {
+    const projectId = idMap.get(row.projectId)
+    if (!projectId) return []
+    return [{ ...row, id: crypto.randomUUID(), projectId }]
+  })
+}
+
+function retargetStacks(rows: StackStudy[], idMap: Map<string, string>): StackStudy[] {
+  return rows.flatMap((row) => {
+    const projectId = idMap.get(row.projectId)
+    if (!projectId) return []
+    return [{
+      ...row,
+      id: crypto.randomUUID(),
+      projectId,
+      rows: row.rows.map((item) => ({ ...item, id: crypto.randomUUID() })),
+    }]
+  })
+}
+
+function retargetTakt(rows: TaktRecord[], idMap: Map<string, string>): TaktRecord[] {
+  return rows.flatMap((row) => {
+    const projectId = idMap.get(row.projectId)
+    if (!projectId) return []
+    return [{ ...row, projectId }]
+  })
+}
+
+export function forgetProject(state: Persisted, id: string): Persisted {
+  if (state.projects.length <= 1) return state
+  const projects = state.projects.filter((project) => project.id !== id)
+  const drop = <T extends { projectId: string }>(rows: T[]) => rows.filter((row) => row.projectId !== id)
+  return {
+    ...state,
+    projects,
+    calcs: drop(state.calcs),
+    bom: drop(state.bom),
+    stacks: drop(state.stacks),
+    fmea: drop(state.fmea),
+    risks: drop(state.risks),
+    todos: drop(state.todos),
+    gantt: drop(state.gantt),
+    checks: drop(state.checks),
+    takt: drop(state.takt),
+    activeProjectId: state.activeProjectId === id ? projects[0].id : state.activeProjectId,
+  }
+}
+
+export function cloneProject(state: Persisted, sourceId: string, name: string): Persisted {
+  const source = state.projects.find((project) => project.id === sourceId)
+  if (!source) return state
+  const project = createProject(name.trim() || `${source.name} copy`)
+  project.author = source.author
+  project.revision = source.revision
+  project.notes = source.notes
+  const idMap = new Map([[sourceId, project.id]])
+  return {
+    ...state,
+    projects: [...state.projects, project],
+    activeProjectId: project.id,
+    calcs: [...state.calcs, ...retarget(state.calcs.filter((row) => row.projectId === sourceId), idMap)],
+    bom: [...state.bom, ...retarget(state.bom.filter((row) => row.projectId === sourceId), idMap)],
+    stacks: [...state.stacks, ...retargetStacks(state.stacks.filter((row) => row.projectId === sourceId), idMap)],
+    fmea: [...state.fmea, ...retarget(state.fmea.filter((row) => row.projectId === sourceId), idMap)],
+    risks: [...state.risks, ...retarget(state.risks.filter((row) => row.projectId === sourceId), idMap)],
+    todos: [...state.todos, ...retarget(state.todos.filter((row) => row.projectId === sourceId), idMap)],
+    gantt: [...state.gantt, ...retarget(state.gantt.filter((row) => row.projectId === sourceId), idMap)],
+    checks: [...state.checks, ...retarget(state.checks.filter((row) => row.projectId === sourceId), idMap)],
+    takt: [...state.takt, ...retargetTakt(state.takt.filter((row) => row.projectId === sourceId), idMap)],
+  }
+}
+
+export function projectSnapshot(state: Persisted, projectId: string): Persisted {
+  const project = state.projects.find((entry) => entry.id === projectId)
+  const empty = defaultPersisted()
+  if (!project) return empty
+  const only = <T extends { projectId: string }>(rows: T[]) => rows.filter((row) => row.projectId === projectId)
+  return {
+    ...empty,
+    projects: [project],
+    activeProjectId: projectId,
+    calcs: only(state.calcs),
+    bom: only(state.bom),
+    stacks: only(state.stacks),
+    fmea: only(state.fmea),
+    risks: only(state.risks),
+    todos: only(state.todos),
+    gantt: only(state.gantt),
+    checks: only(state.checks),
+    takt: only(state.takt),
+    drafts: {},
+  }
 }
 
 export function newSavedCalc(input: {

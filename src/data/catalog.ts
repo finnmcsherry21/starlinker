@@ -170,15 +170,4 @@ export const ROADMAP: RoadmapItem[] = [
     ],
     why: 'Percent complete is a report of the other modules. It is last on purpose.',
   },
-  {
-    id: 'cad',
-    title: 'CAD / NX import',
-    promise: 'A pluggable import of mass properties and, later, a drawing. The importer says what it read and what it guessed.',
-    points: [
-      'First slice: a neutral JSON of area, inertia, mass, and centroid that fills the section calculator.',
-      'STEP and NX report parsers sit behind that same interface.',
-      'Auto-drawing only after the import is honest. A wrong dimension on a tool drawing is worse than no drawing.',
-    ],
-    why: 'The calculator has to be trustworthy on typed numbers before it is allowed to trust a file.',
-  },
 ]

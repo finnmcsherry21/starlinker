@@ -1,0 +1,167 @@
+import { CHECKLISTS } from '@/data/checklists'
+import { bomTotals, lineExtended } from '@/lib/bom'
+import { actionPriority, rpn } from '@/lib/fmea'
+import { taktAndOee } from '@/lib/oee'
+import { projectProgress } from '@/lib/progress'
+import type { ReportDocument, ReportSection } from '@/lib/report'
+import { toleranceStack } from '@/lib/stack'
+import type { Persisted } from '@/lib/storage'
+import { parseLooseNumber } from '@/lib/validate'
+
+export type ReportFlags = {
+  notes: boolean
+  calcs: boolean
+  bom: boolean
+  stacks: boolean
+  fmea: boolean
+  risks: boolean
+  tracker: boolean
+  takt: boolean
+  checks: boolean
+  library: boolean
+}
+
+export const REPORT_FLAGS: { id: keyof ReportFlags; label: string }[] = [
+  { id: 'notes', label: 'Notes' },
+  { id: 'calcs', label: 'Saved calculations' },
+  { id: 'bom', label: 'BOM' },
+  { id: 'stacks', label: 'Tolerance stacks' },
+  { id: 'fmea', label: 'PFMEA' },
+  { id: 'risks', label: 'Risk register' },
+  { id: 'tracker', label: 'To-dos and schedule' },
+  { id: 'takt', label: 'Takt and OEE' },
+  { id: 'checks', label: 'Design-review checklists' },
+  { id: 'library', label: 'Work library titles' },
+]
+
+export function buildReport(state: Persisted, projectId: string, flags: ReportFlags, libraryTitles: string[]): ReportDocument {
+  const project = state.projects.find((entry) => entry.id === projectId)
+  const sections: ReportSection[] = []
+  const of = <T extends { projectId: string }>(rows: T[]) => rows.filter((row) => row.projectId === projectId)
+
+  if (flags.calcs) {
+    sections.push({
+      id: 'calcs',
+      title: 'Saved calculations',
+      body: of(state.calcs).map((calc) => `${calc.title} (${calc.calculatorId}): ${calc.summary || 'inputs saved'}`),
+    })
+  }
+  if (flags.bom) {
+    const lines = of(state.bom)
+    const totals = bomTotals(lines)
+    sections.push({
+      id: 'bom',
+      title: 'BOM',
+      body: [
+        ...lines.map((line) => {
+          const extended = lineExtended(line)
+          return `${line.qty} × ${line.description || 'Untitled'} [${line.source}] ${line.partNumber} ${line.vendor} — $${extended.cost.toFixed(2)}, ${extended.mass.toFixed(3)} kg. ${line.material} / ${line.process}`
+        }),
+        lines.length ? `Total ${lines.length} lines, $${totals.cost.toFixed(2)}, ${totals.mass.toFixed(3)} kg.` : 'No lines.',
+      ],
+    })
+  }
+  if (flags.stacks) {
+    sections.push({
+      id: 'stacks',
+      title: 'Tolerance stacks',
+      body: of(state.stacks).map((study) => {
+        try {
+          const result = toleranceStack(study.rows.map((row) => ({
+            name: row.name,
+            nominal: parseLooseNumber(row.nominal || '0', row.name || 'Nominal'),
+            tolerance: parseLooseNumber(row.tolerance || '0', 'Tolerance'),
+            direction: row.direction === '-1' ? -1 : 1,
+          })))
+          return `${study.name}: nominal ${result.nominal} ${study.unit}, worst case ±${result.worst}, RSS ±${result.rss.toFixed(4)}. Dominant: ${result.dominant ?? '—'}.`
+        } catch (error) {
+          return `${study.name}: ${error instanceof Error ? error.message : 'incomplete'}`
+        }
+      }),
+    })
+  }
+  if (flags.fmea) {
+    sections.push({
+      id: 'fmea',
+      title: 'PFMEA',
+      body: of(state.fmea).map((row) => `${row.item || 'Untitled item'}: ${row.failureMode || 'unspecified mode'}. S${row.severity} O${row.occurrence} D${row.detection}, RPN ${rpn(row.severity, row.occurrence, row.detection)}, AP ${actionPriority(row.severity, row.occurrence, row.detection)}, ${row.status}. ${row.action}`),
+    })
+  }
+  if (flags.risks) {
+    sections.push({
+      id: 'risks',
+      title: 'Risk register',
+      body: of(state.risks).map((risk) => `${risk.title} [${risk.impact}, ${risk.status}] ${risk.owner}: ${risk.detail}`),
+    })
+  }
+  if (flags.tracker) {
+    const todos = of(state.todos)
+    const findings = of(state.fmea).filter((row) => row.status !== 'closed' && (actionPriority(row.severity, row.occurrence, row.detection) === 'H' || row.severity >= 9)).length
+    const highRisks = of(state.risks).filter((risk) => risk.status !== 'closed' && risk.impact === 'high').length
+    const progress = projectProgress({ todos, openHighFindings: findings, openHighRisks: highRisks })
+    sections.push({
+      id: 'tracker',
+      title: 'Tracker',
+      body: [
+        `${progress.done} of ${progress.total} to-dos done. Shown completion ${progress.shown.toFixed(0)}%.${progress.reason ? ` ${progress.reason}` : ''}`,
+        ...todos.map((todo) => `${todo.done ? '[x]' : '[ ]'}${todo.revisit ? ' (revisit)' : ''} ${todo.group}: ${todo.title}`),
+        ...of(state.gantt).map((task) => `${task.name}: ${task.start} → ${task.end}`),
+      ],
+    })
+  }
+  if (flags.takt) {
+    const record = state.takt.find((row) => row.projectId === projectId)
+    sections.push({
+      id: 'takt',
+      title: 'Takt and OEE',
+      body: record ? [describeTakt(record)] : ['No takt record yet.'],
+    })
+  }
+  if (flags.checks) {
+    const marks = of(state.checks)
+    sections.push({
+      id: 'checks',
+      title: 'Design review',
+      body: CHECKLISTS.flatMap((list) => list.items.map((item) => {
+        const mark = marks.find((entry) => entry.listId === list.id && entry.itemId === item.id)
+        return `${list.title} — ${item.text} [${mark?.mark ?? 'open'}]${mark?.note ? ` ${mark.note}` : ''}`
+      })),
+    })
+  }
+  if (flags.library) {
+    sections.push({
+      id: 'library',
+      title: 'Work library',
+      body: libraryTitles.length ? libraryTitles : ['No library titles included.'],
+    })
+  }
+
+  return {
+    meta: {
+      project: project?.name ?? 'Untitled project',
+      author: project?.author ?? '',
+      revision: project?.revision ?? '',
+      date: new Date().toISOString().slice(0, 10),
+      notes: flags.notes ? (project?.notes ?? '') : '',
+    },
+    sections,
+  }
+}
+
+function describeTakt(record: Persisted['takt'][number]): string {
+  try {
+    const result = taktAndOee({
+      availableMinutes: parseLooseNumber(record.availableMinutes, 'Available time'),
+      demand: parseLooseNumber(record.demand, 'Demand'),
+      plannedMinutes: parseLooseNumber(record.plannedMinutes, 'Planned time'),
+      runMinutes: parseLooseNumber(record.runMinutes, 'Run time'),
+      idealSeconds: parseLooseNumber(record.idealSeconds, 'Ideal cycle'),
+      measuredSeconds: record.measuredSeconds.trim() ? parseLooseNumber(record.measuredSeconds, 'Measured cycle') : null,
+      totalCount: parseLooseNumber(record.totalCount, 'Total count'),
+      goodCount: parseLooseNumber(record.goodCount, 'Good count'),
+    })
+    return `Takt ${result.taktSeconds.toFixed(1)} s. OEE ${(result.oee * 100).toFixed(1)}% (A ${(result.availability * 100).toFixed(0)}%, P ${(result.performance * 100).toFixed(0)}%, Q ${(result.quality * 100).toFixed(0)}%). Cycle ${result.compareSeconds} s ${result.fitsTakt ? 'fits' : 'misses'} takt.`
+  } catch (error) {
+    return error instanceof Error ? error.message : 'Takt inputs are incomplete.'
+  }
+}
