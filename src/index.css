@@ -1,0 +1,90 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  color-scheme: light;
+  --bg: #efeae2;
+  --panel: #faf7f2;
+  --panel-2: #f1ebe3;
+  --ink: #1c1915;
+  --muted: #5f584e;
+  --line: #ddd3c4;
+  --accent: #8d4e16;
+  --accent-ink: #fffaf3;
+  --accent-2: #1d4f79;
+  --pass: #0c7a45;
+  --fail: #b42318;
+  --warn: #8a5a00;
+  --shadow: 0 16px 40px rgb(48 32 12 / 8%);
+}
+
+.dark {
+  color-scheme: dark;
+  --bg: #0e1114;
+  --panel: #161b21;
+  --panel-2: #1e252e;
+  --ink: #e7e2d8;
+  --muted: #9aa3ad;
+  --line: #2c3541;
+  --accent: #e2a45c;
+  --accent-ink: #1c1408;
+  --accent-2: #8eb4d4;
+  --pass: #3dba8b;
+  --fail: #f07167;
+  --warn: #e2a45c;
+  --shadow: 0 16px 40px rgb(0 0 0 / 28%);
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-panel-2: var(--panel-2);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-2: var(--accent-2);
+  --color-pass: var(--pass);
+  --color-fail: var(--fail);
+  --color-warn: var(--warn);
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+::selection {
+  background: color-mix(in oklab, var(--accent) 35%, transparent);
+}
+
+.formula .katex {
+  font-size: 1.12em;
+  color: var(--ink);
+}
+
+.num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
