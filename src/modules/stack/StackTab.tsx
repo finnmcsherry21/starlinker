@@ -5,7 +5,7 @@ import { Button, Input } from '@/components/ui'
 import { measuredCpk } from '@/lib/machine/studyLink'
 import { monteCarloStack } from '@/lib/machine/montecarlo'
 import { traceStack } from '@/lib/machine/trace'
-import { stackShares, toleranceStack } from '@/lib/stack'
+import { stackInputError, stackShares, toleranceStack } from '@/lib/stack'
 import type { StackStudy } from '@/lib/storage'
 import { parseLooseNumber } from '@/lib/validate'
 import { useApp } from '@/state/useApp'
@@ -122,10 +122,10 @@ export function StackTab() {
                 {study.rows.map((row) => (
                   <tr key={row.id} className="border-t border-line bg-panel">
                     <td className="px-2 py-1"><Input aria-label="Contributor name" value={row.name} onChange={(event) => save(patchRow(study, row.id, { name: event.target.value }))} /></td>
-                    <td className="px-2 py-1"><Input aria-label="Nominal" value={row.nominal} onChange={(event) => save(patchRow(study, row.id, { nominal: event.target.value }))} /></td>
-                    <td className="px-2 py-1"><Input aria-label="Tolerance" value={row.tolerance} onChange={(event) => save(patchRow(study, row.id, { tolerance: event.target.value }))} /></td>
-                    <td className="px-2 py-1"><Input aria-label="Plus tolerance" value={row.plus ?? ''} onChange={(event) => save(patchRow(study, row.id, { plus: event.target.value }))} /></td>
-                    <td className="px-2 py-1"><Input aria-label="Minus tolerance" value={row.minus ?? ''} onChange={(event) => save(patchRow(study, row.id, { minus: event.target.value }))} /></td>
+                    <td className="px-2 py-1"><StackCell label="Nominal" value={row.nominal} onChange={(nominal) => save(patchRow(study, row.id, { nominal }))} /></td>
+                    <td className="px-2 py-1"><StackCell label="Tolerance" value={row.tolerance} minimum={0} onChange={(tolerance) => save(patchRow(study, row.id, { tolerance }))} /></td>
+                    <td className="px-2 py-1"><StackCell label="Plus tolerance" value={row.plus ?? ''} minimum={0} optional onChange={(plus) => save(patchRow(study, row.id, { plus }))} /></td>
+                    <td className="px-2 py-1"><StackCell label="Minus tolerance" value={row.minus ?? ''} minimum={0} optional onChange={(minus) => save(patchRow(study, row.id, { minus }))} /></td>
                     <td className="px-2 py-1">
                       <select aria-label="Direction" className="h-9 rounded-md border border-line bg-panel px-2" value={row.direction} onChange={(event) => save(patchRow(study, row.id, { direction: event.target.value === '-1' ? '-1' : '1' }))}>
                         <option value="1">Adds</option>
@@ -202,6 +202,16 @@ function Cloud({ study }: { study: StackStudy }) {
   }, [study])
   if (!cloud) return null
   return <p className="text-sm text-muted">2000 uniform draws, seed 11. Mean {cloud.mean.toFixed(4)}, sample sigma {cloud.std.toFixed(4)}, 1st–99th {cloud.low.toFixed(4)} to {cloud.high.toFixed(4)} {study.unit}. A normal draw would treat each tolerance as ±3σ.</p>
+}
+
+function StackCell({ label, value, onChange, minimum, optional = false }: { label: string; value: string; onChange: (value: string) => void; minimum?: number; optional?: boolean }) {
+  const message = !value.trim() && optional ? null : stackInputError(value, label, minimum)
+  return (
+    <div>
+      <Input aria-label={label} aria-invalid={message != null} value={value} onChange={(event) => onChange(event.target.value)} />
+      {message ? <p className="mt-1 text-xs text-fail">{message}</p> : null}
+    </div>
+  )
 }
 
 function Result({ label, value, detail }: { label: string; value: string; detail?: string }) {

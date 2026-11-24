@@ -2,14 +2,14 @@ import { useState } from 'react'
 import { Empty, Page } from '@/components/Page'
 import { Callout } from '@/components/Readout'
 import { Button, Input } from '@/components/ui'
-import { bomTotals, lineExtended } from '@/lib/bom'
+import { bomRollup, lineExtended } from '@/lib/bom'
 import { parseCsv, toCsv } from '@/lib/csv'
 import { downloadBlob } from '@/lib/backup'
 import type { BomLine } from '@/lib/storage'
 import { parseLooseNumber, requireFinite } from '@/lib/validate'
 import { useApp } from '@/state/useApp'
 
-const HEADERS = ['description', 'partNumber', 'vendor', 'qty', 'unitCost', 'massEachKg', 'material', 'process', 'source']
+const HEADERS = ['description', 'partNumber', 'vendor', 'qty', 'unitCost', 'massEachKg', 'material', 'process', 'source', 'parentId']
 
 export function BomTab() {
   const { activeProjectId, bom, mutate } = useApp()
@@ -25,7 +25,7 @@ export function BomTab() {
   let totals = { cost: 0, mass: 0, count: lines.length }
   let totalError: string | null = null
   try {
-    totals = bomTotals(lines)
+    totals = bomRollup(lines)
   } catch (caught) {
     totalError = caught instanceof Error ? caught.message : 'Check the numbers.'
   }
@@ -34,7 +34,7 @@ export function BomTab() {
     <Page
       kicker="Project"
       title="BOM"
-      lede="Line items for this tool. Costs are whatever you type — a catalog price, a shop rate, or zero until you know. Nothing here is a company price file."
+      lede="Line items for this tool. A child quantity is per one parent, and the parent quantity multiplies it. Costs are whatever you type. Nothing here is a company price file."
       actions={
         <>
           <Button variant="secondary" onClick={() => save([...lines, blank(activeProjectId)])}>Add line</Button>
@@ -69,7 +69,7 @@ export function BomTab() {
           <table className="w-full min-w-[980px] text-left text-sm">
             <thead className="bg-panel-2 text-[11px] tracking-wide text-muted uppercase">
               <tr>
-                {['Description', 'Part no.', 'Vendor', 'Qty', 'Unit cost', 'Mass kg', 'Material', 'Process', 'Make/buy', ''].map((label) => (
+                {['Description', 'Part no.', 'Vendor', 'Qty', 'Unit cost', 'Mass kg', 'Material', 'Process', 'In assembly', 'Make/buy', ''].map((label) => (
                   <th key={label} className="px-2 py-2 font-medium">{label}</th>
                 ))}
               </tr>
@@ -88,6 +88,14 @@ export function BomTab() {
                     <td className="px-2 py-1"><Input aria-label="Material" value={line.material} onChange={(event) => update(line.id, { material: event.target.value })} /></td>
                     <td className="px-2 py-1"><Input aria-label="Process" value={line.process} onChange={(event) => update(line.id, { process: event.target.value })} /></td>
                     <td className="px-2 py-1">
+                      <select aria-label="Parent assembly" className="h-9 max-w-36 rounded-md border border-line bg-panel px-2" value={line.parentId} onChange={(event) => update(line.id, { parentId: event.target.value })}>
+                        <option value="">Top level</option>
+                        {lines.filter((entry) => entry.id !== line.id && !isUnder(lines, line.id, entry.id)).map((entry) => (
+                          <option key={entry.id} value={entry.id}>{entry.description || 'Untitled'}</option>
+                        ))}
+                      </select>
+                    </td>
+                    <td className="px-2 py-1">
                       <select aria-label="Make or buy" className="h-9 rounded-md border border-line bg-panel px-2" value={line.source} onChange={(event) => update(line.id, { source: event.target.value === 'make' ? 'make' : 'buy' })}>
                         <option value="buy">Buy</option>
                         <option value="make">Make</option>
@@ -95,7 +103,7 @@ export function BomTab() {
                     </td>
                     <td className="px-2 py-1 text-right">
                       <div className="num text-xs text-muted">{extended ? `$${extended.cost.toFixed(2)}` : '—'}</div>
-                      <button type="button" className="text-xs text-fail" onClick={() => save(lines.filter((entry) => entry.id !== line.id))}>Remove</button>
+                      <button type="button" className="text-xs text-fail" onClick={() => save(lines.filter((entry) => entry.id !== line.id).map((entry) => entry.parentId === line.id ? { ...entry, parentId: '' } : entry))}>Remove</button>
                     </td>
                   </tr>
                 )
@@ -109,6 +117,17 @@ export function BomTab() {
       </p>
     </Page>
   )
+}
+
+function isUnder(lines: BomLine[], ancestorId: string, id: string): boolean {
+  const seen = new Set<string>()
+  let current = lines.find((line) => line.id === id)
+  while (current?.parentId) {
+    if (current.parentId === ancestorId || seen.has(current.id)) return true
+    seen.add(current.id)
+    current = lines.find((line) => line.id === current?.parentId)
+  }
+  return false
 }
 
 function Num({ label, value, onChange }: { label: string; value: number; onChange: (value: number) => void }) {
@@ -145,7 +164,7 @@ function safeExtend(line: BomLine) {
 }
 
 function blank(projectId: string): BomLine {
-  return { id: crypto.randomUUID(), projectId, description: '', partNumber: '', vendor: '', qty: 1, unitCost: 0, massEachKg: 0, material: '', process: '', source: 'buy' }
+  return { id: crypto.randomUUID(), projectId, description: '', partNumber: '', vendor: '', qty: 1, unitCost: 0, massEachKg: 0, material: '', process: '', source: 'buy', parentId: '' }
 }
 
 function example(projectId: string): BomLine[] {
@@ -167,6 +186,7 @@ function toRow(line: BomLine): Record<string, string> {
     material: line.material,
     process: line.process,
     source: line.source,
+    parentId: line.parentId,
   }
 }
 
@@ -182,5 +202,6 @@ function fromRow(projectId: string, row: Record<string, string>): BomLine {
     material: row.material ?? '',
     process: row.process ?? '',
     source: row.source === 'make' ? 'make' : 'buy',
+    parentId: row.parentId ?? '',
   }
 }

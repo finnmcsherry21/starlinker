@@ -1,5 +1,5 @@
 import { CHECKLISTS } from '@/data/checklists'
-import { bomTotals, lineExtended } from '@/lib/bom'
+import { bomRollup, lineExtended } from '@/lib/bom'
 import { actionPriority, rpn } from '@/lib/fmea'
 import { taktAndOee } from '@/lib/oee'
 import { projectProgress } from '@/lib/progress'
@@ -54,7 +54,7 @@ export function buildReport(state: Persisted, projectId: string, flags: ReportFl
   }
   if (flags.bom) {
     const lines = of(state.bom)
-    const totals = bomTotals(lines)
+    const totals = bomRollup(lines)
     sections.push({
       id: 'bom',
       title: 'BOM',

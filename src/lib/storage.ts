@@ -23,6 +23,8 @@ export type BomLine = {
   material: string
   process: string
   source: 'make' | 'buy'
+  /** Empty when the line is top-level. Otherwise the parent line id. Child qty is per one parent. */
+  parentId: string
 }
 
 export type StackStudy = {
@@ -316,6 +318,7 @@ function asBom(value: unknown): BomLine | null {
     material: text(value.material, 80),
     process: text(value.process, 80),
     source: value.source === 'make' ? 'make' : 'buy',
+    parentId: text(value.parentId, 80),
   }
 }
 
