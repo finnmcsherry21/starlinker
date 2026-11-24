@@ -120,7 +120,7 @@ export function Segmented({
           <Tabs.Trigger
             key={option.value}
             value={option.value}
-            className="rounded px-2.5 py-1.5 text-sm text-muted data-[state=active]:bg-panel data-[state=active]:text-ink data-[state=active]:shadow-sm"
+            className="rounded px-2.5 py-1.5 text-sm text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-2 data-[state=active]:bg-panel data-[state=active]:text-ink data-[state=active]:shadow-sm"
           >
             {option.label}
           </Tabs.Trigger>

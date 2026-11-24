@@ -40,6 +40,18 @@ export function actionPriority(severity: number, occurrence: number, detection: 
   return 'L'
 }
 
+const AP_RANK: Record<ActionPriority, number> = { H: 0, M: 1, L: 2 }
+
+/** High action priority first, then the higher RPN. */
+export function compareFindings(
+  a: { severity: number; occurrence: number; detection: number },
+  b: { severity: number; occurrence: number; detection: number },
+): number {
+  const priority = AP_RANK[actionPriority(a.severity, a.occurrence, a.detection)] - AP_RANK[actionPriority(b.severity, b.occurrence, b.detection)]
+  if (priority !== 0) return priority
+  return rpn(b.severity, b.occurrence, b.detection) - rpn(a.severity, a.occurrence, a.detection)
+}
+
 export function rpn(severity: number, occurrence: number, detection: number): number {
   const s = requireFinite('Severity', severity, { min: 1, max: 10, integer: true })
   const o = requireFinite('Occurrence', occurrence, { min: 1, max: 10, integer: true })

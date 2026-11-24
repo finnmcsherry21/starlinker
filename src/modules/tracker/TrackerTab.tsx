@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Empty, Page } from '@/components/Page'
 import { Callout } from '@/components/Readout'
-import { Button, Input, Segmented } from '@/components/ui'
+import { Button, Input, Segmented, SelectBox } from '@/components/ui'
 import { checklistProgress, completionRollup } from '@/lib/checklistProgress'
 import { CHECKLISTS } from '@/data/checklists'
 import { actionPriority } from '@/lib/fmea'
@@ -96,30 +96,35 @@ function Gantt({ projectId, tasks, onChange }: { projectId: string; tasks: Gantt
   return (
     <div className="space-y-3">
       {pathError ? <Callout tone="warn">{pathError}</Callout> : null}
+      {path ? <p className="text-sm text-muted">Project length {path.duration} day{path.duration === 1 ? '' : 's'}. Critical path: {path.criticalIds.map((id) => tasks.find((task) => task.id === id)?.name || id).join(' → ') || 'none'}.</p> : null}
       {tasks.length === 0 ? <Empty>No schedule bars yet.</Empty> : null}
       {tasks.map((task) => {
         const bad = task.start && task.end && task.end < task.start
         const left = dated.length && !bad ? ((Date.parse(task.start) - start) / span) * 100 : 0
         const width = dated.length && !bad ? Math.max(2, ((Date.parse(task.end) - Date.parse(task.start)) / span) * 100) : 0
         const critical = path?.criticalIds.includes(task.id) ?? false
+        const timing = path?.tasks.find((entry) => entry.id === task.id)
+        const dateError = !task.start || !task.end ? 'Start and end are required.' : task.end < task.start ? 'End date is before the start date.' : null
         return (
           <div key={task.id} className="rounded-lg border border-line bg-panel p-3">
-            <div className="grid gap-2 sm:grid-cols-[1fr_9rem_9rem_9rem_auto]">
+            <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_9.5rem_9.5rem]">
               <Input aria-label="Task name" value={task.name} onChange={(event) => onChange(tasks.map((entry) => entry.id === task.id ? { ...entry, name: event.target.value } : entry))} />
               <Input aria-label="Start date" type="date" value={task.start} onChange={(event) => onChange(tasks.map((entry) => entry.id === task.id ? { ...entry, start: event.target.value } : entry))} />
               <Input aria-label="End date" type="date" value={task.end} onChange={(event) => onChange(tasks.map((entry) => entry.id === task.id ? { ...entry, end: event.target.value } : entry))} />
-              <select aria-label={`Predecessor for ${task.name || 'task'}`} className="h-9 rounded-md border border-line bg-panel px-2 text-sm" value={task.predecessorId} onChange={(event) => onChange(tasks.map((entry) => entry.id === task.id ? { ...entry, predecessorId: event.target.value } : entry))}>
-                <option value="">No predecessor</option>
-                {tasks.filter((entry) => entry.id !== task.id).map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
-              </select>
-              <button type="button" className="text-xs text-fail" onClick={() => onChange(tasks.filter((entry) => entry.id !== task.id).map((entry) => entry.predecessorId === task.id ? { ...entry, predecessorId: '' } : entry))}>Remove</button>
             </div>
-            {bad ? <p className="mt-1 text-xs text-fail">End date is before the start date.</p> : (
-              <div className="mt-2 h-3 rounded bg-panel-2">
+            <div className="mt-2 flex items-center gap-2">
+              <SelectBox aria-label={`Predecessor for ${task.name || 'task'}`} value={task.predecessorId} onChange={(event) => onChange(tasks.map((entry) => entry.id === task.id ? { ...entry, predecessorId: event.target.value } : entry))}>
+                <option value="">No predecessor</option>
+                {tasks.filter((entry) => entry.id !== task.id).map((entry) => <option key={entry.id} value={entry.id}>{entry.name || 'Untitled'}</option>)}
+              </SelectBox>
+              <button type="button" className="shrink-0 rounded-md px-1 text-xs text-fail focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-2" onClick={() => onChange(tasks.filter((entry) => entry.id !== task.id).map((entry) => entry.predecessorId === task.id ? { ...entry, predecessorId: '' } : entry))}>Remove</button>
+            </div>
+            {dateError ? <p className="mt-1 text-xs text-fail">{dateError}</p> : (
+              <div className="mt-2 h-3 rounded bg-panel-2" role="img" aria-label={`${task.name || 'Task'}${critical ? ', on the critical path' : ''}${timing ? `, slack ${timing.slack} days` : ''}`}>
                 <div className={`h-3 rounded ${critical ? 'bg-fail' : 'bg-accent'}`} style={{ marginLeft: `${left}%`, width: `${width}%` }} />
               </div>
             )}
-            {critical ? <p className="mt-1 text-xs text-fail">On the critical path.</p> : null}
+            {timing && !dateError ? <p className={`mt-1 text-xs ${critical ? 'text-fail' : 'text-muted'}`}>{critical ? 'On the critical path. ' : ''}Early day {timing.es} to {timing.ef}. Slack {timing.slack} day{timing.slack === 1 ? '' : 's'}.</p> : null}
           </div>
         )
       })}

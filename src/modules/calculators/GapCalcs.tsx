@@ -1,7 +1,9 @@
 import { useMemo } from 'react'
 import { CalculatorShell } from '@/components/CalculatorShell'
 import { Callout, LimitBadge, Quantity, limitTone } from '@/components/Readout'
+import { ListField } from '@/components/ListField'
 import { UnitField } from '@/components/UnitField'
+import { numberListError, quantityLinesError } from '@/lib/listGuard'
 import { useDraft } from '@/hooks/useDraft'
 import { GRAVITY } from '@/lib/constants'
 import { frame2d } from '@/lib/machine/frame'
@@ -147,9 +149,7 @@ export function CarrierCalc() {
   return (
     <CalculatorShell calculatorId="carrier" kicker="Hardware" title="Cable carrier" latex="fill=\sum A/A_{open}" assumptions={['Fill is cable area over the carrier opening.', 'Pass is 60% or under, a common screening limit. The carrier maker may want less.']} summary={result.ok ? `${(result.value.fill * 100).toFixed(0)}% full.` : ''} inputs={values} results={result.ok ? <LimitBadge tone={limitTone(result.value.limit, result.value.fill)} word="Fill" detail={`${(result.value.fill * 100).toFixed(1)}% against a 60% opening.`} /> : <Callout tone="warn">{result.error}</Callout>}>
       <UnitField label="Opening area" dimension="area" value={values.opening} onChange={(value) => set('opening', value)} />
-      <label className="block text-sm">Cable areas, one per line, with units
-        <textarea className="mt-1 min-h-24 w-full rounded-md border border-line bg-panel px-2 py-1 font-mono text-sm" value={values.cables} onChange={(event) => set('cables', event.target.value)} />
-      </label>
+      <ListField label="Cable areas, one per line" value={values.cables} onChange={(value) => set('cables', value)} error={quantityLinesError(values.cables, 'area', 'Cable area')} hint="Include the unit, such as 120 mm^2." />
     </CalculatorShell>
   )
 }
@@ -254,12 +254,8 @@ export function DoeCalc() {
   const result = useMemo(() => attempt(() => twoLevelEffect(values.low.split(/[,\s]+/).filter(Boolean).map(Number), values.high.split(/[,\s]+/).filter(Boolean).map(Number))), [values])
   return (
     <CalculatorShell calculatorId="doe" kicker="Quality" title="Two-level effect" latex="E=\bar{y}_+-\bar{y}_-" assumptions={['One factor, two levels. The effect is the difference of the means.', 'This is not a full factorial designer and it does not pick a sample size.']} summary={result.ok ? `Effect ${result.value.toFixed(3)}.` : ''} inputs={values} results={result.ok ? <p className="text-sm">Effect <span className="num text-lg">{result.value.toFixed(3)}</span> in the units of the readings.</p> : <Callout tone="warn">{result.error}</Callout>}>
-      <label className="block text-sm">Low level readings
-        <textarea className="mt-1 min-h-16 w-full rounded-md border border-line bg-panel px-2 py-1 font-mono text-sm" value={values.low} onChange={(event) => set('low', event.target.value)} />
-      </label>
-      <label className="block text-sm">High level readings
-        <textarea className="mt-1 min-h-16 w-full rounded-md border border-line bg-panel px-2 py-1 font-mono text-sm" value={values.high} onChange={(event) => set('high', event.target.value)} />
-      </label>
+      <ListField label="Low level readings" value={values.low} onChange={(value) => set('low', value)} error={numberListError(values.low, 'Low reading')} />
+      <ListField label="High level readings" value={values.high} onChange={(value) => set('high', value)} error={numberListError(values.high, 'High reading')} />
     </CalculatorShell>
   )
 }
@@ -275,12 +271,8 @@ export function SmedCalc() {
   )), [values])
   return (
     <CalculatorShell calculatorId="smed" kicker="Quality" title="Changeover" latex="saved = moved\ outside" assumptions={['Internal work stops the machine. External work can happen while it runs.', 'Moving minutes outside does not delete them. It takes them off the stopped clock.']} summary={result.ok ? `Save ${result.value.saved.toFixed(1)} min of stopped time.` : ''} inputs={values} results={result.ok ? (<><p className="text-sm">Stopped now <span className="num">{(result.value.current - result.value.saved).toFixed(1)} min</span> after the move, from an internal pile that was longer.</p><LimitBadge tone={result.value.saved > 0 ? 'pass' : 'na'} word="SMED" detail={`${result.value.saved.toFixed(1)} min leave the stopped clock. Current total ${result.value.current.toFixed(1)} min, proposed ${result.value.proposed.toFixed(1)} min.`} /></>) : <Callout tone="warn">{result.error}</Callout>}>
-      <label className="block text-sm">Internal minutes, one per step
-        <textarea className="mt-1 min-h-16 w-full rounded-md border border-line bg-panel px-2 py-1 font-mono text-sm" value={values.internal} onChange={(event) => set('internal', event.target.value)} />
-      </label>
-      <label className="block text-sm">External minutes
-        <textarea className="mt-1 min-h-16 w-full rounded-md border border-line bg-panel px-2 py-1 font-mono text-sm" value={values.external} onChange={(event) => set('external', event.target.value)} />
-      </label>
+      <ListField label="Internal minutes, one per step" value={values.internal} onChange={(value) => set('internal', value)} error={numberListError(values.internal, 'Internal minutes', { min: 0 })} />
+      <ListField label="External minutes" value={values.external} onChange={(value) => set('external', value)} error={numberListError(values.external, 'External minutes', { min: 0 })} />
       <UnitField label="Minutes you can move outside" dimension="time" value={values.moved} onChange={(value) => set('moved', value)} />
     </CalculatorShell>
   )

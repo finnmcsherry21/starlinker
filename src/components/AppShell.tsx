@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react'
 import {
   BookOpen,
   Calculator,
@@ -22,24 +22,26 @@ import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { Button, Modal } from '@/components/ui'
 import { materialById } from '@/data/materials'
 import { href, type Route } from '@/lib/router'
-import { BomTab } from '@/modules/bom/BomTab'
-import { CpkTab } from '@/modules/quality/CpkTab'
-import { FaiTab } from '@/modules/quality/FaiTab'
 import { CalculatorsTab } from '@/modules/calculators/CalculatorsTab'
-import { ChecksTab } from '@/modules/checks/ChecksTab'
-import { EquationsTab } from '@/modules/equations/EquationsTab'
-import { FmeaTab } from '@/modules/fmea/FmeaTab'
-import { MaterialsTab } from '@/modules/materials/MaterialsTab'
-import { ProcessTab } from '@/modules/process/ProcessTab'
-import { ProjectsTab } from '@/modules/projects/ProjectsTab'
-import { StackTab } from '@/modules/stack/StackTab'
-import { TaktTab } from '@/modules/takt/TaktTab'
-import { TrackerTab } from '@/modules/tracker/TrackerTab'
-import { UnitsTab } from '@/modules/units/UnitsTab'
 import { useApp } from '@/state/useApp'
 
-const ReportTab = lazy(() => import('@/modules/report/ReportTab').then((module) => ({ default: module.ReportTab })))
-const LibraryTab = lazy(() => import('@/modules/library/LibraryTab').then((module) => ({ default: module.LibraryTab })))
+const page = (load: () => Promise<Record<string, ComponentType>>, name: string) => lazy(() => load().then((module) => ({ default: module[name] })))
+
+const EquationsTab = page(() => import('@/modules/equations/EquationsTab'), 'EquationsTab')
+const MaterialsTab = page(() => import('@/modules/materials/MaterialsTab'), 'MaterialsTab')
+const UnitsTab = page(() => import('@/modules/units/UnitsTab'), 'UnitsTab')
+const ProjectsTab = page(() => import('@/modules/projects/ProjectsTab'), 'ProjectsTab')
+const BomTab = page(() => import('@/modules/bom/BomTab'), 'BomTab')
+const StackTab = page(() => import('@/modules/stack/StackTab'), 'StackTab')
+const CpkTab = page(() => import('@/modules/quality/CpkTab'), 'CpkTab')
+const FaiTab = page(() => import('@/modules/quality/FaiTab'), 'FaiTab')
+const ProcessTab = page(() => import('@/modules/process/ProcessTab'), 'ProcessTab')
+const FmeaTab = page(() => import('@/modules/fmea/FmeaTab'), 'FmeaTab')
+const TrackerTab = page(() => import('@/modules/tracker/TrackerTab'), 'TrackerTab')
+const TaktTab = page(() => import('@/modules/takt/TaktTab'), 'TaktTab')
+const ChecksTab = page(() => import('@/modules/checks/ChecksTab'), 'ChecksTab')
+const ReportTab = page(() => import('@/modules/report/ReportTab'), 'ReportTab')
+const LibraryTab = page(() => import('@/modules/library/LibraryTab'), 'LibraryTab')
 
 const GROUPS: Array<{ label: string; items: Array<{ route: Route; label: string; icon: typeof Calculator }> }> = [
   {

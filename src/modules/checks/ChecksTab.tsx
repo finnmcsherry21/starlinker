@@ -50,6 +50,7 @@ export function ChecksTab() {
         <section key={list.id} className="rounded-lg border border-line bg-panel p-4">
           <h2 className="font-semibold">{list.title}</h2>
           <p className="mt-1 text-sm text-muted">{list.intent}</p>
+          <p className="mt-1 text-xs text-muted">{checklistProgress(list.items.map((item) => ({ mark: mine.find((entry) => entry.listId === list.id && entry.itemId === item.id)?.mark ?? 'open' }))).closed} of {list.items.length} closed.</p>
           <ul className="mt-3 space-y-3">
             {list.items.map((item) => {
               const state = mine.find((entry) => entry.listId === list.id && entry.itemId === item.id)
@@ -63,7 +64,7 @@ export function ChecksTab() {
                         key={choice.id}
                         type="button"
                         aria-pressed={mark === choice.id}
-                        className={`rounded-md border px-2 py-1 text-xs ${mark === choice.id ? 'border-accent bg-accent text-accent-ink' : 'border-line'}`}
+                        className={`rounded-md border px-2 py-1 text-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-2 ${mark === choice.id ? 'border-accent bg-accent text-accent-ink' : 'border-line'}`}
                         onClick={() => setMark(list.id, item.id, choice.id)}
                       >
                         {choice.label}
@@ -72,7 +73,7 @@ export function ChecksTab() {
                   </div>
                   <input
                     aria-label={`Note for ${item.text}`}
-                    className="mt-1 h-8 w-full rounded-md border border-line bg-bg px-2 text-sm"
+                    className="mt-1 h-8 w-full rounded-md border border-line bg-bg px-2 text-sm outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-2"
                     placeholder="Note"
                     value={state?.note ?? ''}
                     onChange={(event) => setNote(list.id, item.id, event.target.value)}

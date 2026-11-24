@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { CALCULATORS, type CalculatorId } from '@/data/catalog'
 import { checklistProgress, completionRollup } from '@/lib/checklistProgress'
-import { actionPriority, rpn } from '@/lib/fmea'
+import { actionPriority, compareFindings, rpn } from '@/lib/fmea'
+import { gageGridError, numberListError, quantityLinesError, taskListError } from '@/lib/listGuard'
 import { adviseProcess } from '@/lib/processAdvisor'
 import { minimumFor, quantityError } from '@/lib/quantityGuard'
 import { criticalPath } from '@/lib/schedule'
@@ -158,5 +159,32 @@ describe('checklist, completion, process scores, and RPN bounds', () => {
     expect(() => rpn(0, 1, 1)).toThrow(/at least 1/)
     expect(() => actionPriority(11, 1, 1)).toThrow(/at most 10/)
     expect(() => rpn(Number.NaN, 1, 1)).toThrow(/real number/)
+    const ranked = [
+      { severity: 2, occurrence: 2, detection: 2 },
+      { severity: 9, occurrence: 8, detection: 4 },
+      { severity: 8, occurrence: 8, detection: 8 },
+    ].sort(compareFindings)
+    expect(ranked.map((row) => rpn(row.severity, row.occurrence, row.detection))).toEqual([512, 288, 8])
+    expect(actionPriority(ranked[2].severity, ranked[2].occurrence, ranked[2].detection)).toBe('L')
+  })
+})
+
+describe('list fields', () => {
+  it('rejects blank, junk, and negative readings before a calculator runs', () => {
+    expect(numberListError('', 'Low reading')).toMatch(/at least one/)
+    expect(numberListError('1, no', 'Low reading')).toMatch(/not a number/)
+    expect(numberListError('1, NaN', 'Low reading')).toMatch(/not a number/)
+    expect(numberListError('-2', 'Internal minutes', { min: 0 })).toMatch(/at least 0/)
+    expect(numberListError('1, 3', 'Low reading')).toBeNull()
+    expect(quantityLinesError('', 'area', 'Cable area')).toMatch(/at least one/)
+    expect(quantityLinesError('120 mm^2\nabc', 'area', 'Cable area')).toBeTruthy()
+    expect(quantityLinesError('120 mm^2\n80 mm^2', 'area', 'Cable area')).toBeNull()
+    expect(taskListError('')).toMatch(/at least one/)
+    expect(taskListError('load nope')).toMatch(/name and a time/)
+    expect(taskListError('load -4')).toMatch(/at least 0/)
+    expect(taskListError('load 10\ncheck 8 nva')).toBeNull()
+    expect(gageGridError('1, 1')).toMatch(/2 or 3 operators/)
+    expect(gageGridError('1, 1.1\n2, 2.1\n\n1.2, 1.3\n2.2, 2.3')).toBeNull()
+    expect(gageGridError('1, nope\n2, 2\n\n1, 1\n2, 2')).toMatch(/not a number/)
   })
 })

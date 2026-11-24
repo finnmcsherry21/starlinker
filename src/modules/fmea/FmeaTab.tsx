@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Empty, Page } from '@/components/Page'
-import { Button, Input, Segmented } from '@/components/ui'
-import { actionPriority, rpn } from '@/lib/fmea'
+import { Button, Input, Segmented, SelectBox } from '@/components/ui'
+import { actionPriority, compareFindings, rpn } from '@/lib/fmea'
 import { measuredCpk } from '@/lib/machine/studyLink'
 import { traceStack } from '@/lib/machine/trace'
 import type { CpkStudy, FmeaRow, RiskItem, StackStudy } from '@/lib/storage'
@@ -40,7 +40,8 @@ export function FmeaTab() {
       {view === 'pfmea' ? (
         rows.length === 0 ? <Empty>No failure modes yet.</Empty> : (
           <div className="space-y-3">
-            {rows.map((row) => {
+            <p className="text-xs text-muted">Sorted by action priority, then RPN. Severity, occurrence, and detection are 1 to 10. A 1 is unlikely or almost sure to be caught. A 10 is almost sure to happen or almost sure to escape.</p>
+            {[...rows].sort(compareFindings).map((row) => {
               const score = rpn(row.severity, row.occurrence, row.detection)
               const ap = actionPriority(row.severity, row.occurrence, row.detection)
               return (
@@ -61,19 +62,19 @@ export function FmeaTab() {
                     <Score label="Occurrence" value={row.occurrence} onChange={(occurrence) => saveRows(patch(rows, row.id, { occurrence }))} />
                     <Score label="Detection" value={row.detection} onChange={(detection) => saveRows(patch(rows, row.id, { detection }))} />
                     <Input aria-label="Control plan" placeholder="Control plan" value={row.controlPlan} onChange={(event) => saveRows(patch(rows, row.id, { controlPlan: event.target.value }))} />
-                    <select aria-label="Linked stack" className="h-9 rounded-md border border-line bg-panel px-2" value={row.stackId} onChange={(event) => saveRows(patch(rows, row.id, { stackId: event.target.value }))}>
+                    <SelectBox aria-label="Linked stack" value={row.stackId} onChange={(event) => saveRows(patch(rows, row.id, { stackId: event.target.value }))}>
                       <option value="">No stack</option>
                       {projectStacks.map((stack) => <option key={stack.id} value={stack.id}>{stack.name}</option>)}
-                    </select>
-                    <select aria-label="Linked Cpk" className="h-9 rounded-md border border-line bg-panel px-2" value={row.cpkStudyId} onChange={(event) => saveRows(patch(rows, row.id, { cpkStudyId: event.target.value }))}>
+                    </SelectBox>
+                    <SelectBox aria-label="Linked Cpk" value={row.cpkStudyId} onChange={(event) => saveRows(patch(rows, row.id, { cpkStudyId: event.target.value }))}>
                       <option value="">No Cpk study</option>
                       {projectCpk.map((study) => <option key={study.id} value={study.id}>{study.name}</option>)}
-                    </select>
-                    <select aria-label="Status" className="h-9 rounded-md border border-line bg-panel px-2" value={row.status} onChange={(event) => saveRows(patch(rows, row.id, { status: event.target.value as FmeaRow['status'] }))}>
+                    </SelectBox>
+                    <SelectBox aria-label="Status" value={row.status} onChange={(event) => saveRows(patch(rows, row.id, { status: event.target.value as FmeaRow['status'] }))}>
                       <option value="open">Open</option>
                       <option value="doing">Doing</option>
                       <option value="closed">Closed</option>
-                    </select>
+                    </SelectBox>
                   </div>
                   <StackNote rowStack={row.stackId} stacks={projectStacks} studies={projectCpk} />
                 </article>
@@ -83,7 +84,7 @@ export function FmeaTab() {
         )
       ) : riskRows.length === 0 ? <Empty>No risks yet. Use this for lead time, an unknown load, or a review that has not happened.</Empty> : (
         <div className="space-y-3">
-          {riskRows.map((risk) => (
+          {[...riskRows].sort((a, b) => IMPACT[b.impact] - IMPACT[a.impact]).map((risk) => (
             <article key={risk.id} className="rounded-lg border border-line bg-panel p-3">
               <div className="flex justify-between gap-2">
                 <Input aria-label="Risk title" value={risk.title} onChange={(event) => saveRisks(patch(riskRows, risk.id, { title: event.target.value }))} />
@@ -91,16 +92,16 @@ export function FmeaTab() {
               </div>
               <textarea aria-label="Risk detail" className="mt-2 min-h-16 w-full rounded-md border border-line bg-panel px-2 py-1 text-sm" value={risk.detail} onChange={(event) => saveRisks(patch(riskRows, risk.id, { detail: event.target.value }))} />
               <div className="mt-2 grid gap-2 sm:grid-cols-3">
-                <select aria-label="Impact" className="h-9 rounded-md border border-line bg-panel px-2" value={risk.impact} onChange={(event) => saveRisks(patch(riskRows, risk.id, { impact: event.target.value as RiskItem['impact'] }))}>
+                <SelectBox aria-label="Impact" value={risk.impact} onChange={(event) => saveRisks(patch(riskRows, risk.id, { impact: event.target.value as RiskItem['impact'] }))}>
                   <option value="low">Low</option>
                   <option value="medium">Medium</option>
                   <option value="high">High</option>
-                </select>
-                <select aria-label="Risk status" className="h-9 rounded-md border border-line bg-panel px-2" value={risk.status} onChange={(event) => saveRisks(patch(riskRows, risk.id, { status: event.target.value as RiskItem['status'] }))}>
+                </SelectBox>
+                <SelectBox aria-label="Risk status" value={risk.status} onChange={(event) => saveRisks(patch(riskRows, risk.id, { status: event.target.value as RiskItem['status'] }))}>
                   <option value="open">Open</option>
                   <option value="watching">Watching</option>
                   <option value="closed">Closed</option>
-                </select>
+                </SelectBox>
                 <Input aria-label="Risk owner" placeholder="Owner" value={risk.owner} onChange={(event) => saveRisks(patch(riskRows, risk.id, { owner: event.target.value }))} />
               </div>
             </article>
@@ -115,9 +116,9 @@ function Score({ label, value, onChange }: { label: string; value: number; onCha
   return (
     <label className="text-sm">
       {label}
-      <select aria-label={label} className="mt-1 h-9 w-full rounded-md border border-line bg-panel px-2" value={value} onChange={(event) => onChange(Number(event.target.value))}>
+      <SelectBox aria-label={label} className="mt-1" value={value} onChange={(event) => onChange(Number(event.target.value))}>
         {Array.from({ length: 10 }, (_, index) => index + 1).map((score) => <option key={score} value={score}>{score}</option>)}
-      </select>
+      </SelectBox>
     </label>
   )
 }
@@ -152,3 +153,5 @@ function blankFmea(projectId: string): FmeaRow {
 function blankRisk(projectId: string): RiskItem {
   return { id: crypto.randomUUID(), projectId, title: '', detail: '', impact: 'medium', status: 'open', owner: '' }
 }
+
+const IMPACT: Record<RiskItem['impact'], number> = { low: 1, medium: 2, high: 3 }

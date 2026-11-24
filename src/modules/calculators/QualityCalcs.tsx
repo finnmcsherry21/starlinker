@@ -1,7 +1,9 @@
 import { useMemo } from 'react'
 import { CalculatorShell } from '@/components/CalculatorShell'
+import { ListField } from '@/components/ListField'
 import { Callout, LimitBadge, Quantity } from '@/components/Readout'
 import { SelectField, UnitField } from '@/components/UnitField'
+import { gageGridError, taskListError } from '@/lib/listGuard'
 import { useDraft } from '@/hooks/useDraft'
 import { cantileverTipFrequency, sdofFrequency, simplySupportedBeamFrequency } from '@/lib/dynamics'
 import { gearSet, openBelt, screwDriveTorque } from '@/lib/drives'
@@ -152,9 +154,7 @@ export function BalanceCalc() {
         <UnitField label="Takt" dimension="time" value={values.takt} onChange={(value) => set('takt', value)} />
         <UnitField label="Efficiency target" dimension="dimensionless" value={values.target} onChange={(value) => set('target', value)} />
       </div>
-      <label className="block text-sm">Tasks, one per line: name, seconds, optional nva
-        <textarea className="mt-1 min-h-28 w-full rounded-md border border-line bg-panel px-2 py-1 font-mono text-sm" value={values.tasks} onChange={(event) => set('tasks', event.target.value)} />
-      </label>
+      <ListField label="Tasks, one per line: name, seconds, optional nva" value={values.tasks} onChange={(value) => set('tasks', value)} error={taskListError(values.tasks)} hint="End a line with nva to count it as waste." />
     </CalculatorShell>
   )
 }
@@ -345,9 +345,7 @@ export function GageCalc() {
       }
     >
       <UnitField label="Tolerance width, same unit as the readings" dimension="dimensionless" value={values.tolerance} onChange={(value) => set('tolerance', value)} />
-      <label className="block text-sm">Readings
-        <textarea className="mt-1 min-h-36 w-full rounded-md border border-line bg-panel px-2 py-1 font-mono text-sm" value={values.grid} onChange={(event) => set('grid', event.target.value)} />
-      </label>
+      <ListField label="Readings" value={values.grid} onChange={(value) => set('grid', value)} error={gageGridError(values.grid)} hint="Blank line between operators. One part per line, trials separated by commas." />
     </CalculatorShell>
   )
 }
