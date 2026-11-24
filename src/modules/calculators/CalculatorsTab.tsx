@@ -1,3 +1,4 @@
+import { Suspense } from 'react'
 import { CALCULATORS } from '@/data/catalog'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { CALCULATOR_VIEWS } from '@/modules/calculators/registry'
@@ -27,7 +28,9 @@ export function CalculatorsTab() {
         ))}
       </div>
       <ErrorBoundary key={known?.id ?? 'home'}>
-        {View ? <View /> : <CalculatorHome />}
+        <Suspense fallback={<p className="text-sm text-muted">Loading this calculator.</p>}>
+          {View ? <View /> : <CalculatorHome />}
+        </Suspense>
       </ErrorBoundary>
     </div>
   )

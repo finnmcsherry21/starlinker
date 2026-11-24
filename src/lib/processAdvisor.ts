@@ -21,6 +21,8 @@ export type ProcessAdvice = {
   cost: '$' | '$$' | '$$$' | '$$$$'
   lead: string
   why: string
+  /** Higher is a better first choice. Fit, then rank. The same inputs always return the same scores. */
+  score: number
 }
 
 type Score = ProcessAdvice & { rank: number }
@@ -36,7 +38,7 @@ export function adviseProcess(input: ProcessInput): ProcessAdvice[] {
   const many = quantity >= 8
   const scores: Score[] = []
 
-  const push = (advice: ProcessAdvice, rank: number) => scores.push({ ...advice, rank })
+  const push = (advice: Omit<ProcessAdvice, 'score'>, rank: number) => scores.push({ ...advice, score: 0, rank })
 
   push(
     {
@@ -136,5 +138,6 @@ export function adviseProcess(input: ProcessInput): ProcessAdvice[] {
       cost: score.cost,
       lead: score.lead,
       why: score.why,
+      score: (score.fit === 'good' ? 100 : score.fit === 'possible' ? 60 : 20) - score.rank,
     }))
 }

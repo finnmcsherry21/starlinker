@@ -1,70 +1,58 @@
-import type { ReactElement } from 'react'
+import { lazy, type ComponentType, type LazyExoticComponent } from 'react'
 import type { CalculatorId } from '@/data/catalog'
-import { BeamCalc } from '@/modules/calculators/BeamCalc'
-import { BoltCalc } from '@/modules/calculators/BoltCalc'
-import { BucklingCalc } from '@/modules/calculators/BucklingCalc'
-import { KtCalc, PatternCalc, ShaftCalc, WeldCalc } from '@/modules/calculators/ElementCalcs'
-import { EquationCalc } from '@/modules/calculators/EquationCalc'
-import { FitsCalc, PressCalc } from '@/modules/calculators/FitCalcs'
-import { BallscrewCalc, BearingCalc } from '@/modules/calculators/LifeCalcs'
-import { MotorCalc } from '@/modules/calculators/MotorCalc'
-import { AirCalc, BudgetCalc, FixtureCalc, HertzCalc, PlateCalc, SafetyCalc, VacuumCalc } from '@/modules/calculators/PlantCalcs'
-import { PneumaticCalc } from '@/modules/calculators/PneumaticCalc'
-import { CabinetCalc, CarrierCalc, CliCalc, DoeCalc, FractureCalc, FrameCalc, MechanismCalc, MohrCalc, PipingCalc, PokaCalc, PpapCalc, RobotCalc, SmedCalc, StockCalc, WeibullCalc, WorksheetCalc } from '@/modules/calculators/GapCalcs'
-import { BalanceCalc, CostCalc, DriveCalc, FinishCalc, FrequencyCalc, GageCalc, GdtCalc, NioshCalc } from '@/modules/calculators/QualityCalcs'
-import { SectionCalc } from '@/modules/calculators/SectionCalc'
-import { SpringCalc } from '@/modules/calculators/SpringCalc'
-import { StressCalc } from '@/modules/calculators/StressCalc'
-import { ThermalCalc } from '@/modules/calculators/ThermalCalc'
 
-export const CALCULATOR_VIEWS: Record<CalculatorId, () => ReactElement> = {
-  beam: BeamCalc,
-  section: SectionCalc,
-  stress: StressCalc,
-  buckling: BucklingCalc,
-  thermal: ThermalCalc,
-  bolts: BoltCalc,
-  spring: SpringCalc,
-  pneumatic: PneumaticCalc,
-  motor: MotorCalc,
-  equation: EquationCalc,
-  bearing: BearingCalc,
-  ballscrew: BallscrewCalc,
-  drive: DriveCalc,
-  frequency: FrequencyCalc,
-  fits: FitsCalc,
-  press: PressCalc,
-  shaft: ShaftCalc,
-  kt: KtCalc,
-  weld: WeldCalc,
-  pattern: PatternCalc,
-  plate: PlateCalc,
-  hertz: HertzCalc,
-  air: AirCalc,
-  vacuum: VacuumCalc,
-  budget: BudgetCalc,
-  fixture: FixtureCalc,
-  safety: SafetyCalc,
-  niosh: NioshCalc,
-  balance: BalanceCalc,
-  cost: CostCalc,
-  gage: GageCalc,
-  finish: FinishCalc,
-  gdt: GdtCalc,
-  mohr: MohrCalc,
-  frame: FrameCalc,
-  fracture: FractureCalc,
-  stock: StockCalc,
-  worksheets: WorksheetCalc,
-  mechanisms: MechanismCalc,
-  robot: RobotCalc,
-  carrier: CarrierCalc,
-  piping: PipingCalc,
-  cabinet: CabinetCalc,
-  poka: PokaCalc,
-  cli: CliCalc,
-  weibull: WeibullCalc,
-  doe: DoeCalc,
-  smed: SmedCalc,
-  ppap: PpapCalc,
+function view(load: () => Promise<Record<string, ComponentType>>, name: string): LazyExoticComponent<ComponentType> {
+  return lazy(() => load().then((module) => ({ default: module[name] })))
+}
+
+export const CALCULATOR_VIEWS: Record<CalculatorId, LazyExoticComponent<ComponentType>> = {
+  beam: view(() => import('@/modules/calculators/BeamCalc'), 'BeamCalc'),
+  section: view(() => import('@/modules/calculators/SectionCalc'), 'SectionCalc'),
+  stress: view(() => import('@/modules/calculators/StressCalc'), 'StressCalc'),
+  buckling: view(() => import('@/modules/calculators/BucklingCalc'), 'BucklingCalc'),
+  thermal: view(() => import('@/modules/calculators/ThermalCalc'), 'ThermalCalc'),
+  bolts: view(() => import('@/modules/calculators/BoltCalc'), 'BoltCalc'),
+  spring: view(() => import('@/modules/calculators/SpringCalc'), 'SpringCalc'),
+  pneumatic: view(() => import('@/modules/calculators/PneumaticCalc'), 'PneumaticCalc'),
+  motor: view(() => import('@/modules/calculators/MotorCalc'), 'MotorCalc'),
+  equation: view(() => import('@/modules/calculators/EquationCalc'), 'EquationCalc'),
+  bearing: view(() => import('@/modules/calculators/LifeCalcs'), 'BearingCalc'),
+  ballscrew: view(() => import('@/modules/calculators/LifeCalcs'), 'BallscrewCalc'),
+  drive: view(() => import('@/modules/calculators/QualityCalcs'), 'DriveCalc'),
+  frequency: view(() => import('@/modules/calculators/QualityCalcs'), 'FrequencyCalc'),
+  fits: view(() => import('@/modules/calculators/FitCalcs'), 'FitsCalc'),
+  press: view(() => import('@/modules/calculators/FitCalcs'), 'PressCalc'),
+  shaft: view(() => import('@/modules/calculators/ElementCalcs'), 'ShaftCalc'),
+  kt: view(() => import('@/modules/calculators/ElementCalcs'), 'KtCalc'),
+  weld: view(() => import('@/modules/calculators/ElementCalcs'), 'WeldCalc'),
+  pattern: view(() => import('@/modules/calculators/ElementCalcs'), 'PatternCalc'),
+  plate: view(() => import('@/modules/calculators/PlantCalcs'), 'PlateCalc'),
+  hertz: view(() => import('@/modules/calculators/PlantCalcs'), 'HertzCalc'),
+  air: view(() => import('@/modules/calculators/PlantCalcs'), 'AirCalc'),
+  vacuum: view(() => import('@/modules/calculators/PlantCalcs'), 'VacuumCalc'),
+  budget: view(() => import('@/modules/calculators/PlantCalcs'), 'BudgetCalc'),
+  fixture: view(() => import('@/modules/calculators/PlantCalcs'), 'FixtureCalc'),
+  safety: view(() => import('@/modules/calculators/PlantCalcs'), 'SafetyCalc'),
+  niosh: view(() => import('@/modules/calculators/QualityCalcs'), 'NioshCalc'),
+  balance: view(() => import('@/modules/calculators/QualityCalcs'), 'BalanceCalc'),
+  cost: view(() => import('@/modules/calculators/QualityCalcs'), 'CostCalc'),
+  gage: view(() => import('@/modules/calculators/QualityCalcs'), 'GageCalc'),
+  finish: view(() => import('@/modules/calculators/QualityCalcs'), 'FinishCalc'),
+  gdt: view(() => import('@/modules/calculators/QualityCalcs'), 'GdtCalc'),
+  mohr: view(() => import('@/modules/calculators/GapCalcs'), 'MohrCalc'),
+  frame: view(() => import('@/modules/calculators/GapCalcs'), 'FrameCalc'),
+  fracture: view(() => import('@/modules/calculators/GapCalcs'), 'FractureCalc'),
+  stock: view(() => import('@/modules/calculators/GapCalcs'), 'StockCalc'),
+  worksheets: view(() => import('@/modules/calculators/GapCalcs'), 'WorksheetCalc'),
+  mechanisms: view(() => import('@/modules/calculators/GapCalcs'), 'MechanismCalc'),
+  robot: view(() => import('@/modules/calculators/GapCalcs'), 'RobotCalc'),
+  carrier: view(() => import('@/modules/calculators/GapCalcs'), 'CarrierCalc'),
+  piping: view(() => import('@/modules/calculators/GapCalcs'), 'PipingCalc'),
+  cabinet: view(() => import('@/modules/calculators/GapCalcs'), 'CabinetCalc'),
+  poka: view(() => import('@/modules/calculators/GapCalcs'), 'PokaCalc'),
+  cli: view(() => import('@/modules/calculators/GapCalcs'), 'CliCalc'),
+  weibull: view(() => import('@/modules/calculators/GapCalcs'), 'WeibullCalc'),
+  doe: view(() => import('@/modules/calculators/GapCalcs'), 'DoeCalc'),
+  smed: view(() => import('@/modules/calculators/GapCalcs'), 'SmedCalc'),
+  ppap: view(() => import('@/modules/calculators/GapCalcs'), 'PpapCalc'),
 }

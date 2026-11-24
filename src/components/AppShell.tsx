@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import {
   BookOpen,
   Calculator,
@@ -29,16 +29,17 @@ import { CalculatorsTab } from '@/modules/calculators/CalculatorsTab'
 import { ChecksTab } from '@/modules/checks/ChecksTab'
 import { EquationsTab } from '@/modules/equations/EquationsTab'
 import { FmeaTab } from '@/modules/fmea/FmeaTab'
-import { LibraryTab } from '@/modules/library/LibraryTab'
 import { MaterialsTab } from '@/modules/materials/MaterialsTab'
 import { ProcessTab } from '@/modules/process/ProcessTab'
 import { ProjectsTab } from '@/modules/projects/ProjectsTab'
-import { ReportTab } from '@/modules/report/ReportTab'
 import { StackTab } from '@/modules/stack/StackTab'
 import { TaktTab } from '@/modules/takt/TaktTab'
 import { TrackerTab } from '@/modules/tracker/TrackerTab'
 import { UnitsTab } from '@/modules/units/UnitsTab'
 import { useApp } from '@/state/useApp'
+
+const ReportTab = lazy(() => import('@/modules/report/ReportTab').then((module) => ({ default: module.ReportTab })))
+const LibraryTab = lazy(() => import('@/modules/library/LibraryTab').then((module) => ({ default: module.LibraryTab })))
 
 const GROUPS: Array<{ label: string; items: Array<{ route: Route; label: string; icon: typeof Calculator }> }> = [
   {
@@ -100,6 +101,9 @@ export function AppShell() {
           </p>
         </aside>
         <div className="flex min-w-0 flex-1 flex-col">
+          <a href="#content" className="sr-only focus:not-sr-only focus:absolute focus:z-30 focus:m-2 focus:rounded-md focus:bg-accent focus:px-3 focus:py-2 focus:text-accent-ink">
+            Skip to content
+          </a>
           <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-line bg-bg/90 px-4 py-3 backdrop-blur md:px-8">
             <div className="flex items-center gap-2">
               <Button variant="ghost" size="icon" className="md:hidden" aria-label="Open navigation" onClick={() => setMenu(true)}>
@@ -131,6 +135,7 @@ export function AppShell() {
           </header>
           <main id="content" className="flex-1 px-4 py-5 md:px-8 md:py-6">
             <ErrorBoundary key={href(app.route)}>
+              <Suspense fallback={<p className="text-sm text-muted">Loading.</p>}>
               {app.route.name === 'equations' ? <EquationsTab /> : null}
               {app.route.name === 'materials' ? <MaterialsTab /> : null}
               {app.route.name === 'units' ? <UnitsTab /> : null}
@@ -147,6 +152,7 @@ export function AppShell() {
               {app.route.name === 'report' ? <ReportTab /> : null}
               {app.route.name === 'library' ? <LibraryTab /> : null}
               {app.route.name === 'calculators' ? <CalculatorsTab /> : null}
+              </Suspense>
             </ErrorBoundary>
             <p className="mt-10 max-w-3xl text-xs leading-relaxed text-muted">
               Typical published properties and textbook formulas. Not a released-design allowable. Verify against the current datasheet, the standard that owns the joint, or the mill cert. No company data.
@@ -243,7 +249,7 @@ function NavButton({
       type="button"
       onClick={onClick}
       aria-current={active ? 'page' : undefined}
-      className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm ${active ? 'bg-accent/15 font-medium text-ink' : 'text-muted hover:bg-panel-2 hover:text-ink'}`}
+      className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-2 ${active ? 'bg-accent/15 font-medium text-ink' : 'text-muted hover:bg-panel-2 hover:text-ink'}`}
     >
       {Icon ? <Icon size={15} /> : <span className="h-1.5 w-1.5 rounded-full bg-line" />}
       {children}

@@ -22,7 +22,7 @@ export function FmeaTab() {
     <Page
       kicker="Project"
       title="PFMEA and risks"
-      lede="Severity, occurrence, and detection are 1 to 10. RPN is their product. Action priority is a screening sort in the shape of AIAG-VDA, not the handbook grid. Risks that are not failure modes stay in the register."
+      lede="RPN = severity × occurrence × detection, each an integer from 1 to 10. Action priority is a screening sort in the shape of AIAG-VDA: high severity with a real occurrence stays high. It is not the copyrighted handbook grid. Risks that are not failure modes stay in the register."
       actions={
         view === 'pfmea' ? (
           <Button variant="secondary" onClick={() => saveRows([...rows, blankFmea(activeProjectId)])}>Add failure mode</Button>

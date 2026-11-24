@@ -10,7 +10,7 @@ import type { ComponentProps, ReactNode } from 'react'
 import { cn } from '@/lib/cn'
 
 export const controlClass =
-  'h-9 w-full rounded-md border border-line bg-panel px-2.5 text-sm text-ink shadow-none outline-none transition-colors placeholder:text-muted/70 focus-visible:border-accent-2 disabled:cursor-not-allowed disabled:opacity-50'
+  'h-9 w-full rounded-md border border-line bg-panel px-2.5 text-sm text-ink shadow-none outline-none transition-colors placeholder:text-muted/70 focus-visible:border-accent-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-2 disabled:cursor-not-allowed disabled:opacity-50'
 
 const buttonVariants = cva(
   'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-2 disabled:pointer-events-none disabled:opacity-50',

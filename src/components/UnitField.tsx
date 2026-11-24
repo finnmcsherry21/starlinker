@@ -1,7 +1,9 @@
 import { useId, useMemo, type ReactNode } from 'react'
 import { FieldLabel, Input } from '@/components/ui'
 import { formatQuantity } from '@/lib/format'
+import { quantityError } from '@/lib/quantityGuard'
 import { parseToSi, type Dimension } from '@/lib/units'
+import { useReportValidity } from '@/components/FieldGate'
 
 export function UnitField({
   label,
@@ -10,6 +12,8 @@ export function UnitField({
   value,
   onChange,
   hint,
+  optional = false,
+  signed = false,
 }: {
   label: string
   symbol?: string
@@ -17,18 +21,24 @@ export function UnitField({
   value: string
   onChange: (value: string) => void
   hint?: string
+  /** Blank is allowed. A typed value is still checked. */
+  optional?: boolean
+  /** Allow a negative magnitude. Use for loads, stresses, and angles. */
+  signed?: boolean
 }) {
   const id = useId()
+  const errorId = `${id}-error`
+  const message = quantityError(value, dimension, { label, optional, minimum: signed ? null : undefined })
+  useReportValidity(id, message)
   const parsed = useMemo(() => {
-    if (!value.trim()) return { state: 'empty' as const }
+    if (message || !value.trim()) return null
     try {
       const result = parseToSi(value, dimension)
-      const text = formatQuantity(result.si, dimension)
-      return { state: 'ok' as const, ...result, text }
-    } catch (error) {
-      return { state: 'bad' as const, message: error instanceof Error ? error.message : 'Check this value.' }
+      return formatQuantity(result.si, dimension)
+    } catch {
+      return null
     }
-  }, [dimension, value])
+  }, [dimension, message, value])
 
   return (
     <div>
@@ -42,14 +52,14 @@ export function UnitField({
         autoCapitalize="off"
         autoCorrect="off"
         onChange={(event) => onChange(event.target.value)}
-        aria-invalid={parsed.state === 'bad'}
+        aria-invalid={message != null}
+        aria-describedby={message ? errorId : undefined}
       />
-      {parsed.state === 'empty' ? <p className="mt-1 text-xs text-muted">{hint ?? 'Include the unit.'}</p> : null}
-      {parsed.state === 'bad' ? <p className="mt-1 text-xs text-fail">{parsed.message}</p> : null}
-      {parsed.state === 'ok' ? (
+      {message ? <p id={errorId} className="mt-1 text-xs text-fail">{message}</p> : null}
+      {!message && hint ? <p className="mt-1 text-xs text-muted">{hint}</p> : null}
+      {parsed ? (
         <p className="num mt-1 text-xs text-muted">
-          {parsed.text.primary} · {parsed.text.secondary}
-          {parsed.note ? ` · ${parsed.note}` : ''}
+          {parsed.primary} · {parsed.secondary}
         </p>
       ) : null}
     </div>

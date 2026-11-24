@@ -105,6 +105,8 @@ export type GanttTask = {
   name: string
   start: string
   end: string
+  /** Empty when the task does not wait on another task. */
+  predecessorId: string
 }
 
 export type CheckState = {
@@ -436,6 +438,7 @@ function asGantt(value: unknown): GanttTask | null {
     name: text(value.name, 120),
     start: text(value.start, 10),
     end: text(value.end, 10),
+    predecessorId: text(value.predecessorId, 80),
   }
 }
 

@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { FieldGate } from '@/components/FieldGate'
 import { Formula } from '@/components/Formula'
 import { Button, FieldLabel, Input, Modal } from '@/components/ui'
 import { CALC_BRIEFS } from '@/data/calcBriefs'
@@ -67,13 +68,23 @@ export function CalculatorShell({
           ))}
         </ul>
       </details>
-      <div className="mt-5 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="min-w-0 space-y-4">{children}</div>
-        <aside className="rounded-lg border border-line bg-panel p-4 lg:sticky lg:top-4">
-          <h2 className="text-[11px] font-semibold tracking-[0.16em] text-muted uppercase">Results</h2>
-          <div className="mt-2 space-y-3">{results}</div>
-        </aside>
-      </div>
+      <FieldGate>
+        {(invalid) => (
+          <div className="mt-5 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+            <div className="min-w-0 space-y-4">{children}</div>
+            <aside className="rounded-lg border border-line bg-panel p-4 lg:sticky lg:top-4" aria-live="polite">
+              <h2 className="text-[11px] font-semibold tracking-[0.16em] text-muted uppercase">Results</h2>
+              <div className="mt-2 space-y-3">
+                {invalid.length > 0 ? (
+                  <p className="text-sm text-fail">Results stay hidden until every field is valid. {invalid[0]}</p>
+                ) : (
+                  results
+                )}
+              </div>
+            </aside>
+          </div>
+        )}
+      </FieldGate>
       <Modal
         open={open}
         onOpenChange={setOpen}

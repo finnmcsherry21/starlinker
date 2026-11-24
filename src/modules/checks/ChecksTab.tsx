@@ -1,5 +1,6 @@
 import { Empty, Page } from '@/components/Page'
 import { CHECKLISTS, type CheckMark } from '@/data/checklists'
+import { checklistProgress } from '@/lib/checklistProgress'
 import type { CheckState } from '@/lib/storage'
 import { useApp } from '@/state/useApp'
 
@@ -34,9 +35,9 @@ export function ChecksTab() {
       checks: [...state.checks.filter((entry) => !(entry.projectId === activeProjectId && entry.listId === listId && entry.itemId === itemId)), next],
     }))
   }
-  const answered = mine.filter((entry) => entry.mark === 'pass' || entry.mark === 'na').length
-  const total = CHECKLISTS.reduce((sum, list) => sum + list.items.length, 0)
-  const failed = mine.filter((entry) => entry.mark === 'fail').length
+  const progress = checklistProgress(CHECKLISTS.flatMap((list) => list.items.map((item) => ({
+    mark: mine.find((entry) => entry.listId === list.id && entry.itemId === item.id)?.mark ?? 'open',
+  }))))
 
   return (
     <Page
@@ -44,7 +45,7 @@ export function ChecksTab() {
       title="Design review"
       lede="Four lists for a production tool: safety, structure, motion, and buyoff. Pass, fail, or N/A. A fail stays visible in the report."
     >
-      <p className="text-sm text-muted">{answered} of {total} closed as pass or N/A.{failed ? ` ${failed} failed.` : ''}</p>
+      <p className="text-sm text-muted">{progress.closed} of {progress.total} closed as pass or N/A ({progress.percent.toFixed(0)}%).{progress.failed ? ` ${progress.failed} failed.` : ''} Marks stay in this browser.</p>
       {CHECKLISTS.map((list) => (
         <section key={list.id} className="rounded-lg border border-line bg-panel p-4">
           <h2 className="font-semibold">{list.title}</h2>

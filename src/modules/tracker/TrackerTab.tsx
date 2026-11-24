@@ -2,13 +2,16 @@ import { useState } from 'react'
 import { Empty, Page } from '@/components/Page'
 import { Callout } from '@/components/Readout'
 import { Button, Input, Segmented } from '@/components/ui'
+import { checklistProgress, completionRollup } from '@/lib/checklistProgress'
+import { CHECKLISTS } from '@/data/checklists'
 import { actionPriority } from '@/lib/fmea'
 import { projectProgress } from '@/lib/progress'
+import { criticalPath } from '@/lib/schedule'
 import type { GanttTask, TodoItem } from '@/lib/storage'
 import { useApp } from '@/state/useApp'
 
 export function TrackerTab() {
-  const { activeProjectId, todos, gantt, fmea, risks, mutate } = useApp()
+  const { activeProjectId, todos, gantt, fmea, risks, checks, mutate } = useApp()
   const [view, setView] = useState('todos')
   if (!activeProjectId) return <Empty>Create a project before the tracker.</Empty>
   const items = todos.filter((todo) => todo.projectId === activeProjectId)
@@ -16,6 +19,10 @@ export function TrackerTab() {
   const findings = fmea.filter((row) => row.projectId === activeProjectId && row.status !== 'closed' && (actionPriority(row.severity, row.occurrence, row.detection) === 'H' || row.severity >= 9)).length
   const highRisks = risks.filter((risk) => risk.projectId === activeProjectId && risk.status !== 'closed' && risk.impact === 'high').length
   const progress = projectProgress({ todos: items, openHighFindings: findings, openHighRisks: highRisks })
+  const lists = checklistProgress(CHECKLISTS.flatMap((list) => list.items.map((item) => ({
+    mark: checks.find((entry) => entry.projectId === activeProjectId && entry.listId === list.id && entry.itemId === item.id)?.mark ?? 'open',
+  }))))
+  const rolled = completionRollup(progress.shown, lists.percent)
   const saveTodos = (next: TodoItem[]) => mutate((state) => ({ ...state, todos: [...state.todos.filter((todo) => todo.projectId !== activeProjectId), ...next] }))
   const saveTasks = (next: GanttTask[]) => mutate((state) => ({ ...state, gantt: [...state.gantt.filter((task) => task.projectId !== activeProjectId), ...next] }))
   const shown = view === 'revisit' ? items.filter((todo) => todo.revisit) : items
@@ -36,7 +43,7 @@ export function TrackerTab() {
       <div className="rounded-lg border border-line bg-panel p-4">
         <p className="text-[11px] tracking-wide text-muted uppercase">Shown completion</p>
         <p className={`num text-4xl ${progress.held ? 'text-warn' : 'text-ink'}`}>{progress.shown.toFixed(0)}%</p>
-        <p className="text-sm text-muted">{progress.done} of {progress.total} done.</p>
+        <p className="text-sm text-muted">{progress.done} of {progress.total} to-dos done. Checklist {lists.closed} of {lists.total}. Rollup {rolled.toFixed(0)}%.</p>
         {progress.reason ? <div className="mt-2"><Callout tone="warn">{progress.reason}</Callout></div> : null}
       </div>
       <Segmented
@@ -68,34 +75,55 @@ export function TrackerTab() {
 }
 
 function Gantt({ projectId, tasks, onChange }: { projectId: string; tasks: GanttTask[]; onChange: (tasks: GanttTask[]) => void }) {
-  const dated = tasks.filter((task) => /^\d{4}-\d{2}-\d{2}$/.test(task.start) && /^\d{4}-\d{2}-\d{2}$/.test(task.end))
-  const start = Math.min(...dated.map((task) => Date.parse(task.start)))
-  const end = Math.max(...dated.map((task) => Date.parse(task.end)))
+  const dated = tasks.filter((task) => /^\d{4}-\d{2}-\d{2}$/.test(task.start) && /^\d{4}-\d{2}-\d{2}$/.test(task.end) && task.end >= task.start)
+  const start = dated.length ? Math.min(...dated.map((task) => Date.parse(task.start))) : 0
+  const end = dated.length ? Math.max(...dated.map((task) => Date.parse(task.end))) : 1
   const span = Math.max(1, end - start)
+  let path: ReturnType<typeof criticalPath> | null = null
+  let pathError: string | null = null
+  if (dated.length) {
+    try {
+      path = criticalPath(dated.map((task) => ({
+        id: task.id,
+        name: task.name,
+        duration: Math.max(1, Math.round((Date.parse(task.end) - Date.parse(task.start)) / 86_400_000)),
+        predecessorId: task.predecessorId,
+      })))
+    } catch (caught) {
+      pathError = caught instanceof Error ? caught.message : 'Check the schedule.'
+    }
+  }
   return (
     <div className="space-y-3">
+      {pathError ? <Callout tone="warn">{pathError}</Callout> : null}
       {tasks.length === 0 ? <Empty>No schedule bars yet.</Empty> : null}
       {tasks.map((task) => {
         const bad = task.start && task.end && task.end < task.start
         const left = dated.length && !bad ? ((Date.parse(task.start) - start) / span) * 100 : 0
         const width = dated.length && !bad ? Math.max(2, ((Date.parse(task.end) - Date.parse(task.start)) / span) * 100) : 0
+        const critical = path?.criticalIds.includes(task.id) ?? false
         return (
           <div key={task.id} className="rounded-lg border border-line bg-panel p-3">
-            <div className="grid gap-2 sm:grid-cols-[1fr_9rem_9rem_auto]">
+            <div className="grid gap-2 sm:grid-cols-[1fr_9rem_9rem_9rem_auto]">
               <Input aria-label="Task name" value={task.name} onChange={(event) => onChange(tasks.map((entry) => entry.id === task.id ? { ...entry, name: event.target.value } : entry))} />
               <Input aria-label="Start date" type="date" value={task.start} onChange={(event) => onChange(tasks.map((entry) => entry.id === task.id ? { ...entry, start: event.target.value } : entry))} />
               <Input aria-label="End date" type="date" value={task.end} onChange={(event) => onChange(tasks.map((entry) => entry.id === task.id ? { ...entry, end: event.target.value } : entry))} />
-              <button type="button" className="text-xs text-fail" onClick={() => onChange(tasks.filter((entry) => entry.id !== task.id))}>Remove</button>
+              <select aria-label={`Predecessor for ${task.name || 'task'}`} className="h-9 rounded-md border border-line bg-panel px-2 text-sm" value={task.predecessorId} onChange={(event) => onChange(tasks.map((entry) => entry.id === task.id ? { ...entry, predecessorId: event.target.value } : entry))}>
+                <option value="">No predecessor</option>
+                {tasks.filter((entry) => entry.id !== task.id).map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
+              </select>
+              <button type="button" className="text-xs text-fail" onClick={() => onChange(tasks.filter((entry) => entry.id !== task.id).map((entry) => entry.predecessorId === task.id ? { ...entry, predecessorId: '' } : entry))}>Remove</button>
             </div>
             {bad ? <p className="mt-1 text-xs text-fail">End date is before the start date.</p> : (
               <div className="mt-2 h-3 rounded bg-panel-2">
-                <div className="h-3 rounded bg-accent" style={{ marginLeft: `${left}%`, width: `${width}%` }} />
+                <div className={`h-3 rounded ${critical ? 'bg-fail' : 'bg-accent'}`} style={{ marginLeft: `${left}%`, width: `${width}%` }} />
               </div>
             )}
+            {critical ? <p className="mt-1 text-xs text-fail">On the critical path.</p> : null}
           </div>
         )
       })}
-      <Button variant="secondary" onClick={() => onChange([...tasks, { id: crypto.randomUUID(), projectId, name: 'New task', start: iso(0), end: iso(7) }])}>Add bar</Button>
+      <Button variant="secondary" onClick={() => onChange([...tasks, { id: crypto.randomUUID(), projectId, name: 'New task', start: iso(0), end: iso(7), predecessorId: '' }])}>Add bar</Button>
     </div>
   )
 }
@@ -108,11 +136,13 @@ function iso(offset: number): string {
 
 function exampleTasks(projectId: string): GanttTask[] {
   const names = ['Design', 'Buy', 'Fab', 'Assemble', 'Debug', 'Buyoff']
+  const ids = names.map(() => crypto.randomUUID())
   return names.map((name, index) => ({
-    id: crypto.randomUUID(),
+    id: ids[index],
     projectId,
     name,
     start: iso(index * 7),
     end: iso(index * 7 + 6),
+    predecessorId: index === 0 ? '' : ids[index - 1],
   }))
 }
