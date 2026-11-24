@@ -141,3 +141,95 @@ export function adviseProcess(input: ProcessInput): ProcessAdvice[] {
       score: (score.fit === 'good' ? 100 : score.fit === 'possible' ? 60 : 20) - score.rank,
     }))
 }
+
+/**
+ * Screening shop rates and commercial capability.
+ * Cost is a setup plus a per-part rate for a small fixture shop, in the currency you are thinking in. It is not a quote.
+ * Tolerance is the typical bilateral band, millimetres. Finish is Ra, micrometres.
+ * Capability: Kalpakjian and Schmid, Manufacturing Engineering and Technology, process-capability and surface-finish discussion.
+ * The finish numbers are the same bands as the finish page in this notebook.
+ */
+export type ProcessRate = {
+  id: string
+  setup: number
+  each: number
+  /** Tightest typical bilateral tolerance, mm. */
+  toleranceTightMm: number
+  /** Loosest typical bilateral tolerance, mm. */
+  toleranceLooseMm: number
+  finishFineUm: number
+  finishCoarseUm: number
+  capability: string
+}
+
+export const PROCESS_RATES: ProcessRate[] = [
+  { id: 'extrusion', setup: 25, each: 12, toleranceTightMm: 0.5, toleranceLooseMm: 1, finishFineUm: 6.3, finishCoarseUm: 12.5, capability: 'Saw or cut-to-length extrusion. Length is about ±0.5 to ±1 mm. The cut face is a saw finish, about 6–12 µm Ra.' },
+  { id: 'machine', setup: 180, each: 45, toleranceTightMm: 0.02, toleranceLooseMm: 0.13, finishFineUm: 1.6, finishCoarseUm: 6.3, capability: 'Milling. A careful setup holds about ±0.02 mm. Ordinary shop work is closer to ±0.05–0.13 mm. Finish is about 1.6–6.3 µm Ra.' },
+  { id: 'turn', setup: 90, each: 28, toleranceTightMm: 0.013, toleranceLooseMm: 0.05, finishFineUm: 0.8, finishCoarseUm: 3.2, capability: 'Turning. Fine turning is about ±0.013 mm and 0.8 µm Ra. Ordinary turning is about ±0.05 mm and up to 3.2 µm Ra.' },
+  { id: 'weld', setup: 220, each: 70, toleranceTightMm: 0.5, toleranceLooseMm: 1.5, finishFineUm: 12, finishCoarseUm: 25, capability: 'As-welded steel. Expect about ±0.5 to ±1.5 mm until a datum is machined. The surface is a cut or weld finish, about 12–25 µm Ra.' },
+  { id: 'sheet', setup: 120, each: 18, toleranceTightMm: 0.1, toleranceLooseMm: 0.25, finishFineUm: 3.2, finishCoarseUm: 12.5, capability: 'Laser or waterjet flat pattern. Hole and profile location is about ±0.1 to ±0.25 mm. The edge is not a machined finish.' },
+  { id: 'polymer', setup: 70, each: 22, toleranceTightMm: 0.05, toleranceLooseMm: 0.15, finishFineUm: 1.6, finishCoarseUm: 6.3, capability: 'Machined polymer. About ±0.05 to ±0.15 mm. Finish is in the milling band, and the part creeps under a lasting load.' },
+  { id: 'print', setup: 15, each: 12, toleranceTightMm: 0.2, toleranceLooseMm: 0.5, finishFineUm: 6.3, finishCoarseUm: 25, capability: 'Fused-filament print. About ±0.2 to ±0.5 mm. The surface is coarse, often 6–25 µm Ra or worse along the layers.' },
+]
+
+const PROCESS_ALIASES: Record<string, string> = {
+  extrusion: 'extrusion',
+  frame: 'extrusion',
+  cut: 'extrusion',
+  machine: 'machine',
+  mill: 'machine',
+  milling: 'machine',
+  'cnc mill': 'machine',
+  turn: 'turn',
+  lathe: 'turn',
+  turning: 'turn',
+  weld: 'weld',
+  weldment: 'weld',
+  sheet: 'sheet',
+  laser: 'sheet',
+  waterjet: 'sheet',
+  polymer: 'polymer',
+  print: 'print',
+  '3d print': 'print',
+  fdm: 'print',
+}
+
+export function processRate(id: string): ProcessRate | undefined {
+  return PROCESS_RATES.find((rate) => rate.id === id)
+}
+
+export function processIdFromLabel(label: string): string | null {
+  const key = label.trim().toLowerCase()
+  if (!key) return null
+  if (PROCESS_ALIASES[key]) return PROCESS_ALIASES[key]
+  const hit = PROCESS_RATES.find((rate) => key.includes(rate.id))
+  return hit?.id ?? null
+}
+
+/** Setup plus per-part, spread across the quantity. Unit cost falls as the lot grows. */
+export function processEstimate(id: string, quantity: number): {
+  rate: ProcessRate
+  setup: number
+  each: number
+  total: number
+  unit: number
+} {
+  const rate = processRate(id)
+  if (!rate) throw new Error('That process has no screening cost.')
+  const count = requireFinite('Quantity', quantity, { min: 1 })
+  const total = rate.setup + count * rate.each
+  return { rate, setup: rate.setup, each: rate.each, total, unit: total / count }
+}
+
+/** Compare the screening make cost, per part, with a buy price per part. */
+export function makeFromProcess(id: string, quantity: number, buyUnit: number): {
+  make: number
+  buy: number
+  cheaper: 'make' | 'buy' | 'tie'
+  total: number
+} {
+  const estimate = processEstimate(id, quantity)
+  const buy = requireFinite('Buy price', buyUnit, { min: 0 })
+  const cheaper = Math.abs(estimate.unit - buy) < 1e-9 ? 'tie' : estimate.unit < buy ? 'make' : 'buy'
+  return { make: estimate.unit, buy, cheaper, total: estimate.total }
+}

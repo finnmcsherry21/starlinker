@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { Page } from '@/components/Page'
 import { Input, SelectBox } from '@/components/ui'
-import { adviseProcess, type ProcessDuty, type ProcessGeometry, type ProcessMaterial } from '@/lib/processAdvisor'
+import { adviseProcess, processEstimate, type ProcessDuty, type ProcessGeometry, type ProcessMaterial } from '@/lib/processAdvisor'
 import { parseLooseNumber } from '@/lib/validate'
 
 export function ProcessTab() {
@@ -10,7 +10,7 @@ export function ProcessTab() {
   const [duty, setDuty] = useState<ProcessDuty>('tooling')
   const [quantity, setQuantity] = useState('2')
   const [tolerance, setTolerance] = useState('0.2')
-  const quantityError = fieldError(quantity, 'Quantity', 1)
+  const quantityError = fieldError(quantity, 'Quantity', 1, true)
   const toleranceError = fieldError(tolerance, 'Tolerance', 0)
   const result = useMemo(() => {
     if (quantityError || toleranceError) return []
@@ -27,7 +27,7 @@ export function ProcessTab() {
     <Page
       kicker="Project"
       title="Process advisor"
-      lede="A first cut at how to make a low-quantity tool part. Cost marks and lead times are shop-scale guidance, not a quote. Tight means under 0.1 mm."
+      lede="A first cut at how to make a low-quantity tool part. The score ranks the fit. The dollar line is a setup plus a per-part rate, so a larger lot costs less each. Tolerance and finish are typical commercial bands, not a process capability study."
     >
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <Field label="Material">
@@ -71,6 +71,7 @@ export function ProcessTab() {
               <span className={`text-xs font-semibold tracking-wide uppercase ${row.fit === 'good' ? 'text-pass' : row.fit === 'possible' ? 'text-warn' : 'text-fail'}`}>{row.fit} · {row.score}</span>
             </div>
             <p className="mt-1 text-sm text-muted">{row.cost} · {row.lead}</p>
+            <ProcessCost id={row.id} quantity={parseLooseNumber(quantity, 'Quantity')} />
             <p className="mt-2 text-sm">{row.why}</p>
           </article>
         ))}
@@ -90,9 +91,35 @@ function Field({ label, children, error }: { label: string; children: ReactNode;
   )
 }
 
-function fieldError(raw: string, label: string, minimum: number): string | null {
+function ProcessCost({ id, quantity }: { id: string; quantity: number }) {
+  const rate = processEstimateSafe(id, quantity)
+  if (!rate) return null
+  return (
+    <p className="mt-2 text-sm">
+      Screening cost {money(rate.setup)} setup + {money(rate.each)} each = {money(rate.total)} ({money(rate.unit)} each).
+      Typical tolerance ±{rate.rate.toleranceTightMm} to ±{rate.rate.toleranceLooseMm} mm.
+      Finish {rate.rate.finishFineUm}–{rate.rate.finishCoarseUm} µm Ra.
+      <span className="mt-1 block text-xs text-muted">{rate.rate.capability}</span>
+    </p>
+  )
+}
+
+function processEstimateSafe(id: string, quantity: number) {
+  try {
+    return processEstimate(id, quantity)
+  } catch {
+    return null
+  }
+}
+
+function money(value: number): string {
+  return value.toLocaleString(undefined, { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
+}
+
+function fieldError(raw: string, label: string, minimum: number, integer = false): string | null {
   try {
     const value = parseLooseNumber(raw, label)
+    if (integer && !Number.isInteger(value)) return `${label} must be a whole number.`
     if (value < minimum) return `${label} must be at least ${minimum}.`
     return null
   } catch (caught) {

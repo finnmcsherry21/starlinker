@@ -6,12 +6,12 @@ import { checklistProgress, completionRollup } from '@/lib/checklistProgress'
 import { CHECKLISTS } from '@/data/checklists'
 import { actionPriority } from '@/lib/fmea'
 import { projectProgress } from '@/lib/progress'
-import { criticalPath } from '@/lib/schedule'
-import type { GanttTask, TodoItem } from '@/lib/storage'
+import { criticalPath, dateAtWorkingIndex, type DependencyType } from '@/lib/schedule'
+import type { GanttTask, TaskDependency, TodoItem } from '@/lib/storage'
 import { useApp } from '@/state/useApp'
 
 export function TrackerTab() {
-  const { activeProjectId, todos, gantt, fmea, risks, checks, mutate } = useApp()
+  const { activeProjectId, activeProject, todos, gantt, fmea, risks, checks, mutate } = useApp()
   const [view, setView] = useState('todos')
   if (!activeProjectId) return <Empty>Create a project before the tracker.</Empty>
   const items = todos.filter((todo) => todo.projectId === activeProjectId)
@@ -52,7 +52,17 @@ export function TrackerTab() {
         onChange={setView}
         options={[{ value: 'todos', label: 'To-dos' }, { value: 'revisit', label: 'Revisit' }, { value: 'schedule', label: 'Schedule' }]}
       />
-      {view === 'schedule' ? <Gantt projectId={activeProjectId} tasks={tasks} onChange={saveTasks} /> : (
+      {view === 'schedule' ? (
+        <Gantt
+          projectId={activeProjectId}
+          tasks={tasks}
+          anchor={activeProject?.scheduleStart || tasks.find((task) => /^\d{4}-\d{2}-\d{2}$/.test(task.start))?.start || iso(0)}
+          holidays={activeProject?.holidays ?? ''}
+          onAnchor={(scheduleStart) => mutate((state) => ({ ...state, projects: state.projects.map((project) => project.id === activeProjectId ? { ...project, scheduleStart } : project) }))}
+          onHolidays={(holidays) => mutate((state) => ({ ...state, projects: state.projects.map((project) => project.id === activeProjectId ? { ...project, holidays } : project) }))}
+          onChange={saveTasks}
+        />
+      ) : (
         shown.length === 0 ? <Empty>{view === 'revisit' ? 'Nothing is flagged to revisit.' : 'No to-dos yet.'}</Empty> : (
           <ul className="space-y-2">
             {shown.map((todo) => (
@@ -74,63 +84,133 @@ export function TrackerTab() {
   )
 }
 
-function Gantt({ projectId, tasks, onChange }: { projectId: string; tasks: GanttTask[]; onChange: (tasks: GanttTask[]) => void }) {
-  const dated = tasks.filter((task) => /^\d{4}-\d{2}-\d{2}$/.test(task.start) && /^\d{4}-\d{2}-\d{2}$/.test(task.end) && task.end >= task.start)
-  const start = dated.length ? Math.min(...dated.map((task) => Date.parse(task.start))) : 0
-  const end = dated.length ? Math.max(...dated.map((task) => Date.parse(task.end))) : 1
-  const span = Math.max(1, end - start)
+function Gantt({
+  projectId,
+  tasks,
+  anchor,
+  holidays,
+  onAnchor,
+  onHolidays,
+  onChange,
+}: {
+  projectId: string
+  tasks: GanttTask[]
+  anchor: string
+  holidays: string
+  onAnchor: (value: string) => void
+  onHolidays: (value: string) => void
+  onChange: (tasks: GanttTask[]) => void
+}) {
+  const holidayList = holidays.split(/\n/).map((line) => line.trim()).filter((line) => /^\d{4}-\d{2}-\d{2}$/.test(line))
   let path: ReturnType<typeof criticalPath> | null = null
   let pathError: string | null = null
-  if (dated.length) {
+  if (tasks.length) {
     try {
-      path = criticalPath(dated.map((task) => ({
+      path = criticalPath(tasks.map((task) => ({
         id: task.id,
         name: task.name,
-        duration: Math.max(1, Math.round((Date.parse(task.end) - Date.parse(task.start)) / 86_400_000)),
-        predecessorId: task.predecessorId,
+        duration: task.milestone ? 0 : task.duration,
+        milestone: task.milestone,
+        predecessors: task.predecessors,
       })))
     } catch (caught) {
       pathError = caught instanceof Error ? caught.message : 'Check the schedule.'
     }
   }
+  const span = Math.max(1, path?.duration ?? 1)
+  const placed = path && /^\d{4}-\d{2}-\d{2}$/.test(anchor)
   return (
     <div className="space-y-3">
+      <div className="grid gap-3 sm:grid-cols-[12rem_minmax(0,1fr)]">
+        <label className="text-sm">Schedule start
+          <Input className="mt-1" aria-label="Schedule start" type="date" value={anchor} onChange={(event) => onAnchor(event.target.value)} />
+        </label>
+        <label className="text-sm">Holidays, one YYYY-MM-DD per line
+          <textarea className="mt-1 min-h-16 w-full rounded-md border border-line bg-panel px-2 py-1 font-mono text-sm outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-2" aria-label="Holidays" value={holidays} onChange={(event) => onHolidays(event.target.value)} />
+        </label>
+      </div>
+      <p className="text-xs text-muted">Durations are working days. Saturday and Sunday are skipped, and so is each holiday. A milestone has no duration.</p>
       {pathError ? <Callout tone="warn">{pathError}</Callout> : null}
-      {path ? <p className="text-sm text-muted">Project length {path.duration} day{path.duration === 1 ? '' : 's'}. Critical path: {path.criticalIds.map((id) => tasks.find((task) => task.id === id)?.name || id).join(' → ') || 'none'}.</p> : null}
+      {path ? <p className="text-sm text-muted">Project length {path.duration} working day{path.duration === 1 ? '' : 's'}. Critical path: {path.criticalIds.map((id) => tasks.find((task) => task.id === id)?.name || id).join(' → ') || 'none'}.</p> : null}
       {tasks.length === 0 ? <Empty>No schedule bars yet.</Empty> : null}
       {tasks.map((task) => {
-        const bad = task.start && task.end && task.end < task.start
-        const left = dated.length && !bad ? ((Date.parse(task.start) - start) / span) * 100 : 0
-        const width = dated.length && !bad ? Math.max(2, ((Date.parse(task.end) - Date.parse(task.start)) / span) * 100) : 0
-        const critical = path?.criticalIds.includes(task.id) ?? false
         const timing = path?.tasks.find((entry) => entry.id === task.id)
-        const dateError = !task.start || !task.end ? 'Start and end are required.' : task.end < task.start ? 'End date is before the start date.' : null
+        const critical = path?.criticalIds.includes(task.id) ?? false
+        const left = timing ? (timing.es / span) * 100 : 0
+        const width = timing ? Math.max(task.milestone ? 1.5 : 2, ((timing.ef - timing.es) / span) * 100) : 0
+        const start = placed && timing ? dateAtWorkingIndex(anchor, timing.es, holidayList) : task.start
+        const finish = placed && timing ? dateAtWorkingIndex(anchor, timing.ef, holidayList) : task.end
         return (
           <div key={task.id} className="rounded-lg border border-line bg-panel p-3">
-            <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_9.5rem_9.5rem]">
-              <Input aria-label="Task name" value={task.name} onChange={(event) => onChange(tasks.map((entry) => entry.id === task.id ? { ...entry, name: event.target.value } : entry))} />
-              <Input aria-label="Start date" type="date" value={task.start} onChange={(event) => onChange(tasks.map((entry) => entry.id === task.id ? { ...entry, start: event.target.value } : entry))} />
-              <Input aria-label="End date" type="date" value={task.end} onChange={(event) => onChange(tasks.map((entry) => entry.id === task.id ? { ...entry, end: event.target.value } : entry))} />
+            <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_8rem_auto]">
+              <Input aria-label="Task name" value={task.name} onChange={(event) => patchTask(tasks, task.id, { name: event.target.value }, onChange)} />
+              <label className="text-xs text-muted">Working days
+                <Input aria-label={`Duration for ${task.name || 'task'}`} className="mt-1" inputMode="numeric" disabled={task.milestone} value={task.milestone ? '0' : String(task.duration)} onChange={(event) => {
+                  const duration = Number(event.target.value)
+                  if (!Number.isFinite(duration) || duration < 1) return
+                  patchTask(tasks, task.id, { duration }, onChange)
+                }} />
+              </label>
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={task.milestone} onChange={(event) => patchTask(tasks, task.id, { milestone: event.target.checked, duration: event.target.checked ? 0 : Math.max(1, task.duration) }, onChange)} />
+                Milestone
+              </label>
             </div>
-            <div className="mt-2 flex items-center gap-2">
-              <SelectBox aria-label={`Predecessor for ${task.name || 'task'}`} value={task.predecessorId} onChange={(event) => onChange(tasks.map((entry) => entry.id === task.id ? { ...entry, predecessorId: event.target.value } : entry))}>
-                <option value="">No predecessor</option>
-                {tasks.filter((entry) => entry.id !== task.id).map((entry) => <option key={entry.id} value={entry.id}>{entry.name || 'Untitled'}</option>)}
-              </SelectBox>
-              <button type="button" className="shrink-0 rounded-md px-1 text-xs text-fail focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-2" onClick={() => onChange(tasks.filter((entry) => entry.id !== task.id).map((entry) => entry.predecessorId === task.id ? { ...entry, predecessorId: '' } : entry))}>Remove</button>
+            <ul className="mt-2 space-y-2">
+              {task.predecessors.map((link, index) => (
+                <li key={`${link.predecessorId}-${index}`} className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_6rem_6rem_auto]">
+                  <SelectBox aria-label={`Predecessor ${index + 1} for ${task.name || 'task'}`} value={link.predecessorId} onChange={(event) => replaceLink(tasks, task, index, { ...link, predecessorId: event.target.value }, onChange)}>
+                    <option value="">Choose a task</option>
+                    {tasks.filter((entry) => entry.id !== task.id).map((entry) => <option key={entry.id} value={entry.id}>{entry.name || 'Untitled'}</option>)}
+                  </SelectBox>
+                  <SelectBox aria-label={`Dependency type ${index + 1}`} value={link.type} onChange={(event) => replaceLink(tasks, task, index, { ...link, type: event.target.value as DependencyType }, onChange)}>
+                    <option value="FS">FS</option>
+                    <option value="SS">SS</option>
+                    <option value="FF">FF</option>
+                    <option value="SF">SF</option>
+                  </SelectBox>
+                  <Input aria-label={`Lag days ${index + 1}`} inputMode="numeric" value={String(link.lag)} onChange={(event) => {
+                    const lag = Number(event.target.value)
+                    if (!Number.isFinite(lag)) return
+                    replaceLink(tasks, task, index, { ...link, lag }, onChange)
+                  }} />
+                  <button type="button" className="text-xs text-fail focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-2" onClick={() => patchTask(tasks, task.id, { predecessors: task.predecessors.filter((_, linkIndex) => linkIndex !== index) }, onChange)}>Remove link</button>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <Button variant="secondary" size="sm" onClick={() => patchTask(tasks, task.id, { predecessors: [...task.predecessors, { predecessorId: '', type: 'FS', lag: 0 }] }, onChange)}>Add predecessor</Button>
+              <button type="button" className="text-xs text-fail focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-2" onClick={() => onChange(tasks.filter((entry) => entry.id !== task.id).map((entry) => ({ ...entry, predecessors: entry.predecessors.filter((link) => link.predecessorId !== task.id) })))}>Remove task</button>
             </div>
-            {dateError ? <p className="mt-1 text-xs text-fail">{dateError}</p> : (
-              <div className="mt-2 h-3 rounded bg-panel-2" role="img" aria-label={`${task.name || 'Task'}${critical ? ', on the critical path' : ''}${timing ? `, slack ${timing.slack} days` : ''}`}>
+            {timing ? (
+              <div className="mt-2 h-3 rounded bg-panel-2" role="img" aria-label={`${task.name || 'Task'}${task.milestone ? ', milestone' : ''}${critical ? ', on the critical path' : ''}, slack ${timing.slack} working days`}>
                 <div className={`h-3 rounded ${critical ? 'bg-fail' : 'bg-accent'}`} style={{ marginLeft: `${left}%`, width: `${width}%` }} />
               </div>
-            )}
-            {timing && !dateError ? <p className={`mt-1 text-xs ${critical ? 'text-fail' : 'text-muted'}`}>{critical ? 'On the critical path. ' : ''}Early day {timing.es} to {timing.ef}. Slack {timing.slack} day{timing.slack === 1 ? '' : 's'}.</p> : null}
+            ) : null}
+            {timing ? <p className={`mt-1 text-xs ${critical ? 'text-fail' : 'text-muted'}`}>{critical ? 'On the critical path. ' : ''}{start} → {finish}. Early day {timing.es} to {timing.ef}. Slack {timing.slack} working day{timing.slack === 1 ? '' : 's'}.</p> : null}
           </div>
         )
       })}
-      <Button variant="secondary" onClick={() => onChange([...tasks, { id: crypto.randomUUID(), projectId, name: 'New task', start: iso(0), end: iso(7), predecessorId: '' }])}>Add bar</Button>
+      <Button variant="secondary" onClick={() => onChange([...tasks, blankTask(projectId)])}>Add bar</Button>
     </div>
   )
+}
+
+function patchTask(tasks: GanttTask[], id: string, next: Partial<GanttTask>, onChange: (tasks: GanttTask[]) => void) {
+  onChange(tasks.map((task) => {
+    if (task.id !== id) return task
+    const merged = { ...task, ...next }
+    return { ...merged, predecessorId: merged.predecessors.find((link) => link.predecessorId)?.predecessorId ?? '' }
+  }))
+}
+
+function replaceLink(tasks: GanttTask[], task: GanttTask, index: number, link: TaskDependency, onChange: (tasks: GanttTask[]) => void) {
+  const predecessors = task.predecessors.map((entry, linkIndex) => (linkIndex === index ? link : entry))
+  patchTask(tasks, task.id, { predecessors }, onChange)
+}
+
+function blankTask(projectId: string): GanttTask {
+  return { id: crypto.randomUUID(), projectId, name: 'New task', start: iso(0), end: iso(5), predecessorId: '', predecessors: [], duration: 5, milestone: false }
 }
 
 function iso(offset: number): string {
@@ -143,11 +223,14 @@ function exampleTasks(projectId: string): GanttTask[] {
   const names = ['Design', 'Buy', 'Fab', 'Assemble', 'Debug', 'Buyoff']
   const ids = names.map(() => crypto.randomUUID())
   return names.map((name, index) => ({
-    id: ids[index],
+    id: ids[index] ?? crypto.randomUUID(),
     projectId,
     name,
-    start: iso(index * 7),
-    end: iso(index * 7 + 6),
-    predecessorId: index === 0 ? '' : ids[index - 1],
+    start: iso(0),
+    end: iso(0),
+    predecessorId: index === 0 ? '' : (ids[index - 1] ?? ''),
+    predecessors: index === 0 || !ids[index - 1] ? [] : [{ predecessorId: ids[index - 1], type: 'FS' as const, lag: 0 }],
+    duration: 5,
+    milestone: false,
   }))
 }

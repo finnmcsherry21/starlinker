@@ -38,9 +38,9 @@ That writes `dist-single/index.html`. Double-click it. JavaScript, CSS, and font
 - **Projects.** Name, author, revision, notes, saved calculations, and clone.
 - **BOM.** Quantity, unit cost, mass, material, process, make/buy, vendor, part number, totals, CSV import and export.
 - **Stack-up.** One-direction worst case and RSS, with the dominant contributor, the variance share, and a seeded Monte Carlo draw. RSS is not allowed to govern unless a linked Cpk study meets the capability the stack assumes.
-- **Process advisor.** Ranks extrusion, machining, turning, weldment, sheet, polymer, and print from material, quantity, tolerance, and geometry. Guidance, not a quote.
-- **PFMEA and risks.** Severity, occurrence, detection, RPN, a screening action priority, a control-plan line, and a link to a stack and a Cpk study. Risks that are not failure modes stay in the register.
-- **Tracker.** To-dos, a revisit list, percent complete that stays under 100 while a high finding is open, and a simple Gantt.
+- **Process advisor.** Ranks extrusion, machining, turning, weldment, sheet, polymer, and print from material, quantity, tolerance, and geometry. Each row has a screening setup-plus-per-part cost and a typical tolerance and finish band. Guidance, not a quote.
+- **PFMEA and risks.** Severity, occurrence, detection, RPN, and the AIAG-VDA 2019 action-priority table for DFMEA and PFMEA. A control-plan line can link to a stack and a Cpk study. Risks that are not failure modes stay in the register.
+- **Tracker.** To-dos, a revisit list, percent complete that stays under 100 while a high finding is open, and a working-day schedule with several predecessors, FS/SS/FF/SF links, lag, and milestones.
 - **Takt / OEE.** Available time, demand, availability, performance, quality, and whether the cycle fits takt.
 - **Capability.** Paste measurements. Cp, Cpk, and Cpm, with the sample size and normality caveats from the NIST handbook. Default pass is Cpk 1.33.
 - **Buyoff.** Characteristic, spec, as-built, gauge, and pass or fail.

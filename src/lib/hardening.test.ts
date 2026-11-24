@@ -3,9 +3,9 @@ import { CALCULATORS, type CalculatorId } from '@/data/catalog'
 import { checklistProgress, completionRollup } from '@/lib/checklistProgress'
 import { actionPriority, compareFindings, rpn } from '@/lib/fmea'
 import { gageGridError, numberListError, quantityLinesError, taskListError } from '@/lib/listGuard'
-import { adviseProcess } from '@/lib/processAdvisor'
 import { minimumFor, quantityError } from '@/lib/quantityGuard'
-import { criticalPath } from '@/lib/schedule'
+import { adviseProcess, makeFromProcess, processEstimate, processIdFromLabel } from '@/lib/processAdvisor'
+import { criticalPath, dateAtWorkingIndex } from '@/lib/schedule'
 import { sanitizePersisted } from '@/lib/storage'
 import type { Dimension } from '@/lib/units'
 
@@ -113,6 +113,63 @@ describe('critical path', () => {
     ])).toThrow(/cycle/)
     expect(() => criticalPath([{ id: 'a', name: 'A', duration: 1, predecessorId: 'missing' }])).toThrow(/missing predecessor/)
   })
+
+  it('matches the MET 352 CPM example and honors link type, lag, and a milestone', () => {
+    // Howard, MET 352 CPM Example 1. Durations in hours, treated here as working-day counts.
+    // Critical path A-B-D-E-G is 16. C and F have one unit of slack.
+    const network = criticalPath([
+      { id: 'A', name: 'Design prototype', duration: 6 },
+      { id: 'B', name: 'Obtain materials', duration: 2, predecessors: [{ predecessorId: 'A', type: 'FS', lag: 0 }] },
+      { id: 'C', name: 'Order parts', duration: 2, predecessors: [{ predecessorId: 'A', type: 'FS', lag: 0 }] },
+      { id: 'D', name: 'Manufacture parts', duration: 3, predecessors: [{ predecessorId: 'B', type: 'FS', lag: 0 }] },
+      { id: 'F', name: 'Assembly 1', duration: 2, predecessors: [{ predecessorId: 'C', type: 'FS', lag: 0 }] },
+      { id: 'E', name: 'Assembly 2', duration: 4, predecessors: [{ predecessorId: 'D', type: 'FS', lag: 0 }, { predecessorId: 'F', type: 'FS', lag: 0 }] },
+      { id: 'G', name: 'Final assembly', duration: 1, predecessors: [{ predecessorId: 'E', type: 'FS', lag: 0 }] },
+    ])
+    expect(network.duration).toBe(16)
+    expect(network.criticalIds).toEqual(['A', 'B', 'D', 'E', 'G'])
+    expect(network.tasks.find((task) => task.id === 'C')?.slack).toBe(1)
+    expect(network.tasks.find((task) => task.id === 'F')?.es).toBe(8)
+    expect(network.tasks.find((task) => task.id === 'F')?.slack).toBe(1)
+    const lead = criticalPath([
+      { id: 'A', name: 'A', duration: 4 },
+      { id: 'B', name: 'B', duration: 3, predecessors: [{ predecessorId: 'A', type: 'SS', lag: 1 }] },
+    ])
+    expect(lead.tasks.find((task) => task.id === 'B')?.es).toBe(1)
+    expect(lead.duration).toBe(4)
+    const milestone = criticalPath([
+      { id: 'A', name: 'A', duration: 5 },
+      { id: 'M', name: 'Gate', duration: 0, milestone: true, predecessors: [{ predecessorId: 'A', type: 'FS', lag: 0 }] },
+      { id: 'B', name: 'B', duration: 2, predecessors: [{ predecessorId: 'M', type: 'FS', lag: 0 }] },
+    ])
+    expect(milestone.duration).toBe(7)
+    expect(milestone.tasks.find((task) => task.id === 'M')?.es).toBe(5)
+    expect(milestone.criticalIds).toEqual(['A', 'M', 'B'])
+  })
+
+  it('skips weekends and optional holidays', () => {
+    expect(dateAtWorkingIndex('2026-11-27', 0)).toBe('2026-11-27')
+    expect(dateAtWorkingIndex('2026-11-27', 1)).toBe('2026-11-30')
+    expect(dateAtWorkingIndex('2026-11-27', 1, ['2026-11-30'])).toBe('2026-12-01')
+    expect(dateAtWorkingIndex('2026-11-28', 0)).toBe('2026-11-30')
+  })
+})
+
+describe('process cost model', () => {
+  it('spreads setup across the lot and feeds make-versus-buy', () => {
+    const one = processEstimate('machine', 1)
+    const ten = processEstimate('machine', 10)
+    expect(one.total).toBe(225)
+    expect(ten.unit).toBeCloseTo(63, 6)
+    expect(ten.unit).toBeLessThan(one.unit)
+    expect(one.rate.toleranceTightMm).toBe(0.02)
+    expect(one.rate.finishFineUm).toBe(1.6)
+    expect(processIdFromLabel('CNC mill')).toBe('machine')
+    const choice = makeFromProcess('turn', 4, 200)
+    expect(choice.make).toBeCloseTo((90 + 4 * 28) / 4, 6)
+    expect(choice.cheaper).toBe('make')
+    expect(makeFromProcess('print', 1, 10).cheaper).toBe('buy')
+  })
 })
 
 describe('checklist, completion, process scores, and RPN bounds', () => {
@@ -148,14 +205,28 @@ describe('checklist, completion, process scores, and RPN bounds', () => {
     expect(() => adviseProcess({ ...input, toleranceMm: Number.NaN })).toThrow(/real number/)
   })
 
-  it('keeps RPN inside 1 to 10 and the screening priority', () => {
+  it('keeps RPN inside 1 to 10 and the AIAG-VDA 2019 action priority table', () => {
     expect(rpn(9, 8, 4)).toBe(288)
     expect(rpn(1, 1, 1)).toBe(1)
     expect(rpn(10, 10, 10)).toBe(1000)
+    // Table AP, DFMEA and PFMEA. Band corners, not a sample of one row.
     expect(actionPriority(9, 8, 4)).toBe('H')
-    expect(actionPriority(9, 1, 1)).toBe('L')
-    expect(actionPriority(2, 2, 2)).toBe('L')
     expect(actionPriority(10, 6, 7)).toBe('H')
+    expect(actionPriority(9, 4, 1)).toBe('M')
+    expect(actionPriority(9, 2, 7)).toBe('H')
+    expect(actionPriority(9, 2, 2)).toBe('L')
+    expect(actionPriority(9, 1, 1)).toBe('L')
+    expect(actionPriority(7, 8, 1)).toBe('H')
+    expect(actionPriority(7, 6, 1)).toBe('M')
+    expect(actionPriority(7, 4, 2)).toBe('M')
+    expect(actionPriority(8, 2, 7)).toBe('M')
+    expect(actionPriority(4, 8, 7)).toBe('H')
+    expect(actionPriority(4, 8, 2)).toBe('M')
+    expect(actionPriority(6, 6, 1)).toBe('L')
+    expect(actionPriority(2, 8, 7)).toBe('M')
+    expect(actionPriority(2, 8, 2)).toBe('L')
+    expect(actionPriority(2, 2, 2)).toBe('L')
+    expect(actionPriority(1, 10, 10)).toBe('L')
     expect(() => rpn(0, 1, 1)).toThrow(/at least 1/)
     expect(() => actionPriority(11, 1, 1)).toThrow(/at most 10/)
     expect(() => rpn(Number.NaN, 1, 1)).toThrow(/real number/)

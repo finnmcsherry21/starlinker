@@ -9,6 +9,10 @@ export type Project = {
   revision: string
   createdAt: string
   updatedAt: string
+  /** YYYY-MM-DD, one per line. These weekdays are not working days. */
+  holidays: string
+  /** First working day of the schedule. Empty uses the earliest task start. */
+  scheduleStart: string
 }
 
 export type BomLine = {
@@ -99,14 +103,27 @@ export type TodoItem = {
   revisit: boolean
 }
 
+export type DependencyType = 'FS' | 'SS' | 'FF' | 'SF'
+
+export type TaskDependency = {
+  predecessorId: string
+  type: DependencyType
+  /** Working days. Negative is a lead. */
+  lag: number
+}
+
 export type GanttTask = {
   id: string
   projectId: string
   name: string
   start: string
   end: string
-  /** Empty when the task does not wait on another task. */
+  /** First predecessor, kept so older saves still load. */
   predecessorId: string
+  predecessors: TaskDependency[]
+  /** Working days. Zero when the task is a milestone. */
+  duration: number
+  milestone: boolean
 }
 
 export type CheckState = {
@@ -190,6 +207,8 @@ function asProject(value: unknown): Project | null {
     revision: typeof value.revision === 'string' ? value.revision.slice(0, 20) : '',
     createdAt: typeof value.createdAt === 'string' ? value.createdAt : new Date().toISOString(),
     updatedAt: typeof value.updatedAt === 'string' ? value.updatedAt : new Date().toISOString(),
+    holidays: typeof value.holidays === 'string' ? value.holidays.slice(0, 2000) : '',
+    scheduleStart: typeof value.scheduleStart === 'string' ? value.scheduleStart.slice(0, 10) : '',
   }
 }
 
@@ -220,6 +239,8 @@ export function createProject(name: string): Project {
     revision: 'A',
     createdAt: now,
     updatedAt: now,
+    holidays: '',
+    scheduleStart: '',
   }
 }
 
@@ -430,15 +451,40 @@ function asTodo(value: unknown): TodoItem | null {
   }
 }
 
+function asDependency(value: unknown): TaskDependency | null {
+  if (!isRecord(value) || typeof value.predecessorId !== 'string' || !value.predecessorId) return null
+  const type = value.type === 'SS' || value.type === 'FF' || value.type === 'SF' ? value.type : 'FS'
+  const lag = typeof value.lag === 'number' && Number.isFinite(value.lag) ? value.lag : 0
+  return { predecessorId: value.predecessorId.slice(0, 80), type, lag }
+}
+
 function asGantt(value: unknown): GanttTask | null {
   if (!isRecord(value) || typeof value.id !== 'string' || typeof value.projectId !== 'string') return null
+  const start = text(value.start, 10)
+  const end = text(value.end, 10)
+  const listed = Array.isArray(value.predecessors) ? value.predecessors.map(asDependency).filter((link): link is TaskDependency => link !== null) : []
+  const predecessorId = text(value.predecessorId, 80)
+  const predecessors = listed.length > 0 ? listed : predecessorId ? [{ predecessorId, type: 'FS' as const, lag: 0 }] : []
+  const milestone = value.milestone === true
+  let duration = typeof value.duration === 'number' && Number.isFinite(value.duration) ? value.duration : Number.NaN
+  if (!Number.isFinite(duration)) {
+    const span = /^\d{4}-\d{2}-\d{2}$/.test(start) && /^\d{4}-\d{2}-\d{2}$/.test(end)
+      ? Math.round((Date.parse(end) - Date.parse(start)) / 86_400_000)
+      : 1
+    duration = milestone ? 0 : Math.max(1, span)
+  }
+  if (milestone) duration = 0
+  else duration = Math.max(1, duration)
   return {
     id: value.id,
     projectId: value.projectId,
     name: text(value.name, 120),
-    start: text(value.start, 10),
-    end: text(value.end, 10),
-    predecessorId: text(value.predecessorId, 80),
+    start,
+    end,
+    predecessorId: predecessors[0]?.predecessorId ?? '',
+    predecessors,
+    duration,
+    milestone,
   }
 }
 
@@ -610,6 +656,8 @@ export function cloneProject(state: Persisted, sourceId: string, name: string): 
   project.author = source.author
   project.revision = source.revision
   project.notes = source.notes
+  project.holidays = source.holidays
+  project.scheduleStart = source.scheduleStart
   const idMap = new Map([[sourceId, project.id]])
   const linked = linkedBundle(
     state.stacks.filter((row) => row.projectId === sourceId),

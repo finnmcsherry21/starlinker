@@ -3,6 +3,7 @@ import { Empty, Page } from '@/components/Page'
 import { Callout } from '@/components/Readout'
 import { Button, Input } from '@/components/ui'
 import { bomRollup, lineExtended } from '@/lib/bom'
+import { processEstimate, processIdFromLabel } from '@/lib/processAdvisor'
 import { parseCsv, toCsv } from '@/lib/csv'
 import { downloadBlob } from '@/lib/backup'
 import type { BomLine } from '@/lib/storage'
@@ -86,7 +87,10 @@ export function BomTab() {
                     <td className="px-2 py-1"><Num label="Unit cost" value={line.unitCost} onChange={(unitCost) => update(line.id, { unitCost })} /></td>
                     <td className="px-2 py-1"><Num label="Mass each" value={line.massEachKg} onChange={(massEachKg) => update(line.id, { massEachKg })} /></td>
                     <td className="px-2 py-1"><Input aria-label="Material" value={line.material} onChange={(event) => update(line.id, { material: event.target.value })} /></td>
-                    <td className="px-2 py-1"><Input aria-label="Process" value={line.process} onChange={(event) => update(line.id, { process: event.target.value })} /></td>
+                    <td className="px-2 py-1">
+                      <Input aria-label="Process" value={line.process} onChange={(event) => update(line.id, { process: event.target.value })} />
+                      <ProcessEstimate line={line} onUse={(unitCost) => update(line.id, { unitCost, source: 'make' })} />
+                    </td>
                     <td className="px-2 py-1">
                       <select aria-label="Parent assembly" className="h-9 max-w-36 rounded-md border border-line bg-panel px-2" value={line.parentId} onChange={(event) => update(line.id, { parentId: event.target.value })}>
                         <option value="">Top level</option>
@@ -158,6 +162,26 @@ function Num({ label, value, onChange }: { label: string; value: number; onChang
 function safeExtend(line: BomLine) {
   try {
     return lineExtended(line)
+  } catch {
+    return null
+  }
+}
+
+function ProcessEstimate({ line, onUse }: { line: BomLine; onUse: (unitCost: number) => void }) {
+  const id = processIdFromLabel(line.process)
+  if (!id || !(line.qty >= 1)) return null
+  const estimate = estimateOrNull(id, line.qty)
+  if (!estimate) return null
+  return (
+    <button type="button" className="mt-1 text-left text-xs text-accent-2 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-2" onClick={() => onUse(Number(estimate.unit.toFixed(2)))}>
+      Use {estimate.unit.toFixed(0)} each from the {id} model
+    </button>
+  )
+}
+
+function estimateOrNull(id: string, quantity: number) {
+  try {
+    return processEstimate(id, quantity)
   } catch {
     return null
   }

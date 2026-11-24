@@ -9,6 +9,7 @@ import { cantileverTipFrequency, sdofFrequency, simplySupportedBeamFrequency } f
 import { gearSet, openBelt, screwDriveTorque } from '@/lib/drives'
 import { lineBalance } from '@/lib/machine/balance'
 import { processCost } from '@/lib/machine/cost'
+import { makeFromProcess, PROCESS_RATES } from '@/lib/processAdvisor'
 import { gageRange } from '@/lib/machine/gage'
 import { positionBonus } from '@/lib/machine/gdt'
 import { nioshLift, type Coupling, type DurationBand } from '@/lib/machine/niosh'
@@ -249,6 +250,9 @@ export function DriveCalc() {
 }
 
 const COST: Record<string, string> = {
+  basis: 'rates',
+  process: 'machine',
+  quantity: '2',
   mass: '2 kg',
   material: '5',
   minutes: '30 min',
@@ -260,13 +264,21 @@ export function CostCalc() {
   const { values, set } = useDraft('cost', COST)
   const result = useMemo(
     () =>
-      attempt(() => processCost({
-        massKg: read(values, 'mass', 'mass', 'Mass'),
-        materialPerKg: read(values, 'material', 'dimensionless', 'Material rate'),
-        minutes: read(values, 'minutes', 'time', 'Time') / 60,
-        shopPerHour: read(values, 'shop', 'dimensionless', 'Shop rate'),
-        buyPrice: read(values, 'buy', 'dimensionless', 'Buy price'),
-      })),
+      attempt(() => {
+        const buyPrice = read(values, 'buy', 'dimensionless', 'Buy price')
+        if (values.basis === 'process') {
+          const made = makeFromProcess(values.process, read(values, 'quantity', 'dimensionless', 'Quantity'), buyPrice)
+          return { make: made.make, buy: made.buy, cheaper: made.cheaper, note: `Screening unit cost at quantity ${values.quantity}. Lot total ${made.total.toFixed(0)}.` }
+        }
+        const rated = processCost({
+          massKg: read(values, 'mass', 'mass', 'Mass'),
+          materialPerKg: read(values, 'material', 'dimensionless', 'Material rate'),
+          minutes: read(values, 'minutes', 'time', 'Time') / 60,
+          shopPerHour: read(values, 'shop', 'dimensionless', 'Shop rate'),
+          buyPrice,
+        })
+        return { ...rated, note: 'From the mass, time, and rates on this page.' }
+      }),
     [values],
   )
   return (
@@ -276,8 +288,8 @@ export function CostCalc() {
       title="Make or buy"
       latex="C=m\,r_m+t\,r_s"
       assumptions={[
-        'Rates are currency per kilogram and per hour, in whatever currency you are thinking in. The tool does not convert money.',
-        'The comparison is only as good as the rates. It is not a Boothroyd estimate.',
+        'The rate basis uses currency per kilogram and per hour. The process basis uses the screening setup and per-part rate from the process advisor.',
+        'Neither is a quote or a Boothroyd estimate.',
       ]}
       summary={result.ok ? `Make ${result.value.make.toFixed(2)}. Buy ${result.value.buy.toFixed(2)}.` : ''}
       inputs={values}
@@ -286,18 +298,31 @@ export function CostCalc() {
           <>
             <p className="text-sm">Make <span className="num text-lg">{result.value.make.toFixed(2)}</span></p>
             <p className="text-sm">Buy <span className="num text-lg">{result.value.buy.toFixed(2)}</span></p>
-            <LimitBadge tone={result.value.make <= result.value.buy ? 'pass' : 'fail'} word={result.value.cheaper === 'buy' ? 'Buy' : 'Make'} detail="Make cost against the buy price. Pass means making it is at or under the purchase price." />
+            <LimitBadge tone={result.value.make <= result.value.buy ? 'pass' : 'fail'} word={result.value.cheaper === 'buy' ? 'Buy' : 'Make'} detail={`${result.value.note} Pass means the make cost is at or under the buy price.`} />
           </>
         ) : <Callout tone="warn">{result.error}</Callout>
       }
     >
-      <div className="grid gap-3 sm:grid-cols-2">
+      <SelectField label="Cost basis" value={values.basis} onChange={(basis) => set('basis', basis)}>
+        <option value="rates">Rates you enter</option>
+        <option value="process">Process advisor model</option>
+      </SelectField>
+      {values.basis === 'process' ? (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <SelectField label="Process" value={values.process} onChange={(process) => set('process', process)}>
+            {PROCESS_RATES.map((rate) => <option key={rate.id} value={rate.id}>{rate.id}</option>)}
+          </SelectField>
+          <UnitField label="Quantity" dimension="dimensionless" value={values.quantity} onChange={(value) => set('quantity', value)} minimum={1} />
+          <UnitField label="Buy price each" dimension="dimensionless" value={values.buy} onChange={(value) => set('buy', value)} />
+        </div>
+      ) : null}
+      {values.basis === 'process' ? null : <div className="grid gap-3 sm:grid-cols-2">
         <UnitField label="Mass" dimension="mass" value={values.mass} onChange={(value) => set('mass', value)} />
         <UnitField label="Material rate per kg" dimension="dimensionless" value={values.material} onChange={(value) => set('material', value)} />
         <UnitField label="Shop time" dimension="time" value={values.minutes} onChange={(value) => set('minutes', value)} />
         <UnitField label="Shop rate per hour" dimension="dimensionless" value={values.shop} onChange={(value) => set('shop', value)} />
         <UnitField label="Buy price" dimension="dimensionless" value={values.buy} onChange={(value) => set('buy', value)} />
-      </div>
+      </div>}
     </CalculatorShell>
   )
 }
