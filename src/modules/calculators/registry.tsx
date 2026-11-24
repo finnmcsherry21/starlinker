@@ -12,6 +12,7 @@ export const CALCULATOR_VIEWS: Record<CalculatorId, LazyExoticComponent<Componen
   buckling: view(() => import('@/modules/calculators/BucklingCalc'), 'BucklingCalc'),
   thermal: view(() => import('@/modules/calculators/ThermalCalc'), 'ThermalCalc'),
   bolts: view(() => import('@/modules/calculators/BoltCalc'), 'BoltCalc'),
+  joint: view(() => import('@/modules/calculators/JointCalc'), 'JointCalc'),
   spring: view(() => import('@/modules/calculators/SpringCalc'), 'SpringCalc'),
   pneumatic: view(() => import('@/modules/calculators/PneumaticCalc'), 'PneumaticCalc'),
   motor: view(() => import('@/modules/calculators/MotorCalc'), 'MotorCalc'),

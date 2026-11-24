@@ -1,0 +1,531 @@
+import { useEffect, useId, useMemo, useState } from 'react'
+import { CalculatorShell } from '@/components/CalculatorShell'
+import { MaterialField } from '@/components/MaterialField'
+import { Callout, Quantity, SafetyBadge } from '@/components/Readout'
+import { SelectField, UnitField } from '@/components/UnitField'
+import { Button, FieldLabel, Input } from '@/components/ui'
+import { useReportValidity } from '@/components/FieldGate'
+import { useDraft } from '@/hooks/useDraft'
+import { GRADES } from '@/lib/bolts'
+import { jointSummary, type JointResult } from '@/lib/joint/analyze'
+import { INCH_LENGTHS_IN, JOINT_THREADS, METRIC_LENGTHS_MM } from '@/lib/joint/catalog'
+import { ECCENTRIC_EXAMPLE, FATIGUE_EXAMPLE } from '@/lib/joint/example'
+import { jointFromFields } from '@/lib/joint/fromFields'
+import { coordinateError } from '@/lib/joint/pattern'
+import { listRecords, saveRecord, type LibraryRecord } from '@/lib/libraryDb'
+import { attempt } from '@/modules/calculators/read'
+import { parseToSi } from '@/lib/units'
+
+export function JointCalc() {
+  const { values, set, replace } = useDraft('joint', ECCENTRIC_EXAMPLE)
+  const result = useMemo(() => attempt(() => jointFromFields(values)), [values])
+  const [library, setLibrary] = useState<LibraryRecord[]>([])
+  const [notice, setNotice] = useState<string | null>(null)
+  const refresh = () => {
+    listRecords()
+      .then((rows) => setLibrary(rows.filter((row) => row.tags.includes('bolted-joint'))))
+      .catch(() => setLibrary([]))
+  }
+  useEffect(() => {
+    refresh()
+  }, [])
+
+  const thread = JOINT_THREADS.find((entry) => entry.id === values.size)
+  const stock = thread?.system === 'inch' ? INCH_LENGTHS_IN.map((length) => `${length} in`) : METRIC_LENGTHS_MM.map((length) => `${length} mm`)
+  const summary = result.ok ? jointSummary(values.name.trim() || 'Bolted joint', result.value) : ''
+
+  return (
+    <CalculatorShell
+      calculatorId="joint"
+      kicker="Hardware"
+      title="Bolted joint"
+      latex={'C = \\dfrac{k_b}{k_b+k_m} \\qquad F_b = F_i + C F_A \\qquad F_m = F_i - (1-C) F_A'}
+      assumptions={[
+        'First pass in the sense of Shigley Chapter 8, with the VDI 2230 tightening factor and embedding loss, and NASA-STD-5020 margins MS = n/FS − 1.',
+        'In-plane shear is the elastic method: primary load shared equally, secondary load M r / Σr². It is not the instantaneous-center method.',
+        'Out-of-plane moment is heel-toe about the centroid. It assumes the joint is still closed. It is not a flange-prying model with an edge fulcrum.',
+        'Member stiffness is a pair of cones that meet at mid-grip. The default half-angle is 30°. No washer means the cone starts at 1.5 diameters.',
+        'The torque is the nominal preload. α_A = Fmax/Fmin is placed geometrically around that nominal. Embedding is subtracted. Temperature is signed.',
+        'Bolt stress uses the maximum preload. Separation and slip use the minimum. Load factors multiply external loads only.',
+        'Screening endurance is min(0.5 Sut, 700 MPa), times 0.7 for cut threads. That is not Shigley Table 8-17 and not a code allowable.',
+        'Strengths are typical or specification minimums, labeled on the grade. Confirm the fastener specification before a released tool.',
+      ]}
+      summary={summary}
+      inputs={values}
+      results={result.ok ? <Summary result={result.value} /> : <Callout tone="warn">{result.error}</Callout>}
+      footer={
+        result.ok ? (
+          <div className="space-y-4">
+            {result.value.warnings.length ? (
+              <ul className="list-disc space-y-1 pl-5 text-xs text-muted">
+                {result.value.warnings.map((warning) => (
+                  <li key={warning}>{warning}</li>
+                ))}
+              </ul>
+            ) : null}
+            <div className="grid items-start gap-4 lg:grid-cols-[280px_minmax(0,1fr)]">
+              <PatternPlot
+                bolts={result.value.bolts}
+                centroid={{ x: result.value.centroidX, y: result.value.centroidY }}
+                load={values.usePoint === 'yes' && result.ok ? loadPoint(values) : null}
+                criticalId={result.value.criticalId}
+              />
+              <BoltTable result={result.value} />
+            </div>
+          </div>
+        ) : null
+      }
+    >
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button variant="ghost" size="sm" onClick={() => replace(ECCENTRIC_EXAMPLE)}>
+          Eccentric example
+        </Button>
+        <Button variant="ghost" size="sm" onClick={() => replace(FATIGUE_EXAMPLE)}>
+          Fatigue example
+        </Button>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div>
+          <FieldLabel htmlFor="joint-name">Joint name</FieldLabel>
+          <Input id="joint-name" value={values.name} onChange={(event) => set('name', event.target.value)} />
+        </div>
+        <SelectField label="Pattern" value={values.pattern} onChange={(pattern) => set('pattern', pattern)}>
+          <option value="rectangular">Rectangular grid</option>
+          <option value="circular">Bolt circle</option>
+          <option value="linear">Linear</option>
+          <option value="custom">Custom X-Y</option>
+        </SelectField>
+        {values.pattern === 'rectangular' ? (
+          <>
+            <UnitField label="Columns" dimension="dimensionless" value={values.cols} onChange={(value) => set('cols', value)} minimum={1} />
+            <UnitField label="Rows" dimension="dimensionless" value={values.rows} onChange={(value) => set('rows', value)} minimum={1} />
+            <UnitField label="Column pitch" dimension="length" value={values.pitchX} onChange={(value) => set('pitchX', value)} />
+            <UnitField label="Row pitch" dimension="length" value={values.pitchY} onChange={(value) => set('pitchY', value)} />
+          </>
+        ) : null}
+        {values.pattern === 'circular' ? (
+          <>
+            <UnitField label="Bolt count" dimension="dimensionless" value={values.count} onChange={(value) => set('count', value)} minimum={1} />
+            <UnitField label="Bolt-circle radius" dimension="length" value={values.radius} onChange={(value) => set('radius', value)} />
+            <UnitField label="Start angle" dimension="angle" value={values.start} onChange={(value) => set('start', value)} signed />
+          </>
+        ) : null}
+        {values.pattern === 'linear' ? (
+          <>
+            <UnitField label="Bolt count" dimension="dimensionless" value={values.count} onChange={(value) => set('count', value)} minimum={1} />
+            <UnitField label="Spacing" dimension="length" value={values.pitchX} onChange={(value) => set('pitchX', value)} />
+          </>
+        ) : null}
+      </div>
+      {values.pattern === 'custom' ? <CoordinateField value={values.points} onChange={(value) => set('points', value)} /> : null}
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <SelectField
+          label="Fastener"
+          value={values.size}
+          onChange={(size) => {
+            const nextThread = JOINT_THREADS.find((entry) => entry.id === size)
+            const grade = GRADES.find((entry) => entry.id === values.grade)
+            const next: Record<string, string> = { ...values, size }
+            if (nextThread && grade && grade.system !== 'both' && grade.system !== nextThread.system) {
+              next.grade = nextThread.system === 'metric' ? '10.9' : 'sae-8'
+            }
+            replace(next)
+          }}
+        >
+          <optgroup label="Metric coarse">
+            {JOINT_THREADS.filter((entry) => entry.system === 'metric' && !entry.id.includes('x')).map((entry) => (
+              <option key={entry.id} value={entry.id}>{entry.label}</option>
+            ))}
+          </optgroup>
+          <optgroup label="Metric fine">
+            {JOINT_THREADS.filter((entry) => entry.system === 'metric' && entry.id.includes('x')).map((entry) => (
+              <option key={entry.id} value={entry.id}>{entry.label}</option>
+            ))}
+          </optgroup>
+          <optgroup label="UNC">
+            {JOINT_THREADS.filter((entry) => entry.label.includes('UNC')).map((entry) => (
+              <option key={entry.id} value={entry.id}>{entry.label}</option>
+            ))}
+          </optgroup>
+          <optgroup label="UNF">
+            {JOINT_THREADS.filter((entry) => entry.label.includes('UNF')).map((entry) => (
+              <option key={entry.id} value={entry.id}>{entry.label}</option>
+            ))}
+          </optgroup>
+        </SelectField>
+        <SelectField label="Property class" value={values.grade} onChange={(grade) => set('grade', grade)}>
+          {GRADES.filter((grade) => !thread || grade.system === 'both' || grade.system === thread.system).map((grade) => (
+            <option key={grade.id} value={grade.id}>{grade.label}</option>
+          ))}
+        </SelectField>
+        <SelectField
+          label="Stock length"
+          value={stock.includes(values.length) ? values.length : 'custom'}
+          onChange={(length) => {
+            if (length !== 'custom') set('length', length)
+          }}
+        >
+          <option value="custom">Custom, edit the field</option>
+          {stock.map((length) => (
+            <option key={length} value={length}>{length}</option>
+          ))}
+        </SelectField>
+        <UnitField label="Bolt length" dimension="length" value={values.length} onChange={(value) => set('length', value)} />
+        <SelectField label="Joint" value={values.joint} onChange={(joint) => set('joint', joint)}>
+          <option value="through">Through bolt and nut</option>
+          <option value="tapped">Tapped hole</option>
+        </SelectField>
+        {values.joint === 'through' ? (
+          <SelectField label="Nut" value={values.nut} onChange={(nut) => set('nut', nut)}>
+            <option value="same">Same class as the bolt</option>
+            {GRADES.filter((grade) => !thread || grade.system === 'both' || grade.system === thread.system).map((grade) => (
+              <option key={grade.id} value={grade.id}>{grade.label}</option>
+            ))}
+          </SelectField>
+        ) : null}
+        <SelectField label="Washer" value={values.washer} onChange={(washer) => set('washer', washer)}>
+          <option value="none">None, cone from 1.5d</option>
+          <option value="iso">ISO 7089, where tabulated</option>
+          <option value="custom">Custom washer</option>
+        </SelectField>
+        {values.washer !== 'none' ? (
+          <SelectField label="Washer ends" value={values.washerEnds} onChange={(washerEnds) => set('washerEnds', washerEnds)}>
+            <option value="head">Under the head</option>
+            <option value="both">Head and nut</option>
+          </SelectField>
+        ) : null}
+        {values.washer === 'custom' ? (
+          <>
+            <UnitField label="Washer outside diameter" dimension="length" value={values.washerOd} onChange={(value) => set('washerOd', value)} />
+            <UnitField label="Washer thickness" dimension="length" value={values.washerT} onChange={(value) => set('washerT', value)} />
+          </>
+        ) : null}
+        <UnitField label="Hole diameter" dimension="length" value={values.hole} onChange={(value) => set('hole', value)} />
+        <UnitField label="Cone half-angle" dimension="angle" value={values.cone} onChange={(value) => set('cone', value)} minimum={0} hint="30° is the Shigley frustum." />
+        <SelectField label="Thread length" value={values.threadMode} onChange={(threadMode) => set('threadMode', threadMode)}>
+          <option value="standard">Standard 2d + 6 mm, or 2d + 1/4 in</option>
+          <option value="custom">Custom thread length</option>
+        </SelectField>
+        {values.threadMode === 'custom' ? (
+          <UnitField label="Thread length" dimension="length" value={values.threadLength} onChange={(value) => set('threadLength', value)} />
+        ) : null}
+        <SelectField label="Shear plane" value={values.shearPlane} onChange={(shearPlane) => set('shearPlane', shearPlane)}>
+          <option value="shank">Shank</option>
+          <option value="thread">Threads</option>
+        </SelectField>
+        <UnitField label="Thread engagement" dimension="length" value={values.engagement} onChange={(value) => set('engagement', value)} hint="Nut thickness, or the depth in a tapped hole." />
+      </div>
+
+      <div className="space-y-3">
+        <div className="flex items-end gap-3">
+          <div className="w-40">
+            <SelectField
+              label="Layers"
+              value={values.layers}
+              onChange={(layers) => {
+                const next: Record<string, string> = { ...values, layers }
+                const count = Number(layers)
+                for (let index = 0; index < count; index += 1) {
+                  if (!next[`l${index}`]) next[`l${index}`] = 'steel-1018-cd'
+                  if (!next[`l${index}t`]) next[`l${index}t`] = '10 mm'
+                }
+                replace(next)
+              }}
+            >
+              {['1', '2', '3', '4', '5', '6'].map((count) => (
+                <option key={count} value={count}>{count}</option>
+              ))}
+            </SelectField>
+          </div>
+          <p className="pb-2 text-xs text-muted">Head to nut. A tapped hole uses the last layer for the internal thread.</p>
+        </div>
+        {Array.from({ length: Number(values.layers) || 0 }, (_, index) => (
+          <div key={index} className="grid gap-3 sm:grid-cols-2">
+            <MaterialField syncGlobal={false} label={`Layer ${index + 1}`} value={values[`l${index}`] ?? 'steel-1018-cd'} onChange={(id) => set(`l${index}`, id)} />
+            <UnitField label={`Layer ${index + 1} thickness`} dimension="length" value={values[`l${index}t`] ?? '10 mm'} onChange={(value) => set(`l${index}t`, value)} />
+          </div>
+        ))}
+        <UnitField label="Modulus override" dimension="pressure" value={values.eOverride} onChange={(value) => set('eOverride', value)} optional hint="Blank uses each layer’s own modulus." />
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <UnitField label="Axial tension" dimension="force" value={values.axial} onChange={(value) => set('axial', value)} signed hint="Positive separates the joint. Shared by the bolts, then by C." />
+        <UnitField label="Shear X" dimension="force" value={values.shearX} onChange={(value) => set('shearX', value)} signed />
+        <UnitField label="Shear Y" dimension="force" value={values.shearY} onChange={(value) => set('shearY', value)} signed />
+        <SelectField label="In-plane moment" value={values.usePoint} onChange={(usePoint) => set('usePoint', usePoint)}>
+          <option value="yes">From the load point</option>
+          <option value="no">Enter the moment</option>
+        </SelectField>
+        {values.usePoint === 'yes' ? (
+          <>
+            <UnitField label="Load point x" dimension="length" value={values.loadX} onChange={(value) => set('loadX', value)} signed />
+            <UnitField label="Load point y" dimension="length" value={values.loadY} onChange={(value) => set('loadY', value)} signed />
+          </>
+        ) : (
+          <UnitField label="In-plane moment" dimension="torque" value={values.momentZ} onChange={(value) => set('momentZ', value)} signed hint="Positive is counterclockwise." />
+        )}
+        <UnitField label="Moment about x" dimension="torque" value={values.momentX} onChange={(value) => set('momentX', value)} signed hint="Positive tensions bolts at +y." />
+        <UnitField label="Moment about y" dimension="torque" value={values.momentY} onChange={(value) => set('momentY', value)} signed hint="Positive tensions bolts at +x." />
+        <UnitField label="Limit load factor" dimension="dimensionless" value={values.limitFactor} onChange={(value) => set('limitFactor', value)} minimum={0} hint="Yield, separation, slip, fatigue, and bearing." />
+        <UnitField label="Ultimate load factor" dimension="dimensionless" value={values.ultimateFactor} onChange={(value) => set('ultimateFactor', value)} minimum={0} hint="Ultimate and thread stripping." />
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <SelectField label="Preload from" value={values.preloadMode} onChange={(preloadMode) => set('preloadMode', preloadMode)}>
+          <option value="nut-factor">Torque and nut factor K</option>
+          <option value="friction">Thread and under-head friction</option>
+        </SelectField>
+        <UnitField label="Torque" dimension="torque" value={values.torque} onChange={(value) => set('torque', value)} />
+        {values.preloadMode === 'friction' ? (
+          <>
+            <UnitField label="Thread friction" dimension="dimensionless" value={values.muT} onChange={(value) => set('muT', value)} minimum={0} />
+            <UnitField label="Under-head friction" dimension="dimensionless" value={values.muC} onChange={(value) => set('muC', value)} minimum={0} />
+          </>
+        ) : (
+          <UnitField label="Nut factor K" dimension="dimensionless" value={values.k} onChange={(value) => set('k', value)} minimum={0} hint="T = K F d. Dry steel is often 0.20." />
+        )}
+        <UnitField label="Tightening factor α_A" dimension="dimensionless" value={values.alphaA} onChange={(value) => set('alphaA', value)} minimum={1} hint="VDI 2230. 1 is no scatter. The band sits around the torque." />
+        <UnitField label="Embedding" dimension="length" value={values.embed} onChange={(value) => set('embed', value)} hint="A few micrometres is typical. Try 0.005 mm." />
+        <UnitField label="Temperature change" dimension="deltaTemp" value={values.deltaT} onChange={(value) => set('deltaT', value)} signed />
+        <UnitField label="Friction interfaces" dimension="dimensionless" value={values.interfaces} onChange={(value) => set('interfaces', value)} minimum={0} />
+        <UnitField label="Joint friction" dimension="dimensionless" value={values.mu} onChange={(value) => set('mu', value)} minimum={0} hint="Slip capacity is μ times the minimum clamp, per interface." />
+        <UnitField label="Yield factor of safety" dimension="dimensionless" value={values.fsy} onChange={(value) => set('fsy', value)} minimum={0} />
+        <UnitField label="Ultimate factor of safety" dimension="dimensionless" value={values.fsu} onChange={(value) => set('fsu', value)} minimum={0} />
+        <UnitField label="Separation factor of safety" dimension="dimensionless" value={values.fsep} onChange={(value) => set('fsep', value)} minimum={0} hint="Also used for slip." />
+        <SelectField label="Thread finish" value={values.threadFinish} onChange={(threadFinish) => set('threadFinish', threadFinish)}>
+          <option value="rolled">Rolled</option>
+          <option value="cut">Cut, 0.7 on the screening endurance</option>
+        </SelectField>
+        <SelectField label="Endurance" value={values.enduranceMode} onChange={(enduranceMode) => set('enduranceMode', enduranceMode)}>
+          <option value="screening">Screening, min(0.5 Sut, 700 MPa)</option>
+          <option value="entered">Enter Se</option>
+        </SelectField>
+        {values.enduranceMode === 'entered' ? (
+          <UnitField label="Endurance Se" dimension="pressure" value={values.se} onChange={(value) => set('se', value)} hint="Shigley Table 8-17 is 162 MPa for a rolled M12." />
+        ) : null}
+      </div>
+
+      <div className="space-y-2 rounded-lg border border-line bg-panel-2/60 p-3">
+        <p className="text-sm font-medium">Work library</p>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            size="sm"
+            onClick={() => {
+              if (!result.ok) {
+                setNotice(result.error)
+                return
+              }
+              const now = new Date().toISOString()
+              const title = values.name.trim() || 'Bolted joint'
+              saveRecord({
+                id: crypto.randomUUID(),
+                title,
+                kind: 'note',
+                tags: ['bolted-joint'],
+                lessons: '',
+                summary: jointSummary(title, result.value),
+                createdAt: now,
+                updatedAt: now,
+                snapshot: values,
+              })
+                .then(() => {
+                  setNotice(`Saved “${title}” to the work library.`)
+                  refresh()
+                })
+                .catch((caught: unknown) => setNotice(caught instanceof Error ? caught.message : 'Could not save the joint.'))
+            }}
+          >
+            Save joint
+          </Button>
+          <label className="flex items-center gap-2 text-sm">
+            <span className="text-muted">Load</span>
+            <select
+              className="h-8 rounded-md border border-line bg-panel px-2 text-sm"
+              value=""
+              onChange={(event) => {
+                const row = library.find((entry) => entry.id === event.target.value)
+                if (!row || !isDraft(row.snapshot)) {
+                  setNotice('That library record has no joint draft.')
+                  return
+                }
+                replace({ ...ECCENTRIC_EXAMPLE, ...row.snapshot })
+                setNotice(`Loaded “${row.title}”.`)
+              }}
+            >
+              <option value="">{library.length ? 'Choose a saved joint' : 'No saved joints'}</option>
+              {library.map((row) => (
+                <option key={row.id} value={row.id}>{row.title}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+        {notice ? <p className="text-xs text-muted">{notice}</p> : null}
+      </div>
+    </CalculatorShell>
+  )
+}
+
+function Summary({ result }: { result: JointResult }) {
+  const bolt = result.bolts.find((entry) => entry.critical)
+  return (
+    <>
+      <Quantity label="Bolt stiffness kb" value={result.kb} dimension="stiffness" />
+      <Quantity label="Member stiffness km" value={result.km} dimension="stiffness" />
+      <Quantity label="Joint factor C" value={result.c} dimension="dimensionless" />
+      <Quantity label="Nominal preload" value={result.preloadNominal} dimension="force" />
+      <Quantity label="Minimum preload" value={result.preloadMin} dimension="force" note="Separation and slip" />
+      <Quantity label="Maximum preload" value={result.preloadMax} dimension="force" note="Bolt stress" />
+      {bolt ? (
+        <>
+          <p className="text-sm font-medium">Critical bolt {bolt.id}</p>
+          <Quantity label="Tensile load" value={bolt.tensile} dimension="force" />
+          <Quantity label="Shear load" value={bolt.shear} dimension="force" />
+          <SafetyBadge sf={bolt.yieldFactor} target={bolt.yieldFactor / (bolt.yieldMargin + 1)} label="yield, combined" />
+          <SafetyBadge sf={bolt.ultimateFactor} target={bolt.ultimateFactor / (bolt.ultimateMargin + 1)} label="ultimate, combined" />
+          {Number.isFinite(bolt.separationFactor) ? (
+            <SafetyBadge sf={bolt.separationFactor} target={bolt.separationFactor / (bolt.separationMargin + 1)} label="separation" />
+          ) : (
+            <p className="text-xs text-muted">No separating load on this bolt.</p>
+          )}
+          {Number.isFinite(bolt.fatigueFactor) ? (
+            <SafetyBadge sf={bolt.fatigueFactor} target={bolt.fatigueFactor / (bolt.fatigueMargin + 1)} label="Goodman fatigue" />
+          ) : (
+            <p className="text-xs text-muted">No axial cycle, so Goodman does not apply.</p>
+          )}
+        </>
+      ) : null}
+    </>
+  )
+}
+
+function BoltTable({ result }: { result: JointResult }) {
+  return (
+    <div className="overflow-x-auto rounded-lg border border-line">
+      <table className="w-full text-left text-sm">
+        <caption className="px-3 py-2 text-left text-xs text-muted">The critical bolt is marked. Margins are n/FS − 1.</caption>
+        <thead className="text-[11px] tracking-wide text-muted uppercase">
+          <tr>
+            {['Bolt', 'x mm', 'y mm', 'Tension', 'Shear', 'Sep. MS', 'Yield MS', 'Ult. MS', 'Slip n', 'Bearing n', 'Fatigue n', 'Strip in', 'Strip ex'].map((heading) => (
+              <th key={heading} className="px-2 py-2 font-medium whitespace-nowrap">{heading}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {result.bolts.map((bolt) => (
+            <tr key={bolt.id} className={bolt.critical ? 'bg-fail/10' : 'border-t border-line'}>
+              <th className="px-2 py-1.5 text-left font-medium whitespace-nowrap" scope="row">
+                {bolt.id}
+                {bolt.critical ? ' · critical' : ''}
+              </th>
+              <td className="num px-2 py-1.5">{(bolt.x * 1000).toFixed(1)}</td>
+              <td className="num px-2 py-1.5">{(bolt.y * 1000).toFixed(1)}</td>
+              <td className="num px-2 py-1.5 whitespace-nowrap">{(bolt.tensile / 1000).toFixed(2)} kN</td>
+              <td className="num px-2 py-1.5 whitespace-nowrap">{(bolt.shear / 1000).toFixed(2)} kN</td>
+              <td className="num px-2 py-1.5">{cell(bolt.separationMargin)}</td>
+              <td className="num px-2 py-1.5">{cell(bolt.yieldMargin)}</td>
+              <td className="num px-2 py-1.5">{cell(bolt.ultimateMargin)}</td>
+              <td className="num px-2 py-1.5">{cell(bolt.slipFactor)}</td>
+              <td className="num px-2 py-1.5">{cell(bolt.bearingFactor)}</td>
+              <td className="num px-2 py-1.5">{cell(bolt.fatigueFactor)}</td>
+              <td className="num px-2 py-1.5">{cell(bolt.internalStripFactor)}</td>
+              <td className="num px-2 py-1.5">{cell(bolt.externalStripFactor)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+function cell(value: number): string {
+  if (!Number.isFinite(value)) return '∞'
+  return value.toFixed(2)
+}
+
+function loadPoint(values: Record<string, string>): { x: number; y: number } | null {
+  try {
+    return { x: parseToSi(values.loadX ?? '', 'length').si, y: parseToSi(values.loadY ?? '', 'length').si }
+  } catch {
+    return null
+  }
+}
+
+function PatternPlot({
+  bolts,
+  centroid,
+  load,
+  criticalId,
+}: {
+  bolts: { id: string; x: number; y: number }[]
+  centroid: { x: number; y: number }
+  load: { x: number; y: number } | null
+  criticalId: string
+}) {
+  const xs = bolts.map((bolt) => bolt.x)
+  const ys = bolts.map((bolt) => bolt.y)
+  xs.push(centroid.x)
+  ys.push(centroid.y)
+  if (load) {
+    xs.push(load.x)
+    ys.push(load.y)
+  }
+  const minX = Math.min(...xs)
+  const maxX = Math.max(...xs)
+  const minY = Math.min(...ys)
+  const maxY = Math.max(...ys)
+  const span = Math.max(maxX - minX, maxY - minY, 0.02)
+  const pad = span * 0.18
+  const x0 = (minX + maxX) / 2 - span / 2 - pad
+  const y0 = (minY + maxY) / 2 - span / 2 - pad
+  const size = span + pad * 2
+  const width = 280
+  const sx = (x: number) => ((x - x0) / size) * width
+  const sy = (y: number) => width - ((y - y0) / size) * width
+  return (
+    <svg viewBox={`0 0 ${width} ${width}`} className="w-full rounded-lg border border-line bg-panel" role="img" aria-label={`Bolt pattern. Critical bolt ${criticalId}.`}>
+      <title>Bolt pattern, centroid, and load point</title>
+      {bolts.map((bolt) => (
+        <g key={bolt.id}>
+          <circle cx={sx(bolt.x)} cy={sy(bolt.y)} r={bolt.id === criticalId ? 9 : 6} fill={bolt.id === criticalId ? 'var(--fail)' : 'var(--accent-2)'} />
+          <text x={sx(bolt.x) + 10} y={sy(bolt.y) + 4} fill="var(--ink)" fontSize="10">{bolt.id}</text>
+        </g>
+      ))}
+      <path d={`M ${sx(centroid.x) - 8} ${sy(centroid.y)} H ${sx(centroid.x) + 8} M ${sx(centroid.x)} ${sy(centroid.y) - 8} V ${sy(centroid.y) + 8}`} stroke="var(--ink)" strokeWidth="1.5" />
+      <text x={sx(centroid.x) + 8} y={sy(centroid.y) - 8} fill="var(--muted)" fontSize="10">centroid</text>
+      {load ? (
+        <g>
+          <path d={`M ${sx(load.x)} ${sy(load.y) - 8} L ${sx(load.x) + 7} ${sy(load.y)} L ${sx(load.x)} ${sy(load.y) + 8} L ${sx(load.x) - 7} ${sy(load.y)} Z`} fill="none" stroke="var(--accent)" strokeWidth="1.5" />
+          <text x={sx(load.x) + 10} y={sy(load.y) + 4} fill="var(--accent)" fontSize="10">load</text>
+        </g>
+      ) : null}
+    </svg>
+  )
+}
+
+function CoordinateField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const id = useId()
+  const errorId = `${id}-error`
+  const message = coordinateError(value)
+  useReportValidity(id, message)
+  return (
+    <div>
+      <FieldLabel htmlFor={id}>Bolt coordinates, millimetres</FieldLabel>
+      <textarea
+        id={id}
+        className="mt-1 min-h-28 w-full rounded-md border border-line bg-panel px-2.5 py-2 font-mono text-sm text-ink outline-none focus-visible:border-accent-2"
+        value={value}
+        spellCheck={false}
+        onChange={(event) => onChange(event.target.value)}
+        aria-invalid={message != null}
+        aria-describedby={message ? errorId : undefined}
+      />
+      {message ? <p id={errorId} className="mt-1 text-xs text-fail">{message}</p> : <p className="mt-1 text-xs text-muted">One bolt per line, x then y. The origin is yours.</p>}
+    </div>
+  )
+}
+
+function isDraft(value: unknown): value is Record<string, string> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+  return Object.values(value).every((entry) => typeof entry === 'string')
+}

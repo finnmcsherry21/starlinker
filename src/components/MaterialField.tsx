@@ -8,10 +8,13 @@ export function MaterialField({
   label = 'Material',
   value,
   onChange,
+  syncGlobal = true,
 }: {
   label?: string
   value: string
   onChange: (id: string) => void
+  /** Keep the bench-wide material in step. Off for a joint with several layers. */
+  syncGlobal?: boolean
 }) {
   const { materialId, setMaterialId } = useApp()
   const material = materialById(value)
@@ -22,7 +25,7 @@ export function MaterialField({
         value={value}
         onChange={(id) => {
           onChange(id)
-          setMaterialId(id)
+          if (syncGlobal) setMaterialId(id)
         }}
       >
         {ORDER.map((family) => (

@@ -54,7 +54,13 @@ export async function listRecords(): Promise<LibraryRecord[]> {
 
 export async function saveRecord(record: LibraryRecord): Promise<void> {
   const db = await openDb()
-  await requestToPromise(db.transaction('records', 'readwrite').objectStore('records').put(record))
+  const tx = db.transaction('records', 'readwrite')
+  tx.objectStore('records').put(record)
+  await new Promise<void>((resolve, reject) => {
+    tx.oncomplete = () => resolve()
+    tx.onerror = () => reject(tx.error ?? new Error('Could not save that record.'))
+    tx.onabort = () => reject(tx.error ?? new Error('Could not save that record.'))
+  })
   db.close()
 }
 

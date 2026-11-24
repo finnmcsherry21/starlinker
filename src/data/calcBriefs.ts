@@ -49,6 +49,20 @@ export const CALC_BRIEFS: Record<string, CalcBrief> = {
     reference: [{ source: 'Linear expansion and statically indeterminate thermal stress.' }],
     validation: 'Checked against α L ΔT and a two-bar compatibility case.',
   },
+  joint: {
+    instructions: [
+      'Pick a pattern, a fastener, and the clamped layers. The plot shows the bolts, the centroid, and the load point.',
+      'Axial, shear, in-plane moment, and out-of-plane moment add. Load factors multiply those external loads, not the preload.',
+      'Torque with K, or thread and under-head friction, sets the nominal preload. α_A opens the min/max band. Embedding and temperature move both.',
+      'The critical bolt is the one with the highest demand against the factors of safety you set. Save it to the work library to put it in the report.',
+    ],
+    reference: [
+      { source: 'Budynas and Nisbett, Shigley’s Mechanical Engineering Design, Chapter 8. Stiffness, torque, fatigue Eq. 8-45, and Example 8-7 eccentric shear.' },
+      { source: 'VDI 2230 Part 1. Tightening factor α_A and embedding loss.' },
+      { source: 'NASA-STD-5020. Margin of safety MS = n/FS − 1. Minimum preload for separation, maximum for bolt stress.' },
+    ],
+    validation: 'Stiffness matches the M12, 40 mm, 207 GPa, 30° frustum case (kb 0.539 GN/m, km 2.235 GN/m, C 0.194). Goodman nf is 2.32 for Se 162 MPa, σa 24.2 MPa, σi 623 MPa. Example 8-7 critical shear is 21.0 kN. M12 class 8.8 at 75% proof and K = 0.2 is about 88 N·m.',
+  },
   bolts: {
     instructions: [
       'Pick the thread and the grade. Preload is a fraction of proof, or a torque you already have.',

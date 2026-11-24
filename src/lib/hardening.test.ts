@@ -16,6 +16,7 @@ const FIELD: Record<CalculatorId, Dimension> = {
   buckling: 'length',
   thermal: 'length',
   bolts: 'length',
+  joint: 'force',
   spring: 'length',
   pneumatic: 'pressure',
   motor: 'length',

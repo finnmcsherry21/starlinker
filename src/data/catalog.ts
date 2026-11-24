@@ -42,6 +42,13 @@ export const CALCULATORS = [
     hidden: false,
   },
   {
+    id: 'joint',
+    group: 'Hardware',
+    title: 'Bolted joint',
+    summary: 'Pattern, stiffness, preload scatter, and per-bolt margins in the sense of Shigley, VDI 2230, and NASA-STD-5020.',
+    hidden: false,
+  },
+  {
     id: 'spring',
     group: 'Hardware',
     title: 'Compression spring',

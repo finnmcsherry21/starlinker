@@ -14,6 +14,7 @@ export function UnitField({
   hint,
   optional = false,
   signed = false,
+  minimum,
 }: {
   label: string
   symbol?: string
@@ -25,10 +26,13 @@ export function UnitField({
   optional?: boolean
   /** Allow a negative magnitude. Use for loads, stresses, and angles. */
   signed?: boolean
+  /** Lowest legal SI value. Overrides the usual sign rule. */
+  minimum?: number | null
 }) {
   const id = useId()
   const errorId = `${id}-error`
-  const message = quantityError(value, dimension, { label, optional, minimum: signed ? null : undefined })
+  const floor = minimum !== undefined ? minimum : signed ? null : undefined
+  const message = quantityError(value, dimension, { label, optional, minimum: floor })
   useReportValidity(id, message)
   const parsed = useMemo(() => {
     if (message || !value.trim()) return null

@@ -3,7 +3,7 @@ import { Empty, Page } from '@/components/Page'
 import { Button } from '@/components/ui'
 import { downloadBlob } from '@/lib/backup'
 import { REPORT_FLAGS, buildReport, type ReportFlags } from '@/lib/buildReport'
-import { listRecords } from '@/lib/libraryDb'
+import { listRecords, type LibraryRecord } from '@/lib/libraryDb'
 import { reportHtml, reportMarkdown } from '@/lib/report'
 import { downloadPdf } from '@/lib/reportPdf'
 import { buildPacket } from '@/lib/workbook'
@@ -22,20 +22,39 @@ const INITIAL: ReportFlags = {
   takt: true,
   checks: true,
   library: false,
+  joints: true,
 }
 
 export function ReportTab() {
   const app = useApp()
   const [flags, setFlags] = useState<ReportFlags>(INITIAL)
-  const [titles, setTitles] = useState<string[]>([])
+  const [records, setRecords] = useState<LibraryRecord[]>([])
+  const [libraryReady, setLibraryReady] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   useEffect(() => {
-    listRecords().then((records) => setTitles(records.map((record) => `${record.kind}: ${record.title}`))).catch(() => setTitles([]))
+    let live = true
+    listRecords()
+      .then((rows) => {
+        if (!live) return
+        setRecords(rows)
+        setLibraryReady(true)
+      })
+      .catch(() => {
+        if (!live) return
+        setRecords([])
+        setLibraryReady(true)
+      })
+    return () => {
+      live = false
+    }
   }, [])
   const document = useMemo(() => {
     if (!app.activeProjectId) return null
-    return buildReport(appAsState(app), app.activeProjectId, flags, titles)
-  }, [app, flags, titles])
+    const titles = records.map((record) => `${record.kind}: ${record.title}`)
+    const saved = records.filter((record) => record.tags.includes('bolted-joint')).map((record) => record.summary || record.title)
+    const joints = libraryReady ? saved : ['Loading saved joints.']
+    return buildReport(appAsState(app), app.activeProjectId, flags, titles, joints)
+  }, [app, flags, libraryReady, records])
   if (!app.activeProject) return <Empty>Create a project before a report.</Empty>
   if (!document) return null
   const html = reportHtml(document)

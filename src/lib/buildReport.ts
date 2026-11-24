@@ -23,6 +23,7 @@ export type ReportFlags = {
   takt: boolean
   checks: boolean
   library: boolean
+  joints: boolean
 }
 
 export const REPORT_FLAGS: { id: keyof ReportFlags; label: string }[] = [
@@ -38,9 +39,10 @@ export const REPORT_FLAGS: { id: keyof ReportFlags; label: string }[] = [
   { id: 'takt', label: 'Takt and OEE' },
   { id: 'checks', label: 'Design-review checklists' },
   { id: 'library', label: 'Work library titles' },
+  { id: 'joints', label: 'Bolted joints' },
 ]
 
-export function buildReport(state: Persisted, projectId: string, flags: ReportFlags, libraryTitles: string[]): ReportDocument {
+export function buildReport(state: Persisted, projectId: string, flags: ReportFlags, libraryTitles: string[], joints: string[] = []): ReportDocument {
   const project = state.projects.find((entry) => entry.id === projectId)
   const sections: ReportSection[] = []
   const of = <T extends { projectId: string }>(rows: T[]) => rows.filter((row) => row.projectId === projectId)
@@ -158,6 +160,13 @@ export function buildReport(state: Persisted, projectId: string, flags: ReportFl
       id: 'library',
       title: 'Work library',
       body: libraryTitles.length ? libraryTitles : ['No library titles included.'],
+    })
+  }
+  if (flags.joints) {
+    sections.push({
+      id: 'joints',
+      title: 'Bolted joints',
+      body: joints.length ? joints : ['No bolted joint is saved in the work library.'],
     })
   }
 
