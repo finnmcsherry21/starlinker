@@ -26,6 +26,61 @@ export function locatingCount(primary: number, secondary: number, tertiary: numb
   return { deterministic: false, constrained, over, under: true, message: `Only ${constrained} of 6 degrees of freedom are constrained. The part can still move.` }
 }
 
+export type PlanePoint = { x: number; y: number }
+
+function triangleArea(a: PlanePoint, b: PlanePoint, c: PlanePoint): number {
+  return Math.abs((b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y)) / 2
+}
+
+function samePoint(a: PlanePoint, b: PlanePoint): boolean {
+  return Math.hypot(a.x - b.x, a.y - b.y) <= 1e-9
+}
+
+function insideTriangle(p: PlanePoint, a: PlanePoint, b: PlanePoint, c: PlanePoint): boolean {
+  const area = triangleArea(a, b, c)
+  if (!(area > 0)) return false
+  const u = triangleArea(p, b, c) / area
+  const v = triangleArea(a, p, c) / area
+  const w = triangleArea(a, b, p) / area
+  return u >= -1e-9 && v >= -1e-9 && w >= -1e-9 && Math.abs(u + v + w - 1) < 1e-6
+}
+
+/**
+ * Geometry of a 3-2-1 nest. Hoffman, Jig and Fixture Design: the three primary
+ * points must form a triangle, the two secondary points must be separated, and
+ * no two locators may sit on top of each other. The part center of gravity
+ * should fall inside the primary triangle.
+ */
+export function locatorLayout(input: {
+  primary: [PlanePoint, PlanePoint, PlanePoint]
+  secondary: [PlanePoint, PlanePoint]
+  centerOfGravity?: PlanePoint | null
+  minimumArea: number
+  minimumSpacing: number
+}): { ok: boolean; area: number; secondarySpacing: number; issues: string[] } {
+  const areaLimit = requireFinite('Minimum area', input.minimumArea, { min: 0 })
+  const spacingLimit = requireFinite('Minimum spacing', input.minimumSpacing, { min: 0 })
+  const [a, b, c] = input.primary
+  const [s1, s2] = input.secondary
+  const issues: string[] = []
+  const points = [a, b, c, s1, s2]
+  for (let i = 0; i < points.length; i += 1) {
+    for (let j = i + 1; j < points.length; j += 1) {
+      if (samePoint(points[i], points[j])) issues.push('Two locators have the same coordinates.')
+    }
+  }
+  const area = triangleArea(a, b, c)
+  if (!(area > 1e-12)) issues.push('The three primary locators are collinear.')
+  else if (area < areaLimit) issues.push('The primary triangle is smaller than the area you require.')
+  const secondarySpacing = Math.hypot(s2.x - s1.x, s2.y - s1.y)
+  if (secondarySpacing <= 1e-9) issues.push('The two secondary locators are coincident.')
+  else if (secondarySpacing < spacingLimit) issues.push('The secondary locators are closer than the spacing you require.')
+  if (input.centerOfGravity && area > 1e-12 && !insideTriangle(input.centerOfGravity, a, b, c)) {
+    issues.push('The center of gravity is outside the primary triangle.')
+  }
+  return { ok: issues.length === 0, area, secondarySpacing, issues: [...new Set(issues)] }
+}
+
 /** Cantilever deflection PL³/3EI. A warning when the clamp bends the part more than the locating tolerance. */
 export function clampDeflection(force: number, length: number, modulus: number, inertia: number): number {
   const f = requireFinite('Clamp force', force, { min: 0 })

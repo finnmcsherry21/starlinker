@@ -222,5 +222,7 @@ function snapshotState(app: ReturnType<typeof useApp>) {
     drafts: {},
     lastHash: '',
     jointPresets: app.jointPresets ?? [],
+    customFasteners: app.customFasteners ?? [],
+    customMaterials: app.customMaterials ?? [],
   }
 }

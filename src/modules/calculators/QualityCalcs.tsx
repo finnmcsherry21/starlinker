@@ -3,6 +3,7 @@ import { CalculatorShell } from '@/components/CalculatorShell'
 import { ListField } from '@/components/ListField'
 import { Callout, LimitBadge, Quantity } from '@/components/Readout'
 import { SelectField, UnitField } from '@/components/UnitField'
+import { Input } from '@/components/ui'
 import { gageGridError, taskListError } from '@/lib/listGuard'
 import { useDraft } from '@/hooks/useDraft'
 import { cantileverTipFrequency, sdofFrequency, simplySupportedBeamFrequency } from '@/lib/dynamics'
@@ -11,7 +12,7 @@ import { lineBalance } from '@/lib/machine/balance'
 import { processCost } from '@/lib/machine/cost'
 import { makeFromProcess, PROCESS_RATES } from '@/lib/processAdvisor'
 import { gageRange } from '@/lib/machine/gage'
-import { positionBonus } from '@/lib/machine/gdt'
+import { FCF_SYMBOLS, featureControlFrame, fixedFastenerTolerance, floatingFastenerTolerance, positionBonus, positionWithBonus } from '@/lib/machine/gdt'
 import { nioshLift, type Coupling, type DurationBand } from '@/lib/machine/niosh'
 import { parseLooseNumber } from '@/lib/validate'
 import { attempt, read } from '@/modules/calculators/read'
@@ -416,6 +417,10 @@ export function FinishCalc() {
   )
 }
 
+function modifierOf(value: string | undefined): 'RFS' | 'MMC' | 'LMC' {
+  return value === 'MMC' ? 'MMC' : value === 'LMC' ? 'LMC' : 'RFS'
+}
+
 const GDT_NOTES = [
   { name: 'Flatness', text: 'A surface has to lie between two planes. It does not use a datum.' },
   { name: 'Position', text: 'A feature of size has to sit inside a zone located from the datums. At MMC the zone can grow by the bonus.' },
@@ -425,9 +430,44 @@ const GDT_NOTES = [
 ]
 
 export function GdtCalc() {
-  const { values, set } = useDraft('gdt', { feature: 'hole', mmc: '10 mm', actual: '10.2 mm' })
+  const { values, set } = useDraft('gdt', {
+    feature: 'hole',
+    mmc: '10 mm',
+    actual: '10.2 mm',
+    hole: '0.266 in',
+    fastener: '0.250 in',
+    characteristic: 'position',
+    tolerance: '0.2 mm',
+    zone: 'yes',
+    modifier: 'MMC',
+    datumA: 'A',
+    datumB: 'B',
+    datumC: 'C',
+    modA: 'RFS',
+    modB: 'MMC',
+    modC: 'LMC',
+  })
   const result = useMemo(
-    () => attempt(() => positionBonus(values.feature === 'pin' ? 'pin' : 'hole', read(values, 'mmc', 'length', 'MMC'), read(values, 'actual', 'length', 'Actual'))),
+    () => attempt(() => {
+      const bonus = positionBonus(values.feature === 'pin' ? 'pin' : 'hole', read(values, 'mmc', 'length', 'MMC'), read(values, 'actual', 'length', 'Actual'))
+      const hole = values.hole?.trim() ? read(values, 'hole', 'length', 'Hole at MMC') : 0.266 * 0.0254
+      const fastener = values.fastener?.trim() ? read(values, 'fastener', 'length', 'Fastener at MMC') : 0.25 * 0.0254
+      const floating = floatingFastenerTolerance(hole, fastener)
+      const fixed = fixedFastenerTolerance(hole, fastener)
+      const stated = values.tolerance?.trim() ? read(values, 'tolerance', 'length', 'Position tolerance') : 0.0002
+      const frame = featureControlFrame({
+        characteristic: values.characteristic || 'position',
+        tolerance: stated * 1000,
+        diameterZone: values.zone !== 'no',
+        toleranceModifier: values.modifier === 'LMC' ? 'LMC' : values.modifier === 'RFS' ? 'RFS' : 'MMC',
+        datums: [
+          { letter: values.datumA || 'A', modifier: modifierOf(values.modA) },
+          { letter: values.datumB || 'B', modifier: modifierOf(values.modB) },
+          { letter: values.datumC || 'C', modifier: modifierOf(values.modC) },
+        ].filter((datum) => datum.letter.trim()),
+      })
+      return { bonus, floating, fixed, frame, total: positionWithBonus(floating, bonus) }
+    }),
     [values],
   )
   return (
@@ -440,13 +480,16 @@ export function GdtCalc() {
         'These sentences are a reminder, not the text of ASME Y14.5 or ISO 1101.',
         'Bonus for a hole is actual minus MMC. Bonus for a pin is MMC minus actual.',
       ]}
-      summary={result.ok ? `Bonus ${(result.value * 1000).toFixed(3)} mm.` : ''}
+      summary={result.ok ? `Bonus ${(result.value.bonus * 1000).toFixed(3)} mm. Floating T ${(result.value.floating * 1000).toFixed(3)} mm.` : ''}
       inputs={values}
       results={
         result.ok ? (
           <>
-            <Quantity label="Bonus" value={result.value} dimension="length" />
-            <LimitBadge tone="na" word="Bonus" detail="A tolerance credit, not a strength check." />
+            <p className="rounded border border-ink px-3 py-2 text-center font-mono text-lg" aria-label="Feature control frame">{result.value.frame}</p>
+            <Quantity label="Floating fastener T" value={result.value.floating} dimension="length" note="T = H − F" />
+            <Quantity label="Fixed fastener T" value={result.value.fixed} dimension="length" note="T = (H − F)/2. Unequal split sums to H − F." />
+            <Quantity label="Bonus" value={result.value.bonus} dimension="length" />
+            <Quantity label="Floating position at the actual size" value={result.value.total} dimension="length" note="Stated floating tolerance plus bonus" />
           </>
         ) : <Callout tone="warn">{result.error}</Callout>
       }
@@ -463,6 +506,24 @@ export function GdtCalc() {
         </SelectField>
         <UnitField label="MMC size" dimension="length" value={values.mmc} onChange={(value) => set('mmc', value)} />
         <UnitField label="Actual size" dimension="length" value={values.actual} onChange={(value) => set('actual', value)} />
+        <UnitField label="Hole at MMC" dimension="length" value={values.hole} onChange={(value) => set('hole', value)} />
+        <UnitField label="Fastener at MMC" dimension="length" value={values.fastener} onChange={(value) => set('fastener', value)} />
+        <SelectField label="Characteristic" value={values.characteristic} onChange={(value) => set('characteristic', value)}>
+          {FCF_SYMBOLS.map((symbol) => <option key={symbol.id} value={symbol.id}>{symbol.name}</option>)}
+        </SelectField>
+        <UnitField label="Frame tolerance" dimension="length" value={values.tolerance} onChange={(value) => set('tolerance', value)} />
+        <SelectField label="Diameter zone" value={values.zone} onChange={(value) => set('zone', value)}>
+          <option value="yes">Yes</option>
+          <option value="no">No</option>
+        </SelectField>
+        <SelectField label="Tolerance modifier" value={values.modifier} onChange={(value) => set('modifier', value)}>
+          <option value="MMC">MMC</option>
+          <option value="LMC">LMC</option>
+          <option value="RFS">RFS</option>
+        </SelectField>
+        <label className="text-sm">Datum A
+          <Input className="mt-1" aria-label="Datum A" value={values.datumA ?? 'A'} onChange={(event) => set('datumA', event.target.value)} />
+        </label>
       </div>
     </CalculatorShell>
   )

@@ -2,11 +2,12 @@ import { useMemo } from 'react'
 import { CalculatorShell } from '@/components/CalculatorShell'
 import { Callout, LimitBadge, Quantity, limitTone } from '@/components/Readout'
 import { SelectField, UnitField } from '@/components/UnitField'
+import { Input } from '@/components/ui'
 import { AIR_LINKS, SAFETY_LINKS, VendorLinks } from '@/components/VendorLinks'
 import { useDraft } from '@/hooks/useDraft'
 import { airConsumption, cupDiameterForForce, cupsRequired, cyclesForBudget, vacuumGrip } from '@/lib/machine/air'
 import { errorBudget } from '@/lib/machine/budget'
-import { clampDeflection, clampForce, diamondLand, hertzSphere, locatingCount, simplySupportedPlate, veeNormal } from '@/lib/machine/fixture'
+import { clampDeflection, clampForce, diamondLand, hertzSphere, locatingCount, locatorLayout, simplySupportedPlate, veeNormal } from '@/lib/machine/fixture'
 import { liftingLug, requiredPerformance, type Avoidance, type Frequency, type Severity } from '@/lib/machine/safety'
 import { attempt, read } from '@/modules/calculators/read'
 
@@ -465,7 +466,20 @@ export function FixtureCalc() {
         const inertia = values.inertia?.trim() ? read(values, 'inertia', 'secondMoment', 'Inertia') : 1e-8
         const tolerance = values.tolerance?.trim() ? read(values, 'tolerance', 'length', 'Tolerance') : 0.05e-3
         const deflection = clampDeflection(available, span, read(values, 'modulus', 'pressure', 'Modulus'), inertia)
-        return { locating, land, landNow, normal, contact, required, available, deflection, tolerance }
+        const point = (key: string, fallback: string) => {
+          const raw = values[key]?.trim() ? values[key] : fallback
+          const [x, y] = raw.split(/[, ]+/).map(Number)
+          if (!Number.isFinite(x) || !Number.isFinite(y)) throw new Error(`${key} needs x and y in millimetres.`)
+          return { x: x / 1000, y: y / 1000 }
+        }
+        const layout = locatorLayout({
+          primary: [point('p1', '0 0'), point('p2', '40 0'), point('p3', '20 30')],
+          secondary: [point('s1', '0 10'), point('s2', '0 40')],
+          centerOfGravity: point('cg', '20 10'),
+          minimumArea: values.minArea?.trim() ? read(values, 'minArea', 'area', 'Minimum area') : 1e-6,
+          minimumSpacing: values.minSpace?.trim() ? read(values, 'minSpace', 'length', 'Minimum spacing') : 0.005,
+        })
+        return { locating, land, landNow, normal, contact, required, available, deflection, tolerance, layout }
       }),
     [values],
   )
@@ -496,6 +510,7 @@ export function FixtureCalc() {
             <LimitBadge tone={limitTone(result.value.available, result.value.required)} word="Clamp" detail={`${result.value.locating.constrained} of 6 degrees of freedom. ${values.mode === 'positive' ? 'The locator takes the cut.' : 'Friction has to hold the cut.'} Target factor ${values.factor}.`} />
             <Quantity label="Clamp deflection" value={result.value.deflection} dimension="length" note="PL³/3EI" />
             <LimitBadge tone={limitTone(result.value.tolerance, result.value.deflection)} word="Distortion" detail="Deflection against the locating tolerance. Over the tolerance, the clamp is bending the part." />
+            <LimitBadge tone={result.value.layout.ok ? 'pass' : 'fail'} word="Locators" detail={result.value.layout.ok ? `Primary area ${(result.value.layout.area * 1e6).toFixed(0)} mm². Secondary spacing ${(result.value.layout.secondarySpacing * 1000).toFixed(1)} mm.` : result.value.layout.issues.join(' ')} />
           </>
         ) : <Callout tone="warn">{result.error}</Callout>
       }
@@ -522,8 +537,24 @@ export function FixtureCalc() {
         <UnitField label="Part span" dimension="length" value={values.span ?? '80 mm'} onChange={(value) => set('span', value)} />
         <UnitField label="Part inertia" dimension="secondMoment" value={values.inertia ?? '1e-8 m^4'} onChange={(value) => set('inertia', value)} />
         <UnitField label="Locating tolerance" dimension="length" value={values.tolerance ?? '0.05 mm'} onChange={(value) => set('tolerance', value)} />
+        <PointField label="Primary 1, mm" value={values.p1 ?? '0 0'} onChange={(value) => set('p1', value)} />
+        <PointField label="Primary 2, mm" value={values.p2 ?? '40 0'} onChange={(value) => set('p2', value)} />
+        <PointField label="Primary 3, mm" value={values.p3 ?? '20 30'} onChange={(value) => set('p3', value)} />
+        <PointField label="Secondary 1, mm" value={values.s1 ?? '0 10'} onChange={(value) => set('s1', value)} />
+        <PointField label="Secondary 2, mm" value={values.s2 ?? '0 40'} onChange={(value) => set('s2', value)} />
+        <PointField label="Center of gravity, mm" value={values.cg ?? '20 10'} onChange={(value) => set('cg', value)} />
       </div>
     </CalculatorShell>
+  )
+}
+
+function PointField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+  const bad = !/^\s*-?\d+(\.\d+)?\s+-?\d+(\.\d+)?\s*$/.test(value)
+  return (
+    <label className="text-sm">{label}
+      <Input className="mt-1" aria-label={label} aria-invalid={bad} value={value} onChange={(event) => onChange(event.target.value)} />
+      {bad ? <p className="mt-1 text-xs text-fail">Enter x and y in millimetres.</p> : null}
+    </label>
   )
 }
 

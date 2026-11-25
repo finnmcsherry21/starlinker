@@ -2,6 +2,7 @@ import { materialById, ultimatePa, yieldPa } from '@/data/materials'
 import { nominalMeters, tensileStressArea, type BoltGrade } from '@/lib/bolts'
 import { fastenerElastic, gradeById, gripSplit, isoWasher, JOINT_THREADS, standardThreadLength } from '@/lib/joint/catalog'
 import { analyzeJoint, type JointLayer, type JointResult } from '@/lib/joint/analyze'
+import { thermalSweep } from '@/lib/joint/preload'
 import { circularPattern, linearPattern, parseCoordinates, rectangularPattern } from '@/lib/joint/pattern'
 import { read } from '@/modules/calculators/read'
 
@@ -16,6 +17,16 @@ function degrees(values: Record<string, string>, key: string, label: string): nu
 }
 
 function layer(values: Record<string, string>, index: number, modulusOverride: number | null): JointLayer {
+  if (values[`l${index}`] === 'custom') {
+    return {
+      name: values[`l${index}name`] || 'Custom material',
+      thickness: read(values, `l${index}t`, 'length', `Layer ${index + 1} thickness`),
+      modulus: modulusOverride ?? read(values, `l${index}e`, 'pressure', `Layer ${index + 1} modulus`),
+      yield: read(values, `l${index}sy`, 'pressure', `Layer ${index + 1} yield`),
+      ultimate: read(values, `l${index}su`, 'pressure', `Layer ${index + 1} ultimate`),
+      alpha: read(values, `l${index}cte`, 'cte', `Layer ${index + 1} expansion`),
+    }
+  }
   const material = materialById(values[`l${index}`] ?? '')
   if (!material) throw new Error(`Pick a material for layer ${index + 1}.`)
   const yieldStrength = yieldPa(material)
@@ -37,17 +48,24 @@ function strengths(grade: BoltGrade, diameter: number): { yield: number; ultimat
 
 /** Turn the calculator draft into a joint result. Throws a message a field or a callout can show. */
 export function jointFromFields(values: Record<string, string>): JointResult {
-  const thread = JOINT_THREADS.find((entry) => entry.id === values.size)
-  if (!thread) throw new Error('Pick a fastener size.')
+  const customFastener = values.size === 'custom'
+  const thread = customFastener ? undefined : JOINT_THREADS.find((entry) => entry.id === values.size)
+  if (!customFastener && !thread) throw new Error('Pick a fastener size.')
   const grade = gradeById(values.grade ?? '')
-  if (!grade) throw new Error('Pick a property class.')
-  if (grade.system !== 'both' && grade.system !== thread.system) throw new Error('That property class does not match the thread system.')
+  if (!customFastener && !grade) throw new Error('Pick a property class.')
+  if (thread && grade && grade.system !== 'both' && grade.system !== thread.system) throw new Error('That property class does not match the thread system.')
 
-  const diameter = nominalMeters(thread)
-  const pitch = thread.unit === 'mm' ? thread.pitch / 1000 : 0.0254 / thread.pitch
-  const elastic = fastenerElastic(grade.id)
-  const bolt = strengths(grade, diameter)
-  const notes: string[] = [elastic.note, grade.note]
+  const diameter = thread ? nominalMeters(thread) : read(values, 'customNominal', 'length', 'Nominal')
+  const pitch = thread ? (thread.unit === 'mm' ? thread.pitch / 1000 : 0.0254 / thread.pitch) : read(values, 'customPitch', 'length', 'Pitch')
+  const elastic = fastenerElastic(grade?.id ?? '8.8')
+  const bolt = customFastener
+    ? {
+        yield: read(values, 'customYield', 'pressure', 'Yield'),
+        ultimate: read(values, 'customUltimate', 'pressure', 'Ultimate'),
+        proof: read(values, 'customProof', 'pressure', 'Proof'),
+      }
+    : strengths(grade!, diameter)
+  const notes: string[] = [elastic.note, grade?.note ?? 'Custom fastener. Strengths are the ones you entered.']
 
   const count = whole(read(values, 'layers', 'dimensionless', 'Layer count'), 'Layer count')
   if (count < 1 || count > 6) throw new Error('Use 1 to 6 layers.')
@@ -57,7 +75,7 @@ export function jointFromFields(values: Record<string, string>): JointResult {
 
   let face = 1.5 * diameter
   let washerThickness = 0
-  if (values.washer === 'iso') {
+  if (values.washer === 'iso' && thread) {
     const row = isoWasher(thread.id)
     if (!row) notes.push(`No ISO 7089 washer is tabulated for ${thread.label}. The cone starts at 1.5 diameters.`)
     else {
@@ -69,6 +87,8 @@ export function jointFromFields(values: Record<string, string>): JointResult {
     face = read(values, 'washerOd', 'length', 'Washer outside diameter')
     washerThickness = read(values, 'washerT', 'length', 'Washer thickness')
     notes.push('Custom washer. The cone starts at the outside diameter you entered.')
+  } else if (values.washer === 'iso') {
+    notes.push('A saved fastener has no ISO washer row. The cone starts at 1.5 diameters.')
   } else {
     notes.push('No washer. The cone starts at 1.5 bolt diameters, which is Shigley’s head-face assumption.')
   }
@@ -115,7 +135,7 @@ export function jointFromFields(values: Record<string, string>): JointResult {
 
   const length = read(values, 'length', 'length', 'Bolt length')
   const grip = layers.reduce((sum, entry) => sum + entry.thickness, 0)
-  const threadLength = values.threadMode === 'custom' ? read(values, 'threadLength', 'length', 'Thread length') : standardThreadLength(length, diameter, thread.system)
+  const threadLength = values.threadMode === 'custom' ? read(values, 'threadLength', 'length', 'Thread length') : standardThreadLength(length, diameter, thread?.system ?? 'metric')
   const split = gripSplit(grip, length, threadLength)
   const hole = read(values, 'hole', 'length', 'Hole diameter')
   const usePoint = values.usePoint === 'yes'
@@ -130,7 +150,7 @@ export function jointFromFields(values: Record<string, string>): JointResult {
     bolts,
     diameter,
     pitch,
-    tensileArea: tensileStressArea(thread),
+    tensileArea: thread ? tensileStressArea(thread) : read(values, 'customArea', 'area', 'Tensile area'),
     shankArea: (Math.PI / 4) * diameter * diameter,
     boltModulus: elastic.modulus,
     boltAlpha: elastic.alpha,
@@ -189,6 +209,21 @@ export function jointFromFields(values: Record<string, string>): JointResult {
       : 'The bolt is shorter than the grip plus about 0.8 diameters of nut. Confirm the nut height.')
   }
   if (split.thread <= 0) notes.push('The standard thread length does not reach the grip. Shear is on the shank.')
+  if (values.kBand === 'yes') notes.push('Nut-factor range sets the preload band. α_A is not applied on top of it.')
+  if ((values.tCold ?? '').trim() && (values.tHot ?? '').trim()) {
+    const spring = (result.kb * result.km) / (result.kb + result.km)
+    const sweep = thermalSweep({
+      layers: layers.map((layer) => ({ thickness: layer.thickness, alpha: layer.alpha })),
+      boltAlpha: elastic.alpha,
+      spring,
+      installed: result.preloadNominal,
+      cold: read(values, 'tCold', 'deltaTemp', 'Cold temperature'),
+      hot: read(values, 'tHot', 'deltaTemp', 'Hot temperature'),
+      steps: 5,
+    })
+    const area = thread ? tensileStressArea(thread) : read(values, 'customArea', 'area', 'Tensile area')
+    result.thermal = { ...sweep, peakStress: Math.max(sweep.lowest.preload, sweep.highest.preload) / area }
+  }
   result.warnings.unshift(...notes)
   return result
 }

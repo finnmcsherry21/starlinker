@@ -1,4 +1,4 @@
-import type { ReportDocument } from '@/lib/report'
+import type { BoltFigure, ReportDocument } from '@/lib/report'
 
 export async function downloadPdf(document: ReportDocument, filename: string) {
   const { jsPDF } = await import('jspdf')
@@ -76,6 +76,11 @@ export async function downloadPdf(document: ReportDocument, filename: string) {
     ensure(20)
     pdf.text(section.title, margin, y)
     y += 16
+    if (section.figure) {
+      ensure(150)
+      drawBolts(pdf, section.figure, margin, y)
+      y += 150
+    }
     if (section.body.length === 0) paragraph('Nothing in this section.')
     else for (const block of section.body) paragraph(block)
     y += 8
@@ -94,4 +99,29 @@ export async function downloadPdf(document: ReportDocument, filename: string) {
   paragraph('Personal engineering notes. Typical published data and textbook formulas. Not a released-design allowable and not company data.', 9, 12)
   footer()
   pdf.save(filename)
+}
+
+function drawBolts(pdf: import('jspdf').jsPDF, figure: BoltFigure, x: number, y: number) {
+  const xs = figure.bolts.map((bolt) => bolt.x)
+  const ys = figure.bolts.map((bolt) => bolt.y)
+  const minX = Math.min(...xs)
+  const maxX = Math.max(...xs)
+  const minY = Math.min(...ys)
+  const maxY = Math.max(...ys)
+  const span = Math.max(maxX - minX, maxY - minY, 1)
+  const size = 130
+  const color = { pass: [31, 122, 77], warn: [161, 92, 7], fail: [180, 35, 24] } as const
+  pdf.setDrawColor(180)
+  pdf.rect(x, y, size, size)
+  for (const bolt of figure.bolts) {
+    const sx = x + ((bolt.x - minX) / span) * (size - 24) + 12
+    const sy = y + size - (((bolt.y - minY) / span) * (size - 24) + 12)
+    const rgb = color[bolt.tone]
+    pdf.setFillColor(rgb[0], rgb[1], rgb[2])
+    pdf.circle(sx, sy, 4, 'F')
+    pdf.setFont('times', 'normal')
+    pdf.setFontSize(8)
+    pdf.setTextColor(20)
+    pdf.text(bolt.label, sx + 6, sy)
+  }
 }

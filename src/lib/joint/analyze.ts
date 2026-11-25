@@ -134,6 +134,13 @@ export type JointResult = {
     shearFactor: number
     bearingFactor: number
   } | null
+  thermal?: {
+    points: { temperature: number; preload: number }[]
+    lowest: { temperature: number; preload: number }
+    highest: { temperature: number; preload: number }
+    /** Preload at the higher extreme, divided by the tensile stress area. */
+    peakStress: number
+  }
 }
 
 export function screeningEndurance(ultimate: number, cut: boolean): number {

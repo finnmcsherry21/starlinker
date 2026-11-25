@@ -1,4 +1,5 @@
 import type { CheckMark } from '@/data/checklists'
+import type { CustomFastener, CustomMaterial } from '@/lib/customLibrary'
 import type { JointPreset } from '@/lib/joint/presets'
 import type { CalculatorId } from '@/data/catalog'
 
@@ -180,6 +181,8 @@ export type Persisted = {
   lastHash: string
   /** Named bolted-joint setups. They travel with the notebook JSON and the zip. */
   jointPresets: JointPreset[]
+  customFasteners: CustomFastener[]
+  customMaterials: CustomMaterial[]
 }
 
 export const STORAGE_KEY = 'bench.v2'
@@ -269,6 +272,8 @@ export function defaultPersisted(): Persisted {
     drafts: {},
     lastHash: '#/calculators',
     jointPresets: [],
+    customFasteners: [],
+    customMaterials: [],
   }
 }
 
@@ -316,7 +321,26 @@ export function sanitizePersisted(value: unknown): Persisted | null {
     drafts,
     lastHash: typeof value.lastHash === 'string' ? value.lastHash : '#/calculators',
     jointPresets: readList(value.jointPresets, asJointPreset),
+    customFasteners: readList(value.customFasteners, asCustomFastener),
+    customMaterials: readList(value.customMaterials, asCustomMaterial),
   }
+}
+
+function textRow(value: unknown, keys: string[]): Record<string, string> | null {
+  if (!isRecord(value) || typeof value.id !== 'string' || typeof value.name !== 'string') return null
+  const next: Record<string, string> = { id: value.id.slice(0, 80), name: value.name.slice(0, 80) }
+  for (const key of keys) next[key] = text(value[key], 80)
+  return next
+}
+
+function asCustomFastener(value: unknown): CustomFastener | null {
+  const row = textRow(value, ['nominal', 'pitch', 'tensileArea', 'proof', 'yield', 'ultimate'])
+  return row as CustomFastener | null
+}
+
+function asCustomMaterial(value: unknown): CustomMaterial | null {
+  const row = textRow(value, ['modulus', 'expansion', 'yield', 'ultimate', 'density'])
+  return row as CustomMaterial | null
 }
 
 function asJointPreset(value: unknown): JointPreset | null {
@@ -592,7 +616,9 @@ export function mergePersisted(current: Persisted, incoming: Persisted): Persist
     gantt: [...current.gantt, ...retarget(incoming.gantt, idMap)],
     checks: [...current.checks, ...retarget(incoming.checks, idMap)],
     takt: [...current.takt, ...retargetTakt(incoming.takt, idMap)],
-    jointPresets: [...current.jointPresets, ...incoming.jointPresets.filter((preset) => !current.jointPresets.some((entry) => entry.id === preset.id))],
+    jointPresets: [...current.jointPresets, ...(incoming.jointPresets ?? []).filter((preset) => !current.jointPresets.some((entry) => entry.id === preset.id))],
+    customFasteners: [...current.customFasteners, ...(incoming.customFasteners ?? []).filter((row) => !current.customFasteners.some((entry) => entry.id === row.id))],
+    customMaterials: [...current.customMaterials, ...(incoming.customMaterials ?? []).filter((row) => !current.customMaterials.some((entry) => entry.id === row.id))],
   }
 }
 

@@ -48,6 +48,8 @@ type AppContextValue = {
   checks: Persisted['checks']
   takt: Persisted['takt']
   jointPresets: Persisted['jointPresets']
+  customFasteners: Persisted['customFasteners']
+  customMaterials: Persisted['customMaterials']
   mutate: (recipe: (current: Persisted) => Persisted) => void
   cloneFrom: (sourceId: string, name: string) => void
   drafts: Record<string, Record<string, string>>
@@ -174,6 +176,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       checks: state.checks,
       takt: state.takt,
       jointPresets: state.jointPresets,
+      customFasteners: state.customFasteners,
+      customMaterials: state.customMaterials,
       mutate,
       cloneFrom: (sourceId, name) => setState((current) => cloneProject(current, sourceId, name)),
       prefill,

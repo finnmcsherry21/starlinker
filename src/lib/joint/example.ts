@@ -54,6 +54,8 @@ export const ECCENTRIC_EXAMPLE: Record<string, string> = {
   alphaA: '1',
   embed: '0 mm',
   deltaT: '0 degC',
+  tCold: '-20 degC',
+  tHot: '60 degC',
   interfaces: '1',
   mu: '0.15',
   fsy: '1.25',

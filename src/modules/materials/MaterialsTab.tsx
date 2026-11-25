@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { CustomLibrary } from '@/components/CustomLibrary'
 import { Button, Input } from '@/components/ui'
 import {
   FAMILY_LABEL,
@@ -158,7 +159,8 @@ export function MaterialsTab() {
           </tbody>
         </table>
       </div>
-      <p className="mt-2 text-xs text-muted">CTE is µm/m·K. Density is g/cm³. k is W/m·K. Click a name for the source. The detail sits above the table.</p>
+      <p className="mt-2 text-xs text-muted">CTE is µm/m·K. Density is g/cm³. k is W/m·K. Click a name for the source. The detail sits above the table. The rows above are the built-in catalog.</p>
+      <div className="mt-6"><CustomLibrary /></div>
     </section>
   )
 }

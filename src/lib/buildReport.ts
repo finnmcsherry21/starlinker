@@ -3,7 +3,9 @@ import { bomRollup, lineExtended } from '@/lib/bom'
 import { actionPriority, rpn } from '@/lib/fmea'
 import { taktAndOee } from '@/lib/oee'
 import { projectProgress } from '@/lib/progress'
-import type { ReportDocument, ReportSection } from '@/lib/report'
+import { compareColumns } from '@/lib/joint/compare'
+import { jointFromFields } from '@/lib/joint/fromFields'
+import type { BoltFigure, ReportDocument, ReportSection } from '@/lib/report'
 import { measuredCpk } from '@/lib/machine/studyLink'
 import { traceStack } from '@/lib/machine/trace'
 import { toleranceStack } from '@/lib/stack'
@@ -170,6 +172,20 @@ export function buildReport(state: Persisted, projectId: string, flags: ReportFl
       title: 'Bolted joints',
       body: body.length ? body : ['No bolted joint is saved in the notebook or the work library.'],
     })
+    for (const preset of state.jointPresets ?? []) {
+      const figure = boltFigure(preset.inputs)
+      if (!figure) continue
+      sections.push({ id: `plot-${preset.id}`, title: `${preset.name} pattern`, body: ['Green is a margin at least 0. Amber is within 0.1 under. Red is further under.'], figure })
+    }
+    const compared = (state.jointPresets ?? []).slice(0, 3)
+    if (compared.length >= 2) {
+      const rows = compareColumns(compared.map((preset) => ({ name: preset.name, inputs: preset.inputs, summary: preset.summary }))).filter((row) => row.different)
+      sections.push({
+        id: 'joint-compare',
+        title: 'Joint comparison',
+        body: rows.length ? rows.map((row) => `${row.key}: ${row.values.join(' | ')}`) : ['The saved joints use the same inputs.'],
+      })
+    }
   }
 
   return {
@@ -181,6 +197,28 @@ export function buildReport(state: Persisted, projectId: string, flags: ReportFl
       notes: flags.notes ? (project?.notes ?? '') : '',
     },
     sections,
+  }
+}
+
+function boltFigure(inputs: Record<string, string>): BoltFigure | undefined {
+  try {
+    const result = jointFromFields(inputs)
+    return {
+      kind: 'bolts',
+      bolts: result.bolts.map((bolt) => {
+        const margins = [bolt.yieldMargin, bolt.ultimateMargin, bolt.separationMargin].filter((value) => Number.isFinite(value))
+        const worst = margins.length ? Math.min(...margins) : 0
+        return {
+          id: bolt.id,
+          x: bolt.x * 1000,
+          y: bolt.y * 1000,
+          tone: worst >= 0 ? 'pass' as const : worst >= -0.1 ? 'warn' as const : 'fail' as const,
+          label: `${bolt.id} ${(bolt.shear / 1000).toFixed(1)} kN`,
+        }
+      }),
+    }
+  } catch {
+    return undefined
   }
 }
 

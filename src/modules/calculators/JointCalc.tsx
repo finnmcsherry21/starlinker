@@ -12,6 +12,7 @@ import type { ReportDocument } from '@/lib/report'
 import { useApp } from '@/state/useApp'
 import { GRADES } from '@/lib/bolts'
 import { jointSummary, type JointResult } from '@/lib/joint/analyze'
+import { compareColumns } from '@/lib/joint/compare'
 import { INCH_LENGTHS_IN, JOINT_THREADS, METRIC_LENGTHS_MM } from '@/lib/joint/catalog'
 import { ECCENTRIC_EXAMPLE, FATIGUE_EXAMPLE } from '@/lib/joint/example'
 import { jointFromFields } from '@/lib/joint/fromFields'
@@ -22,7 +23,7 @@ import { parseToSi } from '@/lib/units'
 
 export function JointCalc() {
   const { values, set, replace } = useDraft('joint', ECCENTRIC_EXAMPLE)
-  const { jointPresets, mutate } = useApp()
+  const { jointPresets, customFasteners, customMaterials, mutate } = useApp()
   const result = useMemo(() => attempt(() => jointFromFields(values)), [values])
   const [library, setLibrary] = useState<LibraryRecord[]>([])
   const [notice, setNotice] = useState<string | null>(null)
@@ -50,7 +51,7 @@ export function JointCalc() {
         'In-plane shear is the elastic method: primary load shared equally, secondary load M r / Σr². It is not the instantaneous-center method.',
         'Out-of-plane moment is heel-toe about the centroid. It assumes the joint is still closed. It is not a flange-prying model with an edge fulcrum.',
         'Member stiffness is a pair of cones that meet at mid-grip. The default half-angle is 30°. No washer means the cone starts at 1.5 diameters.',
-        'The torque is the nominal preload. α_A = Fmax/Fmin is placed geometrically around that nominal. Embedding is subtracted. Temperature is signed.',
+        'Scatter is one model. α_A = Fmax/Fmin already includes friction scatter, so a K range is used instead of α_A, not on top of it. Embedding and temperature come after that choice.',
         'Bolt stress uses the maximum preload. Separation and slip use the minimum. Load factors multiply external loads only.',
         'Screening endurance is min(0.5 Sut, 700 MPa), times 0.7 for cut threads. That is not Shigley Table 8-17 and not a code allowable.',
         'Strengths are typical or specification minimums, labeled on the grade. Confirm the fastener specification before a released tool.',
@@ -99,7 +100,7 @@ export function JointCalc() {
               setNotice(result.error)
               return
             }
-            const document = jointPacket(values.name.trim() || 'Bolted joint', values, summary)
+            const document = jointPacket(values.name.trim() || 'Bolted joint', values, summary, result.value)
             downloadPdf(document, `${(values.name || 'joint').replace(/[^\w\- ]+/g, '')}.pdf`).catch((caught: unknown) => {
               setNotice(caught instanceof Error ? caught.message : 'Could not build the PDF.')
             })
@@ -108,6 +109,7 @@ export function JointCalc() {
           Export PDF
         </Button>
       </div>
+      <JointCompare presets={jointPresets ?? []} />
       <PresetBar
         presets={jointPresets ?? []}
         onSave={() => {
@@ -177,6 +179,20 @@ export function JointCalc() {
           label="Fastener"
           value={values.size}
           onChange={(size) => {
+            const saved = (customFasteners ?? []).find((entry) => entry.id === size)
+            if (saved) {
+              replace({
+                ...values,
+                size: 'custom',
+                customNominal: saved.nominal,
+                customPitch: saved.pitch,
+                customArea: saved.tensileArea,
+                customProof: saved.proof,
+                customYield: saved.yield,
+                customUltimate: saved.ultimate,
+              })
+              return
+            }
             const nextThread = JOINT_THREADS.find((entry) => entry.id === size)
             const grade = GRADES.find((entry) => entry.id === values.grade)
             const next: Record<string, string> = { ...values, size }
@@ -206,6 +222,13 @@ export function JointCalc() {
               <option key={entry.id} value={entry.id}>{entry.label}</option>
             ))}
           </optgroup>
+          {(customFasteners ?? []).length ? (
+            <optgroup label="Saved fasteners">
+              {(customFasteners ?? []).map((entry) => (
+                <option key={entry.id} value={entry.id}>{entry.name}</option>
+              ))}
+            </optgroup>
+          ) : null}
         </SelectField>
         <SelectField label="Property class" value={values.grade} onChange={(grade) => set('grade', grade)}>
           {GRADES.filter((grade) => !thread || grade.system === 'both' || grade.system === thread.system).map((grade) => (
@@ -295,7 +318,19 @@ export function JointCalc() {
         </div>
         {Array.from({ length: Number(values.layers) || 0 }, (_, index) => (
           <div key={index} className="grid gap-3 sm:grid-cols-2">
-            <MaterialField syncGlobal={false} label={`Layer ${index + 1}`} value={values[`l${index}`] ?? 'steel-1018-cd'} onChange={(id) => set(`l${index}`, id)} />
+            <MaterialField syncGlobal={false} label={`Layer ${index + 1}`} value={values[`l${index}`] === 'custom' ? '' : (values[`l${index}`] ?? 'steel-1018-cd')} onChange={(id) => set(`l${index}`, id)} />
+            {(customMaterials ?? []).length ? (
+              <label className="text-sm">Saved material
+                <select className="mt-1 w-full rounded-md border border-line bg-paper px-2 py-2 text-sm" aria-label={`Saved material ${index + 1}`} value={values[`l${index}`] === 'custom' ? (values[`l${index}id`] ?? '') : ''} onChange={(event) => {
+                  const saved = (customMaterials ?? []).find((entry) => entry.id === event.target.value)
+                  if (!saved) return
+                  replace({ ...values, [`l${index}`]: 'custom', [`l${index}id`]: saved.id, [`l${index}name`]: saved.name, [`l${index}e`]: saved.modulus, [`l${index}cte`]: saved.expansion, [`l${index}sy`]: saved.yield, [`l${index}su`]: saved.ultimate })
+                }}>
+                  <option value="">Built-in material above</option>
+                  {(customMaterials ?? []).map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
+                </select>
+              </label>
+            ) : null}
             <UnitField label={`Layer ${index + 1} thickness`} dimension="length" value={values[`l${index}t`] ?? '10 mm'} onChange={(value) => set(`l${index}t`, value)} />
           </div>
         ))}
@@ -361,19 +396,30 @@ export function JointCalc() {
         ) : (
           <>
             <UnitField label="Nut factor K" dimension="dimensionless" value={values.k} onChange={(value) => set('k', value)} minimum={0} hint="T = K F d. Dry steel is often 0.20." />
-            <SelectField label="K range" value={values.kBand ?? 'no'} onChange={(kBand) => set('kBand', kBand)}>
+            <SelectField label="K range" value={values.kBand ?? 'no'} onChange={(kBand) => replace({
+              ...values,
+              kBand,
+              kMin: values.kMin?.trim() ? values.kMin : '0.15',
+              kMax: values.kMax?.trim() ? values.kMax : '0.25',
+            })}>
               <option value="no">Single K</option>
               <option value="yes">Low and high K</option>
             </SelectField>
             {values.kBand === 'yes' ? (
               <>
-                <UnitField label="Low nut factor" dimension="dimensionless" value={values.kMin ?? '0.15'} onChange={(value) => set('kMin', value)} minimum={0} />
-                <UnitField label="High nut factor" dimension="dimensionless" value={values.kMax ?? '0.25'} onChange={(value) => set('kMax', value)} minimum={0} />
+                <UnitField label="Low nut factor" dimension="dimensionless" value={values.kMin ?? ''} onChange={(value) => set('kMin', value)} minimum={0} />
+                <UnitField label="High nut factor" dimension="dimensionless" value={values.kMax ?? ''} onChange={(value) => set('kMax', value)} minimum={0} />
               </>
             ) : null}
           </>
         )}
-        <UnitField label="Tightening factor α_A" dimension="dimensionless" value={values.alphaA} onChange={(value) => set('alphaA', value)} minimum={1} hint="VDI 2230. 1 is no scatter. The band sits around the torque." />
+        {values.kBand === 'yes' ? (
+          <p className="text-xs text-muted sm:col-span-2">K range is the scatter model. α_A is not applied on top of it, because α_A already includes friction scatter.</p>
+        ) : (
+          <UnitField label="Tightening factor α_A" dimension="dimensionless" value={values.alphaA} onChange={(value) => set('alphaA', value)} minimum={1} hint="VDI 2230. Used only when you are not entering a K range." />
+        )}
+        <UnitField label="Cold temperature" dimension="deltaTemp" value={values.tCold ?? '-20 degC'} onChange={(value) => set('tCold', value)} signed />
+        <UnitField label="Hot temperature" dimension="deltaTemp" value={values.tHot ?? '60 degC'} onChange={(value) => set('tHot', value)} signed />
         <UnitField label="Embedding" dimension="length" value={values.embed} onChange={(value) => set('embed', value)} hint="A few micrometres is typical. Try 0.005 mm." />
         <UnitField label="Temperature change" dimension="deltaTemp" value={values.deltaT} onChange={(value) => set('deltaT', value)} signed />
         <UnitField label="Friction interfaces" dimension="dimensionless" value={values.interfaces} onChange={(value) => set('interfaces', value)} minimum={0} />
@@ -469,6 +515,14 @@ function Summary({ result }: { result: JointResult }) {
         <>
           <Quantity label="Dowel shear" value={result.dowel.shearStress} dimension="pressure" note={`n ${cell(result.dowel.shearFactor)} on 0.577 Sy`} />
           <Quantity label="Dowel bearing" value={result.dowel.bearingStress} dimension="pressure" note={`n ${cell(result.dowel.bearingFactor)}`} />
+        </>
+      ) : null}
+      {result.thermal ? (
+        <>
+          <p className="text-xs text-muted">
+            Preload is lowest at a {temperatureChange(result.thermal.lowest.temperature)} change ({(result.thermal.lowest.preload / 1000).toFixed(2)} kN) and highest at a {temperatureChange(result.thermal.highest.temperature)} change ({(result.thermal.highest.preload / 1000).toFixed(2)} kN). Peak preload stress on the tensile area is {(result.thermal.peakStress / 1e6).toFixed(0)} MPa.
+          </p>
+          <ThermalCurve points={result.thermal.points} />
         </>
       ) : null}
       {bolt ? (
@@ -638,6 +692,51 @@ function PreloadBand({ min, nominal, max }: { min: number; nominal: number; max:
   )
 }
 
+function JointCompare({ presets }: { presets: { id: string; name: string; inputs: Record<string, string>; summary: string }[] }) {
+  const [picked, setPicked] = useState<string[]>([])
+  const chosen = presets.filter((preset) => picked.includes(preset.id)).slice(0, 3)
+  const rows = chosen.length >= 2 ? compareColumns(chosen) : []
+  const different = rows.filter((row) => row.different).slice(0, 8)
+  return (
+    <div className="space-y-2 rounded-lg border border-line bg-panel-2/60 p-3">
+      <p className="text-sm font-medium">Compare saved joints</p>
+      <div className="flex flex-wrap gap-2">
+        {presets.map((preset) => (
+          <label key={preset.id} className="flex items-center gap-1 text-sm">
+            <input
+              type="checkbox"
+              checked={picked.includes(preset.id)}
+              onChange={(event) => {
+                setPicked((current) => {
+                  if (!event.target.checked) return current.filter((id) => id !== preset.id)
+                  return current.length >= 3 ? current : [...current, preset.id]
+                })
+              }}
+            />
+            {preset.name}
+          </label>
+        ))}
+      </div>
+      {different.length ? (
+        <table className="w-full text-left text-sm">
+          <caption className="sr-only">Inputs that differ</caption>
+          <thead>
+            <tr>{['Input', ...chosen.map((column) => column.name)].map((heading) => <th key={heading} className="px-2 py-1 text-xs text-muted">{heading}</th>)}</tr>
+          </thead>
+          <tbody>
+            {different.map((row) => (
+              <tr key={row.key} className="bg-warn/10">
+                <th className="px-2 py-1 text-left font-medium" scope="row">{row.key}</th>
+                {row.values.map((value, index) => <td key={chosen[index]?.id ?? index} className="px-2 py-1">{value || '—'}</td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : <p className="text-xs text-muted">Pick two or three presets. Rows that differ are highlighted.</p>}
+    </div>
+  )
+}
+
 function PresetBar({
   presets,
   onSave,
@@ -672,19 +771,58 @@ function PresetBar({
   )
 }
 
-function jointPacket(name: string, inputs: Record<string, string>, summary: string): ReportDocument {
+function jointPacket(name: string, inputs: Record<string, string>, summary: string, result: JointResult): ReportDocument {
   return {
-    meta: { project: name, author: '', revision: '', date: new Date().toISOString().slice(0, 10), notes: 'First-pass bolted joint. Confirm the fastener specification.' },
+    meta: { project: name, author: '', revision: '', date: new Date().toISOString().slice(0, 10), notes: 'First-pass bolted joint. Confirm the fastener specification. Scatter is either a K range or α_A, not both.' },
     sections: [
       { id: 'inputs', title: 'Inputs', body: Object.entries(inputs).filter(([, value]) => value.trim()).map(([key, value]) => `${key}: ${value}`) },
-      { id: 'results', title: 'Results', body: [summary] },
+      {
+        id: 'results',
+        title: 'Results',
+        body: [summary],
+        figure: {
+          kind: 'bolts',
+          bolts: result.bolts.map((bolt) => ({
+            id: bolt.id,
+            x: bolt.x * 1000,
+            y: bolt.y * 1000,
+            tone: worstMargin(bolt) >= 0 ? 'pass' : worstMargin(bolt) >= -0.1 ? 'warn' : 'fail',
+            label: `${bolt.id} ${(bolt.shear / 1000).toFixed(1)} kN`,
+          })),
+        },
+      },
       { id: 'assumptions', title: 'Assumptions', body: [
         'Cone stiffness, Shigley Chapter 8. Minimum preload for separation and slip. Maximum preload for bolt stress.',
         'Interaction (σ/Sy)² + (τ/(Sy/√3))² = 1/n², distortion-energy.',
-        'Nut-factor range and α_A both widen the preload band. The wider end is used.',
+        'Scatter is one model. A K range replaces α_A. VDI 2230 α_A already includes friction scatter.',
       ] },
     ],
   }
+}
+
+function temperatureChange(kelvin: number): string {
+  const rounded = Math.round(kelvin * 10) / 10
+  return `${rounded > 0 ? '+' : ''}${rounded} °C`
+}
+
+function ThermalCurve({ points }: { points: { temperature: number; preload: number }[] }) {
+  const temperatures = points.map((point) => point.temperature)
+  const loads = points.map((point) => point.preload)
+  const minT = Math.min(...temperatures)
+  const maxT = Math.max(...temperatures)
+  const minF = Math.min(...loads)
+  const maxF = Math.max(...loads)
+  const x = (temperature: number) => 16 + ((temperature - minT) / (maxT - minT || 1)) * 200
+  const y = (preload: number) => 70 - ((preload - minF) / (maxF - minF || 1)) * 54
+  const path = points.map((point, index) => `${index ? 'L' : 'M'} ${x(point.temperature).toFixed(1)} ${y(point.preload).toFixed(1)}`).join(' ')
+  return (
+    <figure>
+      <svg viewBox="0 0 230 84" role="img" aria-label="Preload versus temperature change" className="w-full max-w-sm">
+        <path d={path} fill="none" stroke="currentColor" strokeWidth="1.5" />
+      </svg>
+      <figcaption className="text-xs text-muted">Preload versus temperature change from the install temperature, in °C.</figcaption>
+    </figure>
+  )
 }
 
 function CoordinateField({ value, onChange }: { value: string; onChange: (value: string) => void }) {

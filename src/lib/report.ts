@@ -6,10 +6,37 @@ export type ReportMeta = {
   notes: string
 }
 
+export type BoltFigure = {
+  kind: 'bolts'
+  bolts: { id: string; x: number; y: number; tone: 'pass' | 'warn' | 'fail'; label: string }[]
+}
+
 export type ReportSection = {
   id: string
   title: string
   body: string[]
+  figure?: BoltFigure
+}
+
+function figureSvg(figure: BoltFigure): string {
+  const xs = figure.bolts.map((bolt) => bolt.x)
+  const ys = figure.bolts.map((bolt) => bolt.y)
+  const minX = Math.min(...xs)
+  const maxX = Math.max(...xs)
+  const minY = Math.min(...ys)
+  const maxY = Math.max(...ys)
+  const span = Math.max(maxX - minX, maxY - minY, 1)
+  const pad = span * 0.2
+  const x0 = (minX + maxX) / 2 - span / 2 - pad
+  const y0 = (minY + maxY) / 2 - span / 2 - pad
+  const size = span + pad * 2
+  const color = { pass: '#1f7a4d', warn: '#a15c07', fail: '#b42318' }
+  const circles = figure.bolts.map((bolt) => {
+    const sx = ((bolt.x - x0) / size) * 220
+    const sy = 220 - ((bolt.y - y0) / size) * 220
+    return `<circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="8" fill="${color[bolt.tone]}" /><text x="${(sx + 10).toFixed(1)}" y="${(sy + 4).toFixed(1)}" font-size="11" fill="#1c1915">${escapeHtml(bolt.label)}</text>`
+  }).join('')
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 220" width="220" height="220" role="img" aria-label="Bolt pattern">${circles}</svg>`
 }
 
 export type ReportDocument = {
@@ -62,6 +89,8 @@ export function reportHtml(document: ReportDocument): string {
   const sectionHtml = sections
     .map(
       (section) => `<section><h2>${escapeHtml(section.title)}</h2>${
+        section.figure ? figureSvg(section.figure) : ''
+      }${
         section.body.length === 0
           ? '<p class="empty">Nothing selected in this section.</p>'
           : section.body.map((paragraph) => `<p>${escapeHtml(paragraph)}</p>`).join('')
