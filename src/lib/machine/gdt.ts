@@ -49,6 +49,16 @@ const MODIFIER: Record<MaterialModifier, string> = { RFS: '', MMC: 'Ⓜ', LMC: '
  * One feature control frame in ASME Y14.5 order: characteristic, tolerance (optional diameter zone
  * and material condition), then up to three datum references. This draws the frame. It is not the text of the standard.
  */
+export type FrameCompartments = {
+  /** Characteristic, tolerance zone, then datums in precedence: primary, secondary, tertiary. */
+  cells: string[]
+  frame: string
+  note: string
+}
+
+const FRAME_NOTE =
+  'Documentation helper, not the text of ASME Y14.5-2018. Compartment order is the characteristic symbol, then the tolerance zone, then datum references in precedence. RFS is the omitted modifier. Locating dimensions are basic.'
+
 export function featureControlFrame(input: {
   characteristic: string
   tolerance: number
@@ -56,17 +66,40 @@ export function featureControlFrame(input: {
   toleranceModifier: MaterialModifier
   datums: { letter: string; modifier: MaterialModifier }[]
 }): string {
+  return frameCompartments(input).frame
+}
+
+/** ASME Y14.5 compartment order. The note says this drawing is a helper. */
+export function frameCompartments(input: {
+  characteristic: string
+  tolerance: number
+  diameterZone: boolean
+  toleranceModifier: MaterialModifier
+  datums: { letter: string; modifier: MaterialModifier }[]
+}): FrameCompartments {
   const symbol = FCF_SYMBOLS.find((entry) => entry.id === input.characteristic)
   if (!symbol) throw new Error('Pick a characteristic.')
   if (input.datums.length > 3) throw new Error('A frame has at most three datum references.')
   const tolerance = requireFinite('Tolerance', input.tolerance, { min: 0 })
-  const zone = `${input.diameterZone ? '⌀ ' : ''}${tolerance}${MODIFIER[input.toleranceModifier]}`
+  const zone = `${input.diameterZone ? '⌀ ' : ''}${trimNumber(tolerance)}${MODIFIER[input.toleranceModifier]}`
   const datums = input.datums.map((datum) => {
     const letter = datum.letter.trim().toUpperCase()
     if (!/^[A-Z]$/.test(letter)) throw new Error('A datum reference is a single letter.')
     return `${letter}${MODIFIER[datum.modifier]}`
   })
-  return [symbol.symbol, zone, ...datums].join(' | ')
+  const cells = [symbol.symbol, zone, ...datums]
+  return { cells, frame: cells.join(' | '), note: FRAME_NOTE }
+}
+
+function trimNumber(value: number): string {
+  return String(Number(value.toPrecision(6)))
+}
+
+/** Boxed basic dimension. The box marks a theoretically exact value. */
+export function basicDimension(label: string): string {
+  const text = label.trim()
+  if (!text) throw new Error('A basic dimension needs a value.')
+  return `[${text}]`
 }
 
 /** Bonus tolerance when a feature of size departs from MMC. Hole MMC is the smallest hole. */

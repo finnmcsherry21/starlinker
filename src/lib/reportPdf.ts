@@ -73,13 +73,14 @@ export async function downloadPdf(document: ReportDocument, filename: string) {
   for (const section of document.sections) {
     pdf.setFont('times', 'bold')
     pdf.setFontSize(13)
-    ensure(20)
+    ensure(section.figure ? 210 : 36)
     pdf.text(section.title, margin, y)
     y += 16
     if (section.figure) {
-      ensure(150)
+      ensure(188)
       drawBolts(pdf, section.figure, margin, y)
-      y += 150
+      y += 156
+      paragraph('Bolt pattern, coordinates in millimetres. Green is a margin at least 0. Amber is within 0.1 under. Red is further under.', 9, 12)
     }
     if (section.body.length === 0) paragraph('Nothing in this section.')
     else for (const block of section.body) paragraph(block)
@@ -109,7 +110,7 @@ function drawBolts(pdf: import('jspdf').jsPDF, figure: BoltFigure, x: number, y:
   const minY = Math.min(...ys)
   const maxY = Math.max(...ys)
   const span = Math.max(maxX - minX, maxY - minY, 1)
-  const size = 130
+  const size = 148
   const color = { pass: [31, 122, 77], warn: [161, 92, 7], fail: [180, 35, 24] } as const
   pdf.setDrawColor(180)
   pdf.rect(x, y, size, size)

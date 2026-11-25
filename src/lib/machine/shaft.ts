@@ -170,6 +170,61 @@ export function solveShaftDiameter(
   return hi
 }
 
+export type DeGoodmanInput = {
+  momentAlt: number
+  momentMean: number
+  torqueAlt: number
+  torqueMean: number
+  kf: number
+  kfs: number
+  /** Fully corrected endurance, given. The preliminary estimate does not recompute Marin factors. */
+  endurance: number
+  ultimate: number
+}
+
+/**
+ * Shigley DE-Goodman first estimate.
+ * A = √[4(Kf Ma)² + 3(Kfs Ta)²], B = √[4(Kf Mm)² + 3(Kfs Tm)²].
+ * 1/n = 16/(π d³) (A/Se + B/Sut).
+ */
+export function deGoodmanFactor(input: DeGoodmanInput & { diameter: number }): number {
+  const loads = deGoodmanLoads(input)
+  const d = requireFinite('Diameter', input.diameter)
+  if (!(d > 0)) throw new Error('Diameter must be positive.')
+  const sum = loads.alternating / loads.endurance + loads.midrange / loads.ultimate
+  if (sum === 0) return Number.POSITIVE_INFINITY
+  return 1 / ((16 / (Math.PI * d ** 3)) * sum)
+}
+
+/** Minimum diameter for a DE-Goodman factor. Se is an input, so the size factor is not iterated. */
+export function deGoodmanDiameter(input: DeGoodmanInput & { factor: number }): number {
+  const loads = deGoodmanLoads(input)
+  const n = requireFinite('Factor of safety', input.factor)
+  if (!(n > 0)) throw new Error('Factor of safety must be positive.')
+  const sum = loads.alternating / loads.endurance + loads.midrange / loads.ultimate
+  if (!(sum > 0)) throw new Error('The alternating and midrange loads are both zero.')
+  return ((16 * n * sum) / Math.PI) ** (1 / 3)
+}
+
+function deGoodmanLoads(input: DeGoodmanInput) {
+  const momentAlt = nonNegative('Alternating moment', input.momentAlt)
+  const momentMean = nonNegative('Midrange moment', input.momentMean)
+  const torqueAlt = nonNegative('Alternating torque', input.torqueAlt)
+  const torqueMean = nonNegative('Midrange torque', input.torqueMean)
+  const kf = requireFinite('Kf', input.kf)
+  const kfs = requireFinite('Kfs', input.kfs)
+  const endurance = requireFinite('Endurance', input.endurance)
+  const ultimate = requireFinite('Ultimate strength', input.ultimate)
+  if (!(kf > 0) || !(kfs > 0)) throw new Error('Kf and Kfs must be positive.')
+  if (!(endurance > 0) || !(ultimate > 0)) throw new Error('Endurance and ultimate strength must be positive.')
+  return {
+    alternating: Math.sqrt(4 * (kf * momentAlt) ** 2 + 3 * (kfs * torqueAlt) ** 2),
+    midrange: Math.sqrt(4 * (kf * momentMean) ** 2 + 3 * (kfs * torqueMean) ** 2),
+    endurance,
+    ultimate,
+  }
+}
+
 /** Square key. Shear uses the full key width. Bearing uses half the height in the shaft. */
 export function keyStress(torque: number, diameter: number, width: number, height: number, length: number): {
   shear: number

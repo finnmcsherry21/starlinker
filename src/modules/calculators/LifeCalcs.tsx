@@ -4,7 +4,7 @@ import { Callout, LimitBadge, Quantity, limitTone } from '@/components/Readout'
 import { SelectField, UnitField } from '@/components/UnitField'
 import { LIFE_LINKS, SCREW_LINKS, VendorLinks } from '@/components/VendorLinks'
 import { useDraft } from '@/hooks/useDraft'
-import { blockEquivalent, lifeHours, linearLifeKm, loadForLife, ratingForLife, ratingLifeMillion, staticFactor } from '@/lib/machine/bearing'
+import { blockEquivalent, lifeHours, linearLifeKm, loadForLife, ratingForLife, ratingLifeMillion, ratingLifeMultiple, reliabilityInService, requiredCatalogRating, selectCatalogBearing, staticFactor } from '@/lib/machine/bearing'
 import { screwBuckling, screwCriticalRpm, screwDnRpm, screwLife, screwMaxSpan, screwStiffness, type ScrewEnds } from '@/lib/machine/ballscrew'
 import { attempt, read } from '@/modules/calculators/read'
 
@@ -80,7 +80,24 @@ export function BearingCalc() {
         const hours = speed > 0 ? lifeHours(lifeMillion, speed) : null
         const kilometres = values.family === 'linear' ? linearLifeKm(values.solve === 'rating' ? rating : dynamic, solvedLoad, exponent, basisM / 1000) : null
         const fs = staticFactor(read(values, 'staticRating', 'force', 'Static rating'), read(values, 'staticLoad', 'force', 'Static load'))
-        return { exponent, required, hours, kilometres, rating, solvedLoad, lifeMillion, fs, block, speed }
+        const catalogText = {
+          ...values,
+          catalogLoad: values.catalogLoad?.trim() ? values.catalogLoad : '2.5 kN',
+          catalogFactor: values.catalogFactor?.trim() ? values.catalogFactor : '1.2',
+          catalogLife: values.catalogLife?.trim() ? values.catalogLife : '25000 h',
+          catalogSpeed: values.catalogSpeed?.trim() ? values.catalogSpeed : '350 rpm',
+          catalogReliability: values.catalogReliability?.trim() ? values.catalogReliability : '0.90',
+        }
+        const catalogLoad = read(catalogText, 'catalogLoad', 'force', 'Catalog radial load')
+        const catalogFactor = read(catalogText, 'catalogFactor', 'dimensionless', 'Application factor')
+        const catalogHours = read(catalogText, 'catalogLife', 'time', 'Catalog life') / 3600
+        const catalogRpm = rpmOf(read(catalogText, 'catalogSpeed', 'angularVelocity', 'Catalog speed'))
+        const catalogReliability = read(catalogText, 'catalogReliability', 'dimensionless', 'Reliability')
+        const multiple = ratingLifeMultiple(catalogHours, catalogRpm)
+        const requiredRating = requiredCatalogRating({ radialLoad: catalogLoad, applicationFactor: catalogFactor, lifeMultiple: multiple, reliability: catalogReliability })
+        const selected = selectCatalogBearing(requiredRating / 1000)
+        const service = selected ? reliabilityInService({ catalogRating: selected.c10kN * 1000, radialLoad: catalogLoad, applicationFactor: catalogFactor, lifeMultiple: multiple }) : null
+        return { exponent, required, hours, kilometres, rating, solvedLoad, lifeMillion, fs, block, speed, multiple, requiredRating, selected, service }
       }),
     [values],
   )
@@ -99,6 +116,7 @@ export function BearingCalc() {
         'Ball exponent is 3. Roller exponent is 10/3.',
         'A linear block load is an equal share. Moments are split by the block count and span you enter.',
         'Static pass target defaults to 2. Raise it for shock or a hanging axis.',
+        'The 02-series table is the deep-groove ratings named in Shigley Table 11-2 worked problems. It is not an SKF catalog.',
       ]}
       summary={summary}
       inputs={values}
@@ -126,6 +144,13 @@ export function BearingCalc() {
               word="Static"
               detail={`Static factor ${result.value.fs.toFixed(2)} against ${values.staticTarget}. Target ${values.staticTarget}.`}
             />
+            {values.family === 'rotary' ? (
+              <>
+                <p className="pt-2 text-sm font-medium">Catalog rating, manufacturer 2 Weibull</p>
+                <p className="text-xs text-muted">Life multiple xD {result.value.multiple.toFixed(0)}. Required C10 {(result.value.requiredRating / 1000).toFixed(1)} kN.</p>
+                <p className="text-sm">{result.value.selected ? `02-${result.value.selected.boreMm} mm, catalog C10 ${result.value.selected.c10kN.toFixed(1)} kN. Reliability in service ${result.value.service?.toFixed(3)}.` : 'None of the listed 02-series rows meets that rating.'}</p>
+              </>
+            ) : null}
             <VendorLinks links={LIFE_LINKS} />
           </>
         ) : (
@@ -156,6 +181,11 @@ export function BearingCalc() {
           <>
             <UnitField label="Speed" dimension="angularVelocity" value={values.speed} onChange={(value) => set('speed', value)} />
             <UnitField label="Required life" dimension="time" value={values.lifeHours} onChange={(value) => set('lifeHours', value)} />
+            <UnitField label="Catalog radial load" dimension="force" value={values.catalogLoad ?? '2.5 kN'} onChange={(value) => set('catalogLoad', value)} />
+            <UnitField label="Application factor" dimension="dimensionless" value={values.catalogFactor ?? '1.2'} onChange={(value) => set('catalogFactor', value)} minimum={0} />
+            <UnitField label="Catalog life" dimension="time" value={values.catalogLife ?? '25000 h'} onChange={(value) => set('catalogLife', value)} />
+            <UnitField label="Catalog speed" dimension="angularVelocity" value={values.catalogSpeed ?? '350 rpm'} onChange={(value) => set('catalogSpeed', value)} />
+            <UnitField label="Reliability" dimension="dimensionless" value={values.catalogReliability ?? '0.90'} onChange={(value) => set('catalogReliability', value)} minimum={0} hint="0.90 is the catalog rating reliability." />
           </>
         ) : (
           <>

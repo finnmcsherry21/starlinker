@@ -12,7 +12,7 @@ import { lineBalance } from '@/lib/machine/balance'
 import { processCost } from '@/lib/machine/cost'
 import { makeFromProcess, PROCESS_RATES } from '@/lib/processAdvisor'
 import { gageRange } from '@/lib/machine/gage'
-import { FCF_SYMBOLS, featureControlFrame, fixedFastenerTolerance, floatingFastenerTolerance, positionBonus, positionWithBonus } from '@/lib/machine/gdt'
+import { FCF_SYMBOLS, basicDimension, fixedFastenerTolerance, floatingFastenerTolerance, frameCompartments, positionBonus, positionWithBonus } from '@/lib/machine/gdt'
 import { nioshLift, type Coupling, type DurationBand } from '@/lib/machine/niosh'
 import { parseLooseNumber } from '@/lib/validate'
 import { attempt, read } from '@/modules/calculators/read'
@@ -455,7 +455,7 @@ export function GdtCalc() {
       const floating = floatingFastenerTolerance(hole, fastener)
       const fixed = fixedFastenerTolerance(hole, fastener)
       const stated = values.tolerance?.trim() ? read(values, 'tolerance', 'length', 'Position tolerance') : 0.0002
-      const frame = featureControlFrame({
+      const drawn = frameCompartments({
         characteristic: values.characteristic || 'position',
         tolerance: stated * 1000,
         diameterZone: values.zone !== 'no',
@@ -466,7 +466,7 @@ export function GdtCalc() {
           { letter: values.datumC || 'C', modifier: modifierOf(values.modC) },
         ].filter((datum) => datum.letter.trim()),
       })
-      return { bonus, floating, fixed, frame, total: positionWithBonus(floating, bonus) }
+      return { bonus, floating, fixed, frame: drawn.frame, cells: drawn.cells, note: drawn.note, basic: basicDimension(`${(stated * 1000).toFixed(3)} mm`), total: positionWithBonus(floating, bonus) }
     }),
     [values],
   )
@@ -485,7 +485,16 @@ export function GdtCalc() {
       results={
         result.ok ? (
           <>
-            <p className="rounded border border-ink px-3 py-2 text-center font-mono text-lg" aria-label="Feature control frame">{result.value.frame}</p>
+            <div>
+              <p className="text-xs uppercase tracking-wide text-muted">Documentation helper, not ASME Y14.5</p>
+              <div className="mt-1 inline-flex max-w-full border-2 border-ink font-mono text-lg" role="img" aria-label={`Feature control frame ${result.value.frame}`}>
+                {result.value.cells.map((cell, index) => (
+                  <span key={`${cell}-${index}`} className="border-r-2 border-ink px-3 py-1 last:border-r-0">{cell}</span>
+                ))}
+              </div>
+              <p className="mt-1 text-xs text-muted">{result.value.note}</p>
+              <p className="mt-2 text-sm">Basic <span className="inline-block border border-ink px-2 font-mono">{result.value.basic.slice(1, -1)}</span> <span className="text-xs text-muted">The box is the basic-dimension frame. {result.value.basic}</span></p>
+            </div>
             <Quantity label="Floating fastener T" value={result.value.floating} dimension="length" note="T = H − F" />
             <Quantity label="Fixed fastener T" value={result.value.fixed} dimension="length" note="T = (H − F)/2. Unequal split sums to H − F." />
             <Quantity label="Bonus" value={result.value.bonus} dimension="length" />

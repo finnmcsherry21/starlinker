@@ -2,7 +2,6 @@ import { materialById, ultimatePa, yieldPa } from '@/data/materials'
 import { nominalMeters, tensileStressArea, type BoltGrade } from '@/lib/bolts'
 import { fastenerElastic, gradeById, gripSplit, isoWasher, JOINT_THREADS, standardThreadLength } from '@/lib/joint/catalog'
 import { analyzeJoint, type JointLayer, type JointResult } from '@/lib/joint/analyze'
-import { thermalSweep } from '@/lib/joint/preload'
 import { circularPattern, linearPattern, parseCoordinates, rectangularPattern } from '@/lib/joint/pattern'
 import { read } from '@/modules/calculators/read'
 
@@ -200,6 +199,13 @@ export function jointFromFields(values: Record<string, string>): JointResult {
     dowelDiameter: values.dowels === 'yes' ? read(values, 'dowelD', 'length', 'Dowel diameter') : undefined,
     dowelThickness: values.dowels === 'yes' ? read(values, 'dowelT', 'length', 'Dowel bearing thickness') : undefined,
     dowelYield: values.dowels === 'yes' ? read(values, 'dowelSy', 'pressure', 'Dowel yield') : undefined,
+    thermalRange: (values.tCold ?? '').trim() && (values.tHot ?? '').trim()
+      ? {
+          cold: read(values, 'tCold', 'deltaTemp', 'Cold temperature'),
+          hot: read(values, 'tHot', 'deltaTemp', 'Hot temperature'),
+          steps: 5,
+        }
+      : undefined,
   })
 
   const needed = values.joint === 'tapped' ? grip - (structural[structural.length - 1]?.thickness ?? 0) + read(values, 'engagement', 'length', 'Thread engagement') : grip + 0.8 * diameter
@@ -210,20 +216,7 @@ export function jointFromFields(values: Record<string, string>): JointResult {
   }
   if (split.thread <= 0) notes.push('The standard thread length does not reach the grip. Shear is on the shank.')
   if (values.kBand === 'yes') notes.push('Nut-factor range sets the preload band. α_A is not applied on top of it.')
-  if ((values.tCold ?? '').trim() && (values.tHot ?? '').trim()) {
-    const spring = (result.kb * result.km) / (result.kb + result.km)
-    const sweep = thermalSweep({
-      layers: layers.map((layer) => ({ thickness: layer.thickness, alpha: layer.alpha })),
-      boltAlpha: elastic.alpha,
-      spring,
-      installed: result.preloadNominal,
-      cold: read(values, 'tCold', 'deltaTemp', 'Cold temperature'),
-      hot: read(values, 'tHot', 'deltaTemp', 'Hot temperature'),
-      steps: 5,
-    })
-    const area = thread ? tensileStressArea(thread) : read(values, 'customArea', 'area', 'Tensile area')
-    result.thermal = { ...sweep, peakStress: Math.max(sweep.lowest.preload, sweep.highest.preload) / area }
-  }
+  if (result.governing) notes.push('Margins use the worst preload on the temperature range. The single temperature change is not added as well.')
   result.warnings.unshift(...notes)
   return result
 }

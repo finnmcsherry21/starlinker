@@ -12,7 +12,7 @@ import type { ReportDocument } from '@/lib/report'
 import { useApp } from '@/state/useApp'
 import { GRADES } from '@/lib/bolts'
 import { jointSummary, type JointResult } from '@/lib/joint/analyze'
-import { compareColumns } from '@/lib/joint/compare'
+import { compareColumns, compareJointResults } from '@/lib/joint/compare'
 import { INCH_LENGTHS_IN, JOINT_THREADS, METRIC_LENGTHS_MM } from '@/lib/joint/catalog'
 import { ECCENTRIC_EXAMPLE, FATIGUE_EXAMPLE } from '@/lib/joint/example'
 import { jointFromFields } from '@/lib/joint/fromFields'
@@ -52,7 +52,7 @@ export function JointCalc() {
         'Out-of-plane moment is heel-toe about the centroid. It assumes the joint is still closed. It is not a flange-prying model with an edge fulcrum.',
         'Member stiffness is a pair of cones that meet at mid-grip. The default half-angle is 30°. No washer means the cone starts at 1.5 diameters.',
         'Scatter is one model. α_A = Fmax/Fmin already includes friction scatter, so a K range is used instead of α_A, not on top of it. Embedding and temperature come after that choice.',
-        'Bolt stress uses the maximum preload. Separation and slip use the minimum. Load factors multiply external loads only.',
+        'Bolt stress uses the maximum preload on the temperature range. Separation and slip use the minimum on that range. The single temperature change is not added as well. Load factors multiply external loads only.',
         'Screening endurance is min(0.5 Sut, 700 MPa), times 0.7 for cut threads. That is not Shigley Table 8-17 and not a code allowable.',
         'Strengths are typical or specification minimums, labeled on the grade. Confirm the fastener specification before a released tool.',
       ]}
@@ -521,6 +521,7 @@ function Summary({ result }: { result: JointResult }) {
         <>
           <p className="text-xs text-muted">
             Preload is lowest at a {temperatureChange(result.thermal.lowest.temperature)} change ({(result.thermal.lowest.preload / 1000).toFixed(2)} kN) and highest at a {temperatureChange(result.thermal.highest.temperature)} change ({(result.thermal.highest.preload / 1000).toFixed(2)} kN). Peak preload stress on the tensile area is {(result.thermal.peakStress / 1e6).toFixed(0)} MPa.
+            {result.governing ? ` Separation and slip use ${temperatureChange(result.governing.separationAt)} (${(result.preloadMin / 1000).toFixed(2)} kN). Bolt stress uses ${temperatureChange(result.governing.stressAt)} (${(result.preloadMax / 1000).toFixed(2)} kN).` : ''}
           </p>
           <ThermalCurve points={result.thermal.points} />
         </>
@@ -695,8 +696,8 @@ function PreloadBand({ min, nominal, max }: { min: number; nominal: number; max:
 function JointCompare({ presets }: { presets: { id: string; name: string; inputs: Record<string, string>; summary: string }[] }) {
   const [picked, setPicked] = useState<string[]>([])
   const chosen = presets.filter((preset) => picked.includes(preset.id)).slice(0, 3)
-  const rows = chosen.length >= 2 ? compareColumns(chosen) : []
-  const different = rows.filter((row) => row.different).slice(0, 8)
+  const metrics = chosen.length >= 2 ? compareJointResults(chosen) : []
+  const different = chosen.length >= 2 ? compareColumns(chosen).filter((row) => row.different).slice(0, 6) : []
   return (
     <div className="space-y-2 rounded-lg border border-line bg-panel-2/60 p-3">
       <p className="text-sm font-medium">Compare saved joints</p>
@@ -717,22 +718,32 @@ function JointCompare({ presets }: { presets: { id: string; name: string; inputs
           </label>
         ))}
       </div>
-      {different.length ? (
-        <table className="w-full text-left text-sm">
-          <caption className="sr-only">Inputs that differ</caption>
-          <thead>
-            <tr>{['Input', ...chosen.map((column) => column.name)].map((heading) => <th key={heading} className="px-2 py-1 text-xs text-muted">{heading}</th>)}</tr>
-          </thead>
-          <tbody>
-            {different.map((row) => (
-              <tr key={row.key} className="bg-warn/10">
-                <th className="px-2 py-1 text-left font-medium" scope="row">{row.key}</th>
-                {row.values.map((value, index) => <td key={chosen[index]?.id ?? index} className="px-2 py-1">{value || '—'}</td>)}
+      {metrics.length ? (
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <caption className="sr-only">Computed joint results and the difference from the first joint</caption>
+            <thead>
+              <tr>
+                <th className="px-2 py-1 text-xs text-muted">Result</th>
+                {chosen.map((column) => <th key={column.id} className="px-2 py-1 text-xs text-muted">{column.name}</th>)}
               </tr>
-            ))}
-          </tbody>
-        </table>
-      ) : <p className="text-xs text-muted">Pick two or three presets. Rows that differ are highlighted.</p>}
+            </thead>
+            <tbody>
+              {metrics.map((row) => (
+                <tr key={row.key}>
+                  <th className="px-2 py-1 text-left font-medium" scope="row">{row.label}{row.unit ? ` (${row.unit})` : ''}</th>
+                  {row.values.map((value, index) => (
+                    <td key={chosen[index]?.id ?? index} className={`num px-2 py-1 ${row.worst === index ? 'bg-fail/15' : ''}`}>
+                      {value}{row.deltas[index] ? ` Δ ${row.deltas[index]}` : ''}{row.worst === index ? ' worst' : ''}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : <p className="text-xs text-muted">Pick two or three presets. Margins highlight the worst value. Deltas are from the first joint.</p>}
+      {different.length ? <p className="text-xs text-muted">Inputs that differ: {different.map((row) => row.key).join(', ')}.</p> : null}
     </div>
   )
 }
@@ -795,6 +806,7 @@ function jointPacket(name: string, inputs: Record<string, string>, summary: stri
         'Cone stiffness, Shigley Chapter 8. Minimum preload for separation and slip. Maximum preload for bolt stress.',
         'Interaction (σ/Sy)² + (τ/(Sy/√3))² = 1/n², distortion-energy.',
         'Scatter is one model. A K range replaces α_A. VDI 2230 α_A already includes friction scatter.',
+        'When a temperature range is entered, separation and slip use its lowest preload and bolt stress uses its highest. The single temperature change is not added as well.',
       ] },
     ],
   }

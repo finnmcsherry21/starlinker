@@ -36,7 +36,7 @@ function figureSvg(figure: BoltFigure): string {
     const sy = 220 - ((bolt.y - y0) / size) * 220
     return `<circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="8" fill="${color[bolt.tone]}" /><text x="${(sx + 10).toFixed(1)}" y="${(sy + 4).toFixed(1)}" font-size="11" fill="#1c1915">${escapeHtml(bolt.label)}</text>`
   }).join('')
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 220" width="220" height="220" role="img" aria-label="Bolt pattern">${circles}</svg>`
+  return `<figure class="pattern"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 220" width="220" height="220" role="img" aria-label="Bolt pattern">${circles}</svg><figcaption>Bolt pattern, coordinates in millimetres. Green margin at least 0, amber within 0.1 under, red further under.</figcaption></figure>`
 }
 
 export type ReportDocument = {
@@ -113,6 +113,12 @@ export function reportHtml(document: ReportDocument): string {
   td { padding: 2px 12px 2px 0; }
   h2 { font-size: 15px; margin: 22px 0 8px; }
   p { font-size: 14px; line-height: 1.45; margin: 0 0 8px; white-space: pre-wrap; }
+  section { break-inside: avoid; page-break-inside: avoid; }
+  figure.pattern { margin: 8px 0 12px; }
+  figure.pattern svg { width: 220px; height: 220px; }
+  figcaption { font-size: 12px; color: #5f584e; margin-top: 4px; }
+  @page { margin: 16mm; }
+  @media print { body { background: #fff; } main { margin: 0; max-width: none; box-shadow: none; } }
   .empty { color: #5f584e; }
   footer { margin-top: 28px; border-top: 1px solid #ddd3c4; padding-top: 8px; font-size: 12px; color: #5f584e; }
 </style>

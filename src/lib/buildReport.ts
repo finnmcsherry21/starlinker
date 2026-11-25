@@ -3,7 +3,7 @@ import { bomRollup, lineExtended } from '@/lib/bom'
 import { actionPriority, rpn } from '@/lib/fmea'
 import { taktAndOee } from '@/lib/oee'
 import { projectProgress } from '@/lib/progress'
-import { compareColumns } from '@/lib/joint/compare'
+import { compareJointResults } from '@/lib/joint/compare'
 import { jointFromFields } from '@/lib/joint/fromFields'
 import type { BoltFigure, ReportDocument, ReportSection } from '@/lib/report'
 import { measuredCpk } from '@/lib/machine/studyLink'
@@ -179,11 +179,23 @@ export function buildReport(state: Persisted, projectId: string, flags: ReportFl
     }
     const compared = (state.jointPresets ?? []).slice(0, 3)
     if (compared.length >= 2) {
-      const rows = compareColumns(compared.map((preset) => ({ name: preset.name, inputs: preset.inputs, summary: preset.summary }))).filter((row) => row.different)
+      const columns = compared.map((preset) => ({ name: preset.name, inputs: preset.inputs, summary: preset.summary }))
+      const metrics = compareJointResults(columns)
       sections.push({
         id: 'joint-compare',
         title: 'Joint comparison',
-        body: rows.length ? rows.map((row) => `${row.key}: ${row.values.join(' | ')}`) : ['The saved joints use the same inputs.'],
+        body: [
+          compared.map((preset) => preset.name).join(' | '),
+          ...metrics.map((row) => {
+            const cells = row.values.map((value, index) => {
+              const unit = row.unit ? ` ${row.unit}` : ''
+              const delta = row.deltas[index] ? ` (Δ ${row.deltas[index]}${unit})` : ''
+              const mark = row.worst === index ? ' worst' : ''
+              return `${value}${unit}${delta}${mark}`
+            })
+            return `${row.label}: ${cells.join(' | ')}`
+          }),
+        ],
       })
     }
   }

@@ -5,7 +5,7 @@ import { SelectField, UnitField } from '@/components/UnitField'
 import { Button } from '@/components/ui'
 import { useDraft } from '@/hooks/useDraft'
 import { generalToleranceMm, isoFit, type ItGrade, type ShaftLetter } from '@/lib/machine/fits'
-import { assemblyTemperature, interferenceForPressure, pressFit } from '@/lib/machine/pressfit'
+import { assemblyTemperatures, interferenceForPressure, pressFit } from '@/lib/machine/pressfit'
 import { attempt, read } from '@/modules/calculators/read'
 
 const FITS: Record<string, string> = {
@@ -151,14 +151,16 @@ export function PressCalc() {
   const result = useMemo(
     () =>
       attempt(() => {
+        const modulus = read(values, 'modulus', 'pressure', 'Modulus')
+        const poisson = read(values, 'poisson', 'dimensionless', 'Poisson')
         const shared = {
           diameter: read(values, 'diameter', 'length', 'Diameter'),
           hubOuter: read(values, 'hub', 'length', 'Hub outer'),
           shaftInner: read(values, 'bore', 'length', 'Shaft bore'),
-          modulusShaft: read(values, 'modulus', 'pressure', 'Modulus'),
-          modulusHub: read(values, 'modulus', 'pressure', 'Modulus'),
-          poissonShaft: read(values, 'poisson', 'dimensionless', 'Poisson'),
-          poissonHub: read(values, 'poisson', 'dimensionless', 'Poisson'),
+          modulusShaft: values.shaftModulus?.trim() ? read(values, 'shaftModulus', 'pressure', 'Shaft modulus') : modulus,
+          modulusHub: values.hubModulus?.trim() ? read(values, 'hubModulus', 'pressure', 'Hub modulus') : modulus,
+          poissonShaft: values.shaftPoisson?.trim() ? read(values, 'shaftPoisson', 'dimensionless', 'Shaft Poisson') : poisson,
+          poissonHub: values.hubPoisson?.trim() ? read(values, 'hubPoisson', 'dimensionless', 'Hub Poisson') : poisson,
         }
         const interference = values.solve === 'interference'
           ? interferenceForPressure({ ...shared, pressure: read(values, 'pressure', 'pressure', 'Pressure') })
@@ -169,15 +171,17 @@ export function PressCalc() {
           length: read(values, 'length', 'length', 'Length'),
           friction: read(values, 'friction', 'dimensionless', 'Friction'),
         })
-        const temperature = assemblyTemperature(
-          shared.diameter,
+        const hubAlpha = read(values, 'alpha', 'cte', 'Hub expansion')
+        const temperatures = assemblyTemperatures({
+          diameter: shared.diameter,
           interference,
-          read(values, 'alpha', 'cte', 'Hub expansion'),
-          read(values, 'clearance', 'length', 'Assembly clearance'),
-        )
+          hubAlpha,
+          shaftAlpha: values.shaftAlpha?.trim() ? read(values, 'shaftAlpha', 'cte', 'Shaft expansion') : hubAlpha,
+          clearance: read(values, 'clearance', 'length', 'Assembly clearance'),
+        })
         const factor = read(values, 'yield', 'pressure', 'Hub yield') / fit.hubHoop
         const target = read(values, 'factor', 'dimensionless', 'Hoop factor')
-        return { fit, interference, temperature, factor, target }
+        return { fit, interference, temperatures, factor, target }
       }),
     [values],
   )
@@ -189,9 +193,9 @@ export function PressCalc() {
       title="Press fit"
       latex="\delta = p d (c_o + c_i)"
       assumptions={[
-        'Both parts use the modulus and Poisson you enter. A solid shaft has a zero bore.',
+        'Blank hub or shaft modulus and Poisson use the shared values. A solid shaft has a zero bore.',
         'Torque and axial capacity use one friction coefficient on the interface pressure.',
-        'Assembly heat is applied to the hub only. The shaft stays at room temperature.',
+        'Assembly clearance can be opened by heating the hub or by cooling the shaft. The two rises are each enough on their own.',
         'Pass is hub-bore hoop against yield, at the factor you set. Default 1.5.',
       ]}
       summary={result.ok ? `Pressure ${(result.value.fit.pressure / 1e6).toFixed(2)} MPa. Hoop factor ${result.value.factor.toFixed(2)}.` : ''}
@@ -202,9 +206,13 @@ export function PressCalc() {
             <Quantity label="Diametral interference" value={result.value.interference} dimension="length" />
             <Quantity label="Contact pressure" value={result.value.fit.pressure} dimension="pressure" />
             <Quantity label="Hub hoop at the bore" value={result.value.fit.hubHoop} dimension="pressure" />
+            <Quantity label="Hub radial at the bore" value={result.value.fit.hubRadial} dimension="pressure" />
+            <Quantity label="Shaft hoop at the bore" value={result.value.fit.shaftHoop} dimension="pressure" />
+            <Quantity label="Shaft radial at the interface" value={result.value.fit.shaftRadial} dimension="pressure" />
             <Quantity label="Torque capacity" value={result.value.fit.torque} dimension="torque" />
             <Quantity label="Axial capacity" value={result.value.fit.axial} dimension="force" />
-            <Quantity label="Hub temperature rise" value={result.value.temperature} dimension="deltaTemp" />
+            <Quantity label="Hub temperature rise" value={result.value.temperatures.hubHeat} dimension="deltaTemp" note="Enough on its own if the shaft stays cold." />
+            <Quantity label="Shaft temperature drop" value={result.value.temperatures.shaftCool} dimension="deltaTemp" note="Enough on its own if the hub stays cold." />
             <LimitBadge
               tone={limitTone(result.value.factor, result.value.target)}
               word="Hub hoop"
@@ -227,12 +235,17 @@ export function PressCalc() {
         <UnitField label="Diametral interference" dimension="length" value={values.interference} onChange={(value) => set('interference', value)} />
         <UnitField label="Contact pressure" dimension="pressure" value={values.pressure} onChange={(value) => set('pressure', value)} />
         <UnitField label="Engagement length" dimension="length" value={values.length} onChange={(value) => set('length', value)} />
-        <UnitField label="Modulus" dimension="pressure" value={values.modulus} onChange={(value) => set('modulus', value)} />
+        <UnitField label="Modulus" dimension="pressure" value={values.modulus} onChange={(value) => set('modulus', value)} hint="Used for a blank hub or shaft modulus." />
         <UnitField label="Poisson" dimension="dimensionless" value={values.poisson} onChange={(value) => set('poisson', value)} />
+        <UnitField label="Hub modulus" dimension="pressure" value={values.hubModulus ?? ''} onChange={(value) => set('hubModulus', value)} optional />
+        <UnitField label="Shaft modulus" dimension="pressure" value={values.shaftModulus ?? ''} onChange={(value) => set('shaftModulus', value)} optional />
+        <UnitField label="Hub Poisson" dimension="dimensionless" value={values.hubPoisson ?? ''} onChange={(value) => set('hubPoisson', value)} optional />
+        <UnitField label="Shaft Poisson" dimension="dimensionless" value={values.shaftPoisson ?? ''} onChange={(value) => set('shaftPoisson', value)} optional />
         <UnitField label="Friction" dimension="dimensionless" value={values.friction} onChange={(value) => set('friction', value)} />
         <UnitField label="Hub yield" dimension="pressure" value={values.yield} onChange={(value) => set('yield', value)} />
         <UnitField label="Hoop factor target" dimension="dimensionless" value={values.factor} onChange={(value) => set('factor', value)} />
         <UnitField label="Hub expansion" dimension="cte" value={values.alpha} onChange={(value) => set('alpha', value)} />
+        <UnitField label="Shaft expansion" dimension="cte" value={values.shaftAlpha ?? ''} onChange={(value) => set('shaftAlpha', value)} optional hint="Blank uses the hub expansion." />
         <UnitField label="Assembly clearance" dimension="length" value={values.clearance} onChange={(value) => set('clearance', value)} />
       </div>
     </CalculatorShell>

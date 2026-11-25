@@ -59,6 +59,11 @@ export type JointInput = {
   alphaA: number
   embed: number
   deltaT: number
+  /**
+   * Temperature-change samples. When set, separation and slip use the lowest preload on the range
+   * and bolt stress uses the highest. The single deltaT is not added on top of the range.
+   */
+  thermalRange?: { cold: number; hot: number; steps: number }
   interfaces: number
   friction: number
   factorYield: number
@@ -141,6 +146,8 @@ export type JointResult = {
     /** Preload at the higher extreme, divided by the tensile stress area. */
     peakStress: number
   }
+  /** Temperature change, in kelvin, that sets separation and slip, and the one that sets bolt stress. */
+  governing?: { separationAt: number; stressAt: number }
 }
 
 export function screeningEndurance(ultimate: number, cut: boolean): number {
@@ -237,8 +244,6 @@ export function analyzeJoint(input: JointInput): JointResult {
   const c = jointFactor(kb, km)
   const spring = jointSpring(kb, km)
   const embedLoss = embeddingForce(input.embed, spring)
-  const thermalDelta = thermalForce(stackAlpha(input.layers), input.boltAlpha, input.deltaT, grip, spring)
-
   const nominal =
     input.preloadMode === 'nut-factor'
       ? preloadFromTorque(input.torque, input.nutFactor, input.diameter)
@@ -255,9 +260,40 @@ export function analyzeJoint(input: JointInput): JointResult {
     input.preloadMode === 'nut-factor' && input.kMin != null && input.kMax != null
       ? preloadFromNutRange(input.torque, input.kMin, input.kMax, input.diameter)
       : null
-  const band = preloadEnvelope(nominal, input.alphaA, kRange, embedLoss, thermalDelta)
-  const preloadMin = Math.max(0, band.min)
-  const preloadMax = Math.max(0, band.max)
+  const stack = stackAlpha(input.layers)
+  const atTemperature = (temperature: number) => {
+    const change = thermalForce(stack, input.boltAlpha, temperature, grip, spring)
+    const band = preloadEnvelope(nominal, input.alphaA, kRange, embedLoss, change)
+    return { temperature, change, rawMin: band.min, min: Math.max(0, band.min), max: Math.max(0, band.max), center: nominal + change }
+  }
+  let sampleAt: ReturnType<typeof atTemperature>
+  let governing: JointResult['governing']
+  let thermal: JointResult['thermal']
+  if (input.thermalRange) {
+    const { cold, hot, steps } = input.thermalRange
+    if (!Number.isInteger(steps) || steps < 2) throw new Error('Use at least two temperature steps.')
+    if (!(hot > cold)) throw new Error('The hot temperature must be above the cold temperature.')
+    const samples = Array.from({ length: steps }, (_, index) => atTemperature(cold + ((hot - cold) * index) / (steps - 1)))
+    const low = samples.reduce((best, sample) => (sample.rawMin < best.rawMin ? sample : best))
+    const high = samples.reduce((best, sample) => (sample.max > best.max ? sample : best))
+    const centerLow = samples.reduce((best, sample) => (sample.center < best.center ? sample : best))
+    const centerHigh = samples.reduce((best, sample) => (sample.center > best.center ? sample : best))
+    sampleAt = { ...high, rawMin: low.rawMin, min: low.min, max: high.max }
+    governing = { separationAt: low.temperature, stressAt: high.temperature }
+    thermal = {
+      points: samples.map((sample) => ({ temperature: sample.temperature, preload: sample.center })),
+      lowest: { temperature: centerLow.temperature, preload: centerLow.center },
+      highest: { temperature: centerHigh.temperature, preload: centerHigh.center },
+      peakStress: Math.max(centerLow.center, centerHigh.center) / input.tensileArea,
+    }
+  } else {
+    sampleAt = atTemperature(input.deltaT)
+    governing = undefined
+    thermal = undefined
+  }
+  const thermalDelta = sampleAt.change
+  const preloadMin = sampleAt.min
+  const preloadMax = sampleAt.max
 
   let cx = 0
   let cy = 0
@@ -282,7 +318,7 @@ export function analyzeJoint(input: JointInput): JointResult {
   const endurance = input.endurance ?? screeningEndurance(input.boltUltimate, input.threadCut)
   const bearingArea = (Math.PI / 4) * (input.faceDiameter ** 2 - input.holeDiameter ** 2)
   const warnings: string[] = []
-  if (band.min <= 0) warnings.push('Minimum preload is zero or negative after embedding and temperature. The joint may not stay closed.')
+  if (sampleAt.rawMin <= 0) warnings.push('Minimum preload is zero or negative after embedding and temperature. The joint may not stay closed.')
   if (preloadMax <= 0) warnings.push('Maximum preload is zero. There is nothing to check the bolt against.')
   if (input.threadCut) warnings.push('Cut threads use 0.7 on the screening endurance. That is a screen, not a code value.')
   if (input.endurance == null) warnings.push('Endurance is the screening value min(0.5 Sut, 700 MPa), with 0.7 if the threads are cut. It is not Shigley Table 8-17.')
@@ -421,7 +457,14 @@ export function analyzeJoint(input: JointInput): JointResult {
     warnings,
     interaction: '(σ/Sy)² + (τ/(Sy/√3))² = 1/n². Distortion-energy, Shigley.',
     dowel,
+    thermal,
+    governing,
   }
+}
+
+export function formatTemperatureChange(kelvin: number): string {
+  const rounded = Math.round(kelvin * 10) / 10
+  return `${rounded > 0 ? '+' : ''}${rounded} °C`
 }
 
 export function jointSummary(name: string, result: JointResult): string {
@@ -434,6 +477,9 @@ export function jointSummary(name: string, result: JointResult): string {
     bolt
       ? `Critical bolt ${bolt.id}: tension ${kn(bolt.tensile)}, shear ${kn(bolt.shear)}, yield n ${n(bolt.yieldFactor)} (MS ${n(bolt.yieldMargin)}), ultimate n ${n(bolt.ultimateFactor)} (MS ${n(bolt.ultimateMargin)}), separation n ${n(bolt.separationFactor)}, slip n ${n(bolt.slipFactor)}, fatigue n ${n(bolt.fatigueFactor)}.`
       : 'No bolt.',
+    result.governing
+      ? `Separation and slip use the preload at ${formatTemperatureChange(result.governing.separationAt)}. Bolt stress uses the preload at ${formatTemperatureChange(result.governing.stressAt)}.`
+      : '',
     ...result.warnings,
-  ].join(' ')
+  ].filter(Boolean).join(' ')
 }
