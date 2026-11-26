@@ -15,7 +15,7 @@ import {
 } from '@/lib/machine/concentration'
 import { UNC_TAP_DRILLS, boltPattern, metricTapDrill } from '@/lib/machine/pattern'
 import { deGoodmanDiameter, deGoodmanFactor, keyStress, shaftFatigue, solveShaftDiameter, type FatigueCriterion, type Reliability, type SurfaceFinish } from '@/lib/machine/shaft'
-import { adhesiveShear, bracketWeld, electrodeAllowable, filletCapacity, filletShear, filletVolume, grooveStress, weldFatigueShear } from '@/lib/machine/weld'
+import { adhesiveShear, bracketWeld, electrodeAllowable, filletCapacity, filletForceForShear, filletLegForShear, filletShear, filletVolume, grooveStress, weldFatigueShear } from '@/lib/machine/weld'
 import { attempt, read } from '@/modules/calculators/read'
 
 const SHAFT: Record<string, string> = {
@@ -301,9 +301,13 @@ export function WeldCalc() {
   const result = useMemo(
     () =>
       attempt(() => {
-        const force = read(values, 'force', 'force', 'Force')
-        const leg = read(values, 'leg', 'length', 'Leg')
         const length = read(values, 'length', 'length', 'Length')
+        const allowable = read(values, 'allowable', 'pressure', 'Weld allowable')
+        const solve = values.solve ?? 'forward'
+        let force = read(values, 'force', 'force', 'Force')
+        let leg = read(values, 'leg', 'length', 'Leg')
+        if (solve === 'leg') leg = filletLegForShear(force, length, allowable)
+        if (solve === 'force') force = filletForceForShear(leg, length, allowable)
         const fillet = values.mode === 'bracket'
           ? bracketWeld({
               force,
@@ -315,7 +319,6 @@ export function WeldCalc() {
           : null
         const line = filletShear(force, leg, length)
         const shear = fillet ? fillet.shear : line.shear
-        const allowable = read(values, 'allowable', 'pressure', 'Weld allowable')
         const adhesive = adhesiveShear(force, read(values, 'width', 'length', 'Width'), read(values, 'overlap', 'length', 'Overlap'))
         const adhesiveAllow = read(values, 'adhesiveAllow', 'pressure', 'Adhesive allowable')
         const count = values.mode === 'bracket' ? 2 : 1
@@ -325,7 +328,7 @@ export function WeldCalc() {
         const capacity = filletCapacity(leg, length, electrode, count)
         const groove = grooveStress(force, values.thickness?.trim() ? read(values, 'thickness', 'length', 'Thickness') : leg, length)
         const fatigue = weldFatigueShear(values.endurance?.trim() ? read(values, 'endurance', 'pressure', 'Endurance') : 65.4e6, 2.7)
-        return { shear, allowable, throat: line.throat, adhesive, adhesiveAllow, fillet, volume, capacity, electrode, groove, fatigue }
+        return { shear, allowable, throat: line.throat, adhesive, adhesiveAllow, fillet, volume, capacity, electrode, groove, fatigue, solve, force, leg }
       }),
     [values],
   )
@@ -348,6 +351,8 @@ export function WeldCalc() {
         result.ok ? (
           <>
             <WeldSketch />
+            {result.value.solve === 'leg' ? <Quantity label="Solved leg" value={result.value.leg} dimension="length" /> : null}
+            {result.value.solve === 'force' ? <Quantity label="Solved force" value={result.value.force} dimension="force" /> : null}
             <Quantity label="Throat" value={result.value.throat} dimension="length" />
             <p className="border-b border-line py-2.5 text-sm">Weld metal <span className="num">{(result.value.volume * 1e9).toFixed(1)} mm³</span></p>
             <Quantity label="Weld shear" value={result.value.shear} dimension="pressure" />
@@ -372,6 +377,11 @@ export function WeldCalc() {
       }
     >
       <div className="grid gap-3 sm:grid-cols-2">
+        <SelectField label="Solve for" value={values.solve ?? 'forward'} onChange={(value) => set('solve', value)}>
+          <option value="forward">Shear, from the load and the leg</option>
+          <option value="leg">Leg size, from the allowable shear</option>
+          <option value="force">Force, from the allowable shear</option>
+        </SelectField>
         <SelectField label="Weld model" value={values.mode} onChange={(value) => set('mode', value)}>
           <option value="fillet">Single fillet line</option>
           <option value="bracket">Two vertical welds</option>

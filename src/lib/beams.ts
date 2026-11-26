@@ -1,3 +1,5 @@
+import { invertScalar } from '@/lib/invert'
+
 /**
  * Euler-Bernoulli beam formulas from the standard appendix cases
  * (Hibbeler / Gere / AISC beam diagrams). Shear deflection is omitted.
@@ -225,4 +227,23 @@ export function beamAnalysis(input: BeamInput, samples = 81): BeamResult {
 
 export function beamCase(id: string) {
   return BEAM_CASES.find((entry) => entry.id === id) ?? null
+}
+
+/** Deflection is proportional to the load, so the load scales with the target deflection. */
+export function beamLoadForDeflection(input: BeamInput, deflection: number): number {
+  const current = beamAnalysis(input).deflectionMax
+  if (!(current > 0)) throw new Error('The load produces no deflection to scale.')
+  if (!(deflection > 0)) throw new Error('Target deflection must be positive.')
+  return input.load * (deflection / current)
+}
+
+/** Span that produces a target maximum deflection. Length is not linear, so this is a bracketed solve. */
+export function beamLengthForDeflection(input: BeamInput, deflection: number): number {
+  if (!(deflection > 0)) throw new Error('Target deflection must be positive.')
+  return invertScalar(
+    (length) => beamAnalysis({ ...input, length }).deflectionMax,
+    deflection,
+    input.length,
+    { min: input.length * 1e-3 },
+  )
 }

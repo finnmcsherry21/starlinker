@@ -12,6 +12,18 @@ export function springRate(shearModulus: number, wire: number, meanDiameter: num
   return (shearModulus * wire ** 4) / (8 * meanDiameter ** 3 * activeCoils)
 }
 
+export function coilsForRate(shearModulus: number, wire: number, meanDiameter: number, rate: number): number {
+  if (!(rate > 0)) throw new Error('Rate must be positive.')
+  return (shearModulus * wire ** 4) / (8 * meanDiameter ** 3 * rate)
+}
+
+export function wireForRate(shearModulus: number, meanDiameter: number, activeCoils: number, rate: number): number {
+  if (!(rate > 0) || !(shearModulus > 0) || !(meanDiameter > 0) || !(activeCoils > 0)) {
+    throw new Error('Rate, modulus, diameter, and coils must be positive.')
+  }
+  return ((rate * 8 * meanDiameter ** 3 * activeCoils) / shearModulus) ** 0.25
+}
+
 export type SpringResult = {
   index: number
   wahl: number

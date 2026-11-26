@@ -2,13 +2,13 @@ import { useEffect, useMemo } from 'react'
 import { CalculatorShell } from '@/components/CalculatorShell'
 import { MaterialField } from '@/components/MaterialField'
 import { Callout, Quantity, SafetyBadge } from '@/components/Readout'
-import { UnitField } from '@/components/UnitField'
+import { SelectField, UnitField } from '@/components/UnitField'
 import { Segmented, Button } from '@/components/ui'
 import { materialById, yieldPa, youngPa } from '@/data/materials'
 import { useDraft } from '@/hooks/useDraft'
 import { formatSf } from '@/lib/format'
 import { safetyFactor } from '@/lib/stress'
-import { constrainedStress, freeExpansion, tiedBars } from '@/lib/thermal'
+import { constrainedStress, freeExpansion, lengthForExpansion, temperatureForExpansion, tiedBars } from '@/lib/thermal'
 import { attempt, read } from '@/modules/calculators/read'
 import { useApp } from '@/state/useApp'
 
@@ -37,16 +37,27 @@ export function ThermalCalc() {
         const first = materialById(values.material1)
         const second = materialById(values.material2)
         if (!first) throw new Error('Pick the first material.')
-        const length = read(values, 'length', 'length', 'Length')
-        const delta = read(values, 'delta', 'deltaTemp', 'Temperature change')
+        let length = read(values, 'length', 'length', 'Length')
+        let delta = read(values, 'delta', 'deltaTemp', 'Temperature change')
         const target = read(values, 'sf', 'dimensionless', 'Safety factor')
+        const solve = values.solve ?? 'forward'
+        if (values.mode === 'free' && solve === 'delta') {
+          delta = temperatureForExpansion(first.ctePerK, length, read({ ...values, targetGrowth: values.targetGrowth?.trim() ? values.targetGrowth : '0.2 mm' }, 'targetGrowth', 'length', 'Target growth'))
+        }
+        if (values.mode === 'free' && solve === 'length') {
+          length = lengthForExpansion(first.ctePerK, delta, read({ ...values, targetGrowth: values.targetGrowth?.trim() ? values.targetGrowth : '0.2 mm' }, 'targetGrowth', 'length', 'Target growth'))
+        }
+        if (values.mode === 'constrained' && solve === 'delta') {
+          const stress = read({ ...values, targetStress: values.targetStress?.trim() ? values.targetStress : '50 MPa' }, 'targetStress', 'pressure', 'Target stress')
+          delta = -stress / (youngPa(first) * first.ctePerK)
+        }
         if (values.mode === 'free') {
-          return { mode: 'free' as const, first, delta: freeExpansion(first.ctePerK, length, delta), target }
+          return { mode: 'free' as const, first, delta: freeExpansion(first.ctePerK, length, delta), length, temperature: delta, solve, target }
         }
         if (values.mode === 'constrained') {
           const stress = constrainedStress(youngPa(first), first.ctePerK, delta)
           const area = values.area1.trim() ? read(values, 'area1', 'area', 'Area') : null
-          return { mode: 'constrained' as const, first, stress, force: area == null ? null : stress * area, target }
+          return { mode: 'constrained' as const, first, stress, force: area == null ? null : stress * area, temperature: delta, solve, target }
         }
         if (!second) throw new Error('Pick the second material.')
         const tied = tiedBars({
@@ -59,7 +70,7 @@ export function ThermalCalc() {
           modulus1: youngPa(first),
           modulus2: youngPa(second),
         })
-        return { mode: 'pair' as const, first, second, tied, target }
+        return { mode: 'pair' as const, first, second, tied, solve, target }
       }),
     [values],
   )
@@ -100,6 +111,17 @@ export function ThermalCalc() {
         <Button variant="ghost" size="sm" onClick={() => replace(EXAMPLE)}>Reset example</Button>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
+        <SelectField label="Solve for" value={values.solve ?? 'forward'} onChange={(value) => set('solve', value)}>
+          <option value="forward">Growth or stress</option>
+          <option value="delta">Temperature change</option>
+          <option value="length">Length, from a target growth</option>
+        </SelectField>
+        {(values.solve ?? 'forward') === 'length' || ((values.solve ?? 'forward') === 'delta' && values.mode === 'free') ? (
+          <UnitField label="Target growth" dimension="length" value={values.targetGrowth ?? '0.2 mm'} onChange={(value) => set('targetGrowth', value)} />
+        ) : null}
+        {(values.solve ?? 'forward') === 'delta' && values.mode === 'constrained' ? (
+          <UnitField label="Target stress" dimension="pressure" value={values.targetStress ?? '50 MPa'} onChange={(value) => set('targetStress', value)} hint="Positive is tension. Heating a locked bar needs a negative stress." signed />
+        ) : null}
         <UnitField label="Length" symbol="L" dimension="length" value={values.length} onChange={(value) => set('length', value)} />
         <UnitField label="Temperature change" symbol="ΔT" dimension="deltaTemp" value={values.delta} onChange={(value) => set('delta', value)} hint="50 K and 50 degC are the same change. 90 degF is 50 K." />
         <UnitField label="Safety factor target" dimension="dimensionless" value={values.sf} onChange={(value) => set('sf', value)} />
@@ -125,7 +147,15 @@ function ThermalResults({
 }) {
   if (!result.ok) return <Callout tone="warn">{result.error}</Callout>
   const value = result.value
-  if (value.mode === 'free') return <Quantity label="Free growth" value={value.delta} dimension="length" />
+  if (value.mode === 'free') {
+    return (
+      <>
+        {value.solve === 'delta' ? <Quantity label="Solved temperature change" value={value.temperature} dimension="deltaTemp" /> : null}
+        {value.solve === 'length' ? <Quantity label="Solved length" value={value.length} dimension="length" /> : null}
+        <Quantity label="Free growth" value={value.delta} dimension="length" />
+      </>
+    )
+  }
   if (value.mode === 'constrained') {
     const strength = yieldPa(value.first)
     return (
@@ -162,6 +192,6 @@ function ThermalResults({
 }
 
 type ThermalValue =
-  | { mode: 'free'; first: NonNullable<ReturnType<typeof materialById>>; delta: number; target: number }
-  | { mode: 'constrained'; first: NonNullable<ReturnType<typeof materialById>>; stress: number; force: number | null; target: number }
-  | { mode: 'pair'; first: NonNullable<ReturnType<typeof materialById>>; second: NonNullable<ReturnType<typeof materialById>>; tied: ReturnType<typeof tiedBars>; target: number }
+  | { mode: 'free'; first: NonNullable<ReturnType<typeof materialById>>; delta: number; length: number; temperature: number; solve: string; target: number }
+  | { mode: 'constrained'; first: NonNullable<ReturnType<typeof materialById>>; stress: number; force: number | null; temperature: number; solve: string; target: number }
+  | { mode: 'pair'; first: NonNullable<ReturnType<typeof materialById>>; second: NonNullable<ReturnType<typeof materialById>>; tied: ReturnType<typeof tiedBars>; solve: string; target: number }

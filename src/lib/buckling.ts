@@ -1,3 +1,5 @@
+import { invertScalar } from '@/lib/invert'
+
 /**
  * Ideal concentric column. Euler when slender, Johnson parabola
  * (Shigley) when σ_Euler would exceed Sy/2.
@@ -74,4 +76,15 @@ export function columnBuckling(input: ColumnInput): ColumnResult {
     criticalLoad,
     safetyFactor,
   }
+}
+
+/** Length whose critical load equals the applied load. Euler and Johnson are both covered by the bracket. */
+export function lengthForCriticalLoad(input: Omit<ColumnInput, 'length' | 'applied'>, load: number, guess: number): number {
+  if (!(load > 0)) throw new Error('Load must be positive.')
+  return invertScalar(
+    (length) => columnBuckling({ ...input, length, applied: load }).criticalLoad,
+    load,
+    guess,
+    { min: guess * 1e-3 },
+  )
 }

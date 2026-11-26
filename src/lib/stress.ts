@@ -46,6 +46,17 @@ export function shearModulusFromElastic(modulus: number, poisson: number): numbe
   return modulus / (2 * (1 + poisson))
 }
 
+export function axialForceForStress(stress: number, area: number): number {
+  if (!(area > 0)) throw new Error('Area must be positive.')
+  return stress * area
+}
+
+export function momentForBendingStress(stress: number, outerFiber: number, inertia: number): number {
+  if (!(inertia > 0) || !(outerFiber > 0)) throw new Error('Inertia and outer fiber must be positive.')
+  if (!(stress >= 0)) throw new Error('Bending stress magnitude must be positive.')
+  return (stress * inertia) / outerFiber
+}
+
 export function bendingStress(moment: number, outerFiber: number, inertia: number): number {
   if (!(inertia > 0) || !(outerFiber > 0)) throw new Error('Inertia and outer fiber must be positive.')
   return (Math.abs(moment) * outerFiber) / inertia

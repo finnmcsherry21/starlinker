@@ -185,6 +185,18 @@ export function torqueFromPreload(preload: number, nutFactor: number, diameter: 
   return nutFactor * preload * diameter
 }
 
+/** T = K F d, solved for the nut factor. */
+export function nutFactorFromTorque(torque: number, preload: number, diameter: number): number {
+  if (!(preload > 0) || !(diameter > 0)) throw new Error('Preload and diameter must be positive.')
+  return torque / (preload * diameter)
+}
+
+/** T = K F d, solved for the nominal diameter. */
+export function diameterFromTorque(torque: number, nutFactor: number, preload: number): number {
+  if (!(nutFactor > 0) || !(preload > 0)) throw new Error('K and preload must be positive.')
+  return torque / (nutFactor * preload)
+}
+
 export type StripResult = {
   shearArea: number
   yieldCapacity: number

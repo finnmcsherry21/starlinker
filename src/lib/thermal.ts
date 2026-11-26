@@ -3,6 +3,23 @@ export function freeExpansion(alpha: number, length: number, deltaT: number): nu
   return alpha * length * deltaT
 }
 
+export function temperatureForExpansion(alpha: number, length: number, growth: number): number {
+  if (!(length > 0) || alpha === 0) throw new Error('Length and expansion coefficient must be non-zero.')
+  return growth / (alpha * length)
+}
+
+export function lengthForExpansion(alpha: number, deltaT: number, growth: number): number {
+  if (alpha === 0 || deltaT === 0) throw new Error('Expansion coefficient and temperature change must be non-zero.')
+  const length = growth / (alpha * deltaT)
+  if (!(length > 0)) throw new Error('That growth needs a positive length.')
+  return length
+}
+
+export function alphaForExpansion(length: number, deltaT: number, growth: number): number {
+  if (!(length > 0) || deltaT === 0) throw new Error('Length and temperature change must be non-zero.')
+  return growth / (length * deltaT)
+}
+
 /** Heating a fully constrained bar produces compression. Returned stress is tension-positive. */
 export function constrainedStress(modulus: number, alpha: number, deltaT: number): number {
   if (!(modulus > 0)) throw new Error('Modulus must be positive.')

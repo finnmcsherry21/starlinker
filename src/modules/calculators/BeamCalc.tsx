@@ -8,7 +8,7 @@ import { SelectField, UnitField } from '@/components/UnitField'
 import { Button } from '@/components/ui'
 import { materialById, youngPa, yieldPa } from '@/data/materials'
 import { useDraft } from '@/hooks/useDraft'
-import { BEAM_ASSUMPTIONS, BEAM_CASES, beamAnalysis, beamCase } from '@/lib/beams'
+import { BEAM_ASSUMPTIONS, BEAM_CASES, beamAnalysis, beamCase, beamLengthForDeflection, beamLoadForDeflection } from '@/lib/beams'
 import { bendingStress, safetyFactor } from '@/lib/stress'
 import { formatQuantity, formatSf } from '@/lib/format'
 import { bendingAxis, SECTION_FIELDS, sectionFromDraft } from '@/modules/calculators/sectionDraft'
@@ -44,24 +44,32 @@ export function BeamCalc() {
       attempt(() => {
         const section = sectionFromDraft(values)
         const axis = bendingAxis(section, values.axis)
-        const length = read(values, 'length', 'length', 'Length')
-        const load = read(values, 'load', spec.load === 'force' ? 'force' : 'forcePerLength', 'Load')
+        let length = read(values, 'length', 'length', 'Length')
+        let load = read(values, 'load', spec.load === 'force' ? 'force' : 'forcePerLength', 'Load')
         const offset = spec.id === 'simple-offset' ? read(values, 'offset', 'length', 'Load position') : undefined
         const material = materialById(values.materialId)
         if (!material) throw new Error('Pick a material.')
-        const modulus = values.modulus.trim() ? read(values, 'modulus', 'pressure', 'Modulus override') : youngPa(material)
+        const modulus = (values.modulus ?? '').trim() ? read(values, 'modulus', 'pressure', 'Modulus override') : youngPa(material)
+        const solve = values.solve ?? 'forward'
+        const rigidity = modulus * axis.inertia
+        if (solve === 'load' || solve === 'length') {
+          const target = read({ ...values, targetDeflection: values.targetDeflection?.trim() ? values.targetDeflection : '0.1 in' }, 'targetDeflection', 'length', 'Target deflection')
+          const beam = { caseId: spec.id, length, load, offset, flexuralRigidity: rigidity }
+          if (solve === 'load') load = beamLoadForDeflection(beam, target)
+          else length = beamLengthForDeflection(beam, target)
+        }
         const analysis = beamAnalysis({
           caseId: spec.id,
           length,
           load,
           offset,
-          flexuralRigidity: modulus * axis.inertia,
+          flexuralRigidity: rigidity,
         })
         const stress = bendingStress(analysis.momentMax, axis.fiber, axis.inertia)
         const strength = yieldPa(material)
         const target = read(values, 'sf', 'dimensionless', 'Stress safety factor')
         const limit = read(values, 'limit', 'dimensionless', 'Deflection limit')
-        return { section, axis, length, analysis, stress, strength, target, limit, material, modulus }
+        return { section, axis, length, load, analysis, stress, strength, target, limit, material, modulus, solve: values.solve ?? 'forward' }
       }),
     [spec, values],
   )
@@ -82,6 +90,8 @@ export function BeamCalc() {
       results={
         result.ok ? (
           <>
+            {result.value.solve === 'load' ? <Quantity label="Solved load" value={result.value.load} dimension={spec.load === 'force' ? 'force' : 'forcePerLength'} /> : null}
+            {result.value.solve === 'length' ? <Quantity label="Solved span" value={result.value.length} dimension="length" /> : null}
             <Quantity label="Maximum deflection" value={result.value.analysis.deflectionMax} dimension="length" />
             <Quantity label="Maximum moment" value={result.value.analysis.momentMax} dimension="torque" />
             <Quantity label="Bending stress" value={result.value.stress} dimension="pressure" note={result.value.axis.name} />
@@ -117,6 +127,14 @@ export function BeamCalc() {
         <Button variant="ghost" size="sm" onClick={() => replace(EXAMPLE)}>Reset example</Button>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
+        <SelectField label="Solve for" value={values.solve ?? 'forward'} onChange={(value) => set('solve', value)}>
+          <option value="forward">Deflection and stress</option>
+          <option value="load">Load, from a target deflection</option>
+          <option value="length">Span, from a target deflection</option>
+        </SelectField>
+        {(values.solve ?? 'forward') !== 'forward' ? (
+          <UnitField label="Target deflection" dimension="length" value={values.targetDeflection ?? '0.1 in'} onChange={(value) => set('targetDeflection', value)} />
+        ) : null}
         <UnitField label="Span" symbol="L" dimension="length" value={values.length} onChange={(value) => set('length', value)} />
         <UnitField
           label={spec.load === 'force' ? 'Point load' : 'Uniform load'}
@@ -132,7 +150,7 @@ export function BeamCalc() {
         <UnitField label="Deflection limit, L / n" symbol="n" dimension="dimensionless" value={values.limit} onChange={(value) => set('limit', value)} hint="500 means the beam must stay under L/500." />
       </div>
       <MaterialField value={values.materialId} onChange={(id) => set('materialId', id)} />
-      <UnitField label="Modulus override" dimension="pressure" value={values.modulus} onChange={(value) => set('modulus', value)} hint="Leave blank to use the material modulus." />
+      <UnitField label="Modulus override" dimension="pressure" value={values.modulus ?? ''} onChange={(value) => set('modulus', value)} optional hint="Leave blank to use the material modulus." />
       <SelectField label="Bending axis" value={values.axis || 'x'} onChange={(value) => set('axis', value)}>
         <option value="x">Ix, depth is the catalog or height direction</option>
         <option value="y">Iy, the other axis</option>

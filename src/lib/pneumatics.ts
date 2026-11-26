@@ -22,6 +22,11 @@ export function extendForce(pressure: number, bore: number, efficiency: number):
   return pressure * (Math.PI * bore * bore) / 4 * efficiency
 }
 
+export function boreForExtendForce(pressure: number, efficiency: number, force: number): number {
+  if (!(pressure > 0) || !(efficiency > 0) || !(force > 0)) throw new Error('Pressure, efficiency, and force must be positive.')
+  return Math.sqrt((4 * force) / (pressure * Math.PI * efficiency))
+}
+
 export function retractForce(pressure: number, bore: number, rod: number, efficiency: number): number {
   if (!(rod >= 0) || rod >= bore) throw new Error('Rod diameter must be smaller than the bore.')
   if (!(efficiency > 0) || efficiency > 1) throw new Error('Efficiency must be between 0 and 1.')

@@ -6,7 +6,7 @@ import { SelectField, UnitField } from '@/components/UnitField'
 import { Input } from '@/components/ui'
 import { gageGridError, taskListError } from '@/lib/listGuard'
 import { useDraft } from '@/hooks/useDraft'
-import { cantileverTipFrequency, sdofFrequency, simplySupportedBeamFrequency } from '@/lib/dynamics'
+import { cantileverTipFrequency, massForFrequency, sdofFrequency, simplySupportedBeamFrequency, stiffnessForFrequency } from '@/lib/dynamics'
 import { gearSet, openBelt, screwDriveTorque } from '@/lib/drives'
 import { lineBalance } from '@/lib/machine/balance'
 import { processCost } from '@/lib/machine/cost'
@@ -556,6 +556,14 @@ export function FrequencyCalc() {
     () =>
       attempt(() => {
         const model = values.model
+        const solve = values.solve ?? 'forward'
+        const targetHz = solve === 'forward' ? 0 : read({ ...values, targetHz: values.targetHz?.trim() ? values.targetHz : '10 Hz' }, 'targetHz', 'frequency', 'Target frequency')
+        const stiffness = model === 'sdof' && solve === 'stiffness'
+          ? stiffnessForFrequency(read(values, 'mass', 'mass', 'Mass'), targetHz)
+          : read(values, 'stiffness', 'stiffness', 'Stiffness')
+        const mass = model === 'sdof' && solve === 'mass'
+          ? massForFrequency(read(values, 'stiffness', 'stiffness', 'Stiffness'), targetHz)
+          : read(values, 'mass', 'mass', 'Mass')
         const hertz = model === 'tip'
           ? cantileverTipFrequency(
               read(values, 'modulus', 'pressure', 'Modulus'),
@@ -570,11 +578,11 @@ export function FrequencyCalc() {
                 read(values, 'line', 'linearDensity', 'Mass per length'),
                 read(values, 'length', 'length', 'Length'),
               ).hertz
-            : sdofFrequency(read(values, 'stiffness', 'stiffness', 'Stiffness'), read(values, 'mass', 'mass', 'Mass')).hertz
+            : sdofFrequency(stiffness, mass).hertz
         const forcing = read(values, 'forcing', 'frequency', 'Forcing')
         const ratio = forcing === 0 ? Number.POSITIVE_INFINITY : Math.max(hertz / forcing, forcing / hertz)
         const separation = read(values, 'separation', 'dimensionless', 'Separation')
-        return { hertz, ratio, separation }
+        return { hertz, ratio, separation, solve: model === 'sdof' ? solve : 'forward', stiffness, mass }
       }),
     [values],
   )
@@ -593,6 +601,8 @@ export function FrequencyCalc() {
       results={
         result.ok ? (
           <>
+            {result.value.solve === 'mass' ? <Quantity label="Solved mass" value={result.value.mass} dimension="mass" /> : null}
+            {result.value.solve === 'stiffness' ? <Quantity label="Solved stiffness" value={result.value.stiffness} dimension="stiffness" /> : null}
             <Quantity label="Natural frequency" value={result.value.hertz} dimension="frequency" />
             <LimitBadge tone={result.value.ratio >= result.value.separation ? 'pass' : 'fail'} word="Separation" detail={`Ratio ${result.value.ratio.toFixed(2)} against ${values.separation}. Target ${values.separation}.`} />
           </>
@@ -600,6 +610,14 @@ export function FrequencyCalc() {
       }
     >
       <div className="grid gap-3 sm:grid-cols-2">
+        <SelectField label="Solve for" value={values.solve ?? 'forward'} onChange={(value) => set('solve', value)}>
+          <option value="forward">Frequency</option>
+          <option value="mass">Mass, from a target frequency</option>
+          <option value="stiffness">Stiffness, from a target frequency</option>
+        </SelectField>
+        {(values.solve ?? 'forward') !== 'forward' ? (
+          <UnitField label="Target frequency" dimension="frequency" value={values.targetHz ?? '10 Hz'} onChange={(value) => set('targetHz', value)} hint="Used by the spring-and-mass model." />
+        ) : null}
         <SelectField label="Model" value={values.model} onChange={(value) => set('model', value)}>
           <option value="sdof">Spring and mass</option>
           <option value="tip">Cantilever, tip mass</option>

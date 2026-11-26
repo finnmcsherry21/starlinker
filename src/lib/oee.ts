@@ -65,3 +65,20 @@ export function taktAndOee(input: TaktInput): TaktResult {
     warnings,
   }
 }
+
+/** Demand that produces a chosen takt. Takt seconds = available minutes / demand × 60. */
+export function demandForTakt(availableMinutes: number, taktSeconds: number): number {
+  if (!(availableMinutes > 0) || !(taktSeconds > 0)) throw new Error('Available time and takt must be positive.')
+  return (availableMinutes * 60) / taktSeconds
+}
+
+export function availableForTakt(demand: number, taktSeconds: number): number {
+  if (!(demand > 0) || !(taktSeconds > 0)) throw new Error('Demand and takt must be positive.')
+  return (demand * taktSeconds) / 60
+}
+
+/** Quality that produces a chosen OEE once availability and performance are known. */
+export function qualityForOee(availability: number, performance: number, oee: number): number {
+  if (!(availability > 0) || !(performance > 0)) throw new Error('Availability and performance must be positive.')
+  return oee / (availability * performance)
+}

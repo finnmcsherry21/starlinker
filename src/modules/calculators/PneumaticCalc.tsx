@@ -5,7 +5,7 @@ import { SelectField, UnitField } from '@/components/UnitField'
 import { Button } from '@/components/ui'
 import { useDraft } from '@/hooks/useDraft'
 import { formatQuantity } from '@/lib/format'
-import { extendForce, recommendBore, retractForce } from '@/lib/pneumatics'
+import { boreForExtendForce, extendForce, recommendBore, retractForce } from '@/lib/pneumatics'
 import { safetyFactor } from '@/lib/stress'
 import { attempt, read } from '@/modules/calculators/read'
 import { useApp } from '@/state/useApp'
@@ -32,10 +32,10 @@ export function PneumaticCalc() {
     () =>
       attempt(() => {
         const pressure = read(values, 'pressure', 'pressure', 'Pressure')
-        const bore = read(values, 'bore', 'length', 'Bore')
-        const rod = read(values, 'rod', 'length', 'Rod')
         const efficiency = read(values, 'efficiency', 'dimensionless', 'Efficiency')
         const required = read(values, 'required', 'force', 'Required force')
+        const bore = (values.solve ?? 'forward') === 'bore' ? boreForExtendForce(pressure, efficiency, required) : read(values, 'bore', 'length', 'Bore')
+        const rod = read(values, 'rod', 'length', 'Rod')
         const target = read(values, 'sf', 'dimensionless', 'Safety factor')
         const extend = extendForce(pressure, bore, efficiency)
         const retract = retractForce(pressure, bore, rod, efficiency)
@@ -48,7 +48,7 @@ export function PneumaticCalc() {
           safetyFactor: target,
           side: values.side === 'retract' ? 'retract' : 'extend',
         })
-        return { extend, retract, ideal, available, required, target, recommendation }
+        return { extend, retract, ideal, available, required, target, recommendation, bore, solve: values.solve ?? 'forward' }
       }),
     [values],
   )
@@ -73,6 +73,7 @@ export function PneumaticCalc() {
       results={
         result.ok ? (
           <>
+            {result.value.solve === 'bore' ? <Quantity label="Solved bore" value={result.value.bore} dimension="length" /> : null}
             <Quantity label="Extend force" value={result.value.extend} dimension="force" />
             <Quantity label="Retract force" value={result.value.retract} dimension="force" />
             <Quantity label="Ideal force, η = 1" value={result.value.ideal} dimension="force" note={values.side} />
@@ -98,6 +99,10 @@ export function PneumaticCalc() {
         <Button variant="ghost" size="sm" onClick={() => replace(EXAMPLE)}>Reset example</Button>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
+        <SelectField label="Solve for" value={values.solve ?? 'forward'} onChange={(value) => set('solve', value)}>
+          <option value="forward">Force, from the bore</option>
+          <option value="bore">Bore, from the required extend force</option>
+        </SelectField>
         <UnitField label="Pressure" symbol="P" dimension="pressure" value={values.pressure} onChange={(value) => set('pressure', value)} />
         <UnitField label="Bore" symbol="D" dimension="length" value={values.bore} onChange={(value) => set('bore', value)} />
         <UnitField label="Rod diameter" symbol="d" dimension="length" value={values.rod} onChange={(value) => set('rod', value)} />

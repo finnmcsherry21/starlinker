@@ -2,10 +2,11 @@ import { useEffect, useMemo } from 'react'
 import { CalculatorShell } from '@/components/CalculatorShell'
 import { MaterialField } from '@/components/MaterialField'
 import { Callout, Quantity, SafetyBadge } from '@/components/Readout'
-import { UnitField } from '@/components/UnitField'
+import { SelectField, UnitField } from '@/components/UnitField'
 import { equationById, EQUATIONS } from '@/data/equations'
 import { materialById, yieldPa } from '@/data/materials'
 import { useDraft } from '@/hooks/useDraft'
+import { invertInput } from '@/lib/invert'
 import { safetyFactor } from '@/lib/stress'
 import { attempt, read } from '@/modules/calculators/read'
 import { useApp } from '@/state/useApp'
@@ -41,10 +42,16 @@ export function EquationCalc() {
         if (!equation || !generic) throw new Error('This equation opens in its own calculator.')
         const inputs: Record<string, number> = {}
         for (const field of generic.inputs) inputs[field.id] = read(values, field.id, field.dimension, field.name)
+        const solveFor = values.solveFor ?? 'forward'
+        const primary = generic.outputs[0]
+        if (solveFor !== 'forward' && primary) {
+          const target = read(values, 'targetValue', primary.dimension, `Target ${primary.name}`)
+          inputs[solveFor] = invertInput(generic.solve, inputs, solveFor, primary.id, target)
+        }
         const outputs = generic.solve(inputs)
         const material = materialById(values.materialId)
         const target = read(values, 'sf', 'dimensionless', 'Safety factor')
-        return { inputs, outputs, material, target, note: generic.advise?.(inputs, outputs) ?? null }
+        return { inputs, outputs, material, target, solveFor, note: generic.advise?.(inputs, outputs) ?? null }
       }),
     [equation, generic, values],
   )
@@ -69,6 +76,13 @@ export function EquationCalc() {
       results={
         result.ok ? (
           <>
+            {result.value.solveFor !== 'forward' ? (
+              <Quantity
+                label={`Solved ${generic.inputs.find((field) => field.id === result.value.solveFor)?.name ?? 'input'}`}
+                value={result.value.inputs[result.value.solveFor] ?? Number.NaN}
+                dimension={generic.inputs.find((field) => field.id === result.value.solveFor)?.dimension ?? 'dimensionless'}
+              />
+            ) : null}
             {generic.outputs.map((output) => (
               <Quantity key={output.id} label={output.name} value={result.value.outputs[output.id] ?? Number.NaN} dimension={output.dimension} note={output.symbol} />
             ))}
@@ -89,6 +103,15 @@ export function EquationCalc() {
       }
     >
       <div className="grid gap-3 sm:grid-cols-2">
+        <SelectField label="Solve for" value={values.solveFor ?? 'forward'} onChange={(value) => set('solveFor', value)}>
+          <option value="forward">{generic.outputs[0]?.name ?? 'Result'}</option>
+          {generic.inputs.map((field) => (
+            <option key={field.id} value={field.id}>{field.name}</option>
+          ))}
+        </SelectField>
+        {(values.solveFor ?? 'forward') !== 'forward' && generic.outputs[0] ? (
+          <UnitField label={`Target ${generic.outputs[0].name}`} dimension={generic.outputs[0].dimension} value={values.targetValue ?? ''} onChange={(value) => set('targetValue', value)} />
+        ) : null}
         {generic.inputs.map((field) => (
           <UnitField
             key={field.id}

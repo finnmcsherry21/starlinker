@@ -50,6 +50,18 @@ export function bracketWeld(input: {
   return { primary: primaryLine / throat, secondary: secondaryLine / throat, shear, throat }
 }
 
+/** Leg that puts a single fillet at a chosen shear stress. Throat is 0.707 times the leg. */
+export function filletLegForShear(force: number, length: number, shear: number): number {
+  const span = positive('Weld length', length)
+  const tau = positive('Shear stress', shear)
+  const load = requireFinite('Force', force, { min: 0 })
+  return load / (0.707 * tau * span)
+}
+
+export function filletForceForShear(leg: number, length: number, shear: number): number {
+  return filletShear(1, leg, length).shear === 0 ? 0 : shear * filletThroat(leg) * positive('Weld length', length)
+}
+
 /**
  * Parallel fillet welds in direct shear.
  * Shigley problem 9-1: F = 0.707 h l τ_allow. Two 50 mm welds, h = 5 mm, 140 MPa → 49.5 kN.

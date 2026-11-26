@@ -69,7 +69,7 @@ These are not MMPDS allowables, not a certified joint design, and not a substitu
 
 ## Tests
 
-`npm test` checks the calculation functions against textbook formulas and worked numbers: beam appendix cases, Roark square-bar torsion, Euler and Johnson columns, Shigley torque-preload and tensile stress area, Wahl factor, thin-wall pressure, gear ratio, natural frequency, the Krulikowski floating and fixed fastener position (0.266 in hole, 0.250 in fastener), Shigley Problem 7-1 (27.27 mm), Problem 11-1 (C10 24.3 kN, 02-35 mm), and the tutorial 4-17 shrink fit (11,250 psi). A second file checks that every equation either evaluates its own default inputs or opens a calculator that exists.
+`npm test` checks the calculation functions against textbook formulas and worked numbers, and it checks that each Solve for option recovers the input it started from. The covered formulas include: beam appendix cases, Roark square-bar torsion, Euler and Johnson columns, Shigley torque-preload and tensile stress area, Wahl factor, thin-wall pressure, gear ratio, natural frequency, the Krulikowski floating and fixed fastener position (0.266 in hole, 0.250 in fastener), Shigley Problem 7-1 (27.27 mm), Problem 11-1 (C10 24.3 kN, 02-35 mm), and the tutorial 4-17 shrink fit (11,250 psi). A second file checks that every equation either evaluates its own default inputs or opens a calculator that exists.
 
 ## Not in this version
 

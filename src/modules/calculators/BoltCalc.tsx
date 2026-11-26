@@ -11,6 +11,7 @@ import {
   NUT_FACTORS,
   THREADS,
   nominalMeters,
+  nutFactorFromTorque,
   preloadFromTorque,
   tensileStressArea,
   threadEngagement,
@@ -44,14 +45,16 @@ export function BoltCalc() {
         const diameter = nominalMeters(thread)
         const area = tensileStressArea(thread)
         const proof = grade.proof(diameter)
-        const nut = read(values, 'k', 'dimensionless', 'Nut factor')
         const proofLoad = proof * area
         const fraction = read(values, 'percent', 'dimensionless', 'Preload fraction')
+        const enteredTorque = read(values, 'torque', 'torque', 'Torque')
+        const enteredK = read(values, 'k', 'dimensionless', 'Nut factor')
         const preload =
           values.mode === 'torque'
-            ? preloadFromTorque(read(values, 'torque', 'torque', 'Torque'), nut, diameter)
+            ? preloadFromTorque(enteredTorque, enteredK, diameter)
             : fraction * proofLoad
-        const torque = values.mode === 'torque' ? read(values, 'torque', 'torque', 'Torque') : torqueFromPreload(preload, nut, diameter)
+        const nut = values.mode === 'nut-factor' ? nutFactorFromTorque(enteredTorque, preload, diameter) : enteredK
+        const torque = values.mode === 'torque' || values.mode === 'nut-factor' ? enteredTorque : torqueFromPreload(preload, nut, diameter)
         const memberYield = yieldPa(member)
         const memberUltimate = ultimatePa(member)
         if (memberYield == null || memberUltimate == null) {
@@ -95,7 +98,8 @@ export function BoltCalc() {
         result.ok ? (
           <>
             <Quantity label="Preload" value={result.value.preload} dimension="force" />
-            <Quantity label="Torque" value={result.value.torque} dimension="torque" note={`K = ${result.value.nut}`} />
+            {values.mode === 'nut-factor' ? <Quantity label="Solved nut factor" value={result.value.nut} dimension="dimensionless" /> : null}
+            <Quantity label="Torque" value={result.value.torque} dimension="torque" note={`K = ${result.value.nut.toPrecision(4)}`} />
             <Quantity label="Proof load" value={result.value.proofLoad} dimension="force" />
             <Quantity label="Tensile stress area" value={result.value.area} dimension="area" />
             <Quantity label="Percent of proof" value={result.value.preload / result.value.proofLoad} dimension="dimensionless" />
@@ -153,9 +157,10 @@ export function BoltCalc() {
             <option key={grade.id} value={grade.id}>{grade.label}</option>
           ))}
         </SelectField>
-        <SelectField label="Known input" value={values.mode} onChange={(mode) => set('mode', mode)}>
-          <option value="target">Target percent of proof</option>
-          <option value="torque">A torque you will apply</option>
+        <SelectField label="Solve for" value={values.mode} onChange={(mode) => set('mode', mode)}>
+          <option value="target">Torque, from a preload fraction</option>
+          <option value="torque">Preload, from a torque</option>
+          <option value="nut-factor">Nut factor K, from torque and preload</option>
         </SelectField>
         <SelectField label="Joint use" value={values.policy} onChange={(policy) => set('policy', policy)}>
           <option value="reusable">Reusable, 75% of proof</option>

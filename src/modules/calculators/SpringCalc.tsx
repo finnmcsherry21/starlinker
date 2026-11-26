@@ -5,7 +5,7 @@ import { SelectField, UnitField } from '@/components/UnitField'
 import { Button } from '@/components/ui'
 import { useDraft } from '@/hooks/useDraft'
 import { formatSf } from '@/lib/format'
-import { compressionSpring } from '@/lib/springs'
+import { coilsForRate, compressionSpring, wireForRate } from '@/lib/springs'
 import { attempt, read } from '@/modules/calculators/read'
 
 const ALLOWABLES = [
@@ -30,15 +30,25 @@ export function SpringCalc() {
   const result = useMemo(
     () =>
       attempt(() => {
+        const modulus = read(values, 'modulus', 'pressure', 'Shear modulus')
+        const mean = read(values, 'diameter', 'length', 'Mean diameter')
+        const solve = values.solve ?? 'forward'
+        const rateTarget = solve === 'forward' ? 0 : read({ ...values, targetRate: values.targetRate?.trim() ? values.targetRate : '5000 N/m' }, 'targetRate', 'stiffness', 'Target rate')
+        const wire = solve === 'wire'
+          ? wireForRate(modulus, mean, read(values, 'coils', 'dimensionless', 'Active coils'), rateTarget)
+          : read(values, 'wire', 'length', 'Wire diameter')
+        const coils = solve === 'coils'
+          ? coilsForRate(modulus, wire, mean, rateTarget)
+          : read(values, 'coils', 'dimensionless', 'Active coils')
         const spring = compressionSpring({
-          shearModulus: read(values, 'modulus', 'pressure', 'Shear modulus'),
-          wire: read(values, 'wire', 'length', 'Wire diameter'),
-          meanDiameter: read(values, 'diameter', 'length', 'Mean diameter'),
-          activeCoils: read(values, 'coils', 'dimensionless', 'Active coils'),
+          shearModulus: modulus,
+          wire,
+          meanDiameter: mean,
+          activeCoils: coils,
           force: values.force.trim() ? read(values, 'force', 'force', 'Force') : null,
           allowableShear: values.allowable.trim() ? read(values, 'allowable', 'pressure', 'Allowable shear') : null,
         })
-        return { spring, target: read(values, 'sf', 'dimensionless', 'Safety factor') }
+        return { spring, wire, coils, solve, target: read(values, 'sf', 'dimensionless', 'Safety factor') }
       }),
     [values],
   )
@@ -59,6 +69,8 @@ export function SpringCalc() {
       results={
         result.ok ? (
           <>
+            {result.value.solve === 'coils' ? <Quantity label="Solved active coils" value={result.value.coils} dimension="dimensionless" /> : null}
+            {result.value.solve === 'wire' ? <Quantity label="Solved wire diameter" value={result.value.wire} dimension="length" /> : null}
             <Quantity label="Rate" value={result.value.spring.rate} dimension="stiffness" />
             <Quantity label="Spring index C" value={result.value.spring.index} dimension="dimensionless" />
             <Quantity label="Wahl factor" value={result.value.spring.wahl} dimension="dimensionless" />
@@ -79,6 +91,14 @@ export function SpringCalc() {
         <Button variant="ghost" size="sm" onClick={() => replace(EXAMPLE)}>Reset example</Button>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
+        <SelectField label="Solve for" value={values.solve ?? 'forward'} onChange={(value) => set('solve', value)}>
+          <option value="forward">Rate, from the wire and the coils</option>
+          <option value="coils">Active coils, from a target rate</option>
+          <option value="wire">Wire diameter, from a target rate</option>
+        </SelectField>
+        {(values.solve ?? 'forward') !== 'forward' ? (
+          <UnitField label="Target rate" dimension="stiffness" value={values.targetRate ?? '5000 N/m'} onChange={(value) => set('targetRate', value)} />
+        ) : null}
         <UnitField label="Wire diameter" symbol="d" dimension="length" value={values.wire} onChange={(value) => set('wire', value)} />
         <UnitField label="Mean coil diameter" symbol="D" dimension="length" value={values.diameter} onChange={(value) => set('diameter', value)} hint="Centerline to centerline, not the outside diameter." />
         <UnitField label="Active coils" symbol="Na" dimension="dimensionless" value={values.coils} onChange={(value) => set('coils', value)} />

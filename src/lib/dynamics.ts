@@ -16,6 +16,18 @@ export function sdofFrequency(stiffness: number, mass: number): { omega: number;
   return { omega, hertz: omega / (2 * Math.PI) }
 }
 
+export function massForFrequency(stiffness: number, hertz: number): number {
+  if (!(stiffness > 0) || !(hertz > 0)) throw new Error('Stiffness and frequency must be positive.')
+  const omega = 2 * Math.PI * hertz
+  return stiffness / omega ** 2
+}
+
+export function stiffnessForFrequency(mass: number, hertz: number): number {
+  if (!(mass > 0) || !(hertz > 0)) throw new Error('Mass and frequency must be positive.')
+  const omega = 2 * Math.PI * hertz
+  return mass * omega ** 2
+}
+
 export function cantileverTipFrequency(modulus: number, inertia: number, length: number, mass: number) {
   if (!(length > 0) || !(modulus > 0) || !(inertia > 0)) {
     throw new Error('Modulus, inertia, and length must be positive.')

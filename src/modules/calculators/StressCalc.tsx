@@ -3,13 +3,14 @@ import { CalculatorShell } from '@/components/CalculatorShell'
 import { MaterialField } from '@/components/MaterialField'
 import { Callout, Quantity, SafetyBadge } from '@/components/Readout'
 import { SectionEditor } from '@/components/SectionEditor'
-import { UnitField } from '@/components/UnitField'
+import { SelectField, UnitField } from '@/components/UnitField'
 import { Button } from '@/components/ui'
 import { materialById, yieldPa } from '@/data/materials'
 import { useDraft } from '@/hooks/useDraft'
 import { formatQuantity, formatSf } from '@/lib/format'
 import { SECTION_FIELDS, sectionFromDraft } from '@/modules/calculators/sectionDraft'
 import { transverseShear } from '@/lib/sections'
+import { invertScalar } from '@/lib/invert'
 import { combinedStress, safetyFactor } from '@/lib/stress'
 import { attempt, read } from '@/modules/calculators/read'
 
@@ -35,18 +36,41 @@ export function StressCalc() {
         const material = materialById(values.materialId)
         if (!material) throw new Error('Pick a material.')
         const shear = transverseShear(section.shape)
+        let axial = read(values, 'axial', 'force', 'Axial force')
+        let momentX = read(values, 'momentX', 'torque', 'Moment about x')
+        const momentY = read(values, 'momentY', 'torque', 'Moment about y')
+        const torque = read(values, 'torque', 'torque', 'Torque')
+        const transverse = read(values, 'shear', 'force', 'Transverse shear')
+        const solve = values.solve ?? 'forward'
+        const vonMisesAt = (nextAxial: number, nextMoment: number) => combinedStress({
+          section,
+          axial: nextAxial,
+          momentX: nextMoment,
+          momentY,
+          torque,
+          shear: transverse,
+          shearFactor: shear.factor,
+        }).vonMises
+        if (solve === 'axial' || solve === 'moment') {
+          const target = read({ ...values, targetStress: values.targetStress?.trim() ? values.targetStress : '100 MPa' }, 'targetStress', 'pressure', 'Target stress')
+          if (solve === 'axial') axial = invertScalar((value) => vonMisesAt(value, momentX) ?? Number.NaN, target, Math.abs(axial) || 1, { min: 0 })
+          else momentX = invertScalar((value) => vonMisesAt(axial, value) ?? Number.NaN, target, Math.abs(momentX) || 1, { min: 0 })
+        }
         const stress = combinedStress({
           section,
-          axial: read(values, 'axial', 'force', 'Axial force'),
-          momentX: read(values, 'momentX', 'torque', 'Moment about x'),
-          momentY: read(values, 'momentY', 'torque', 'Moment about y'),
-          torque: read(values, 'torque', 'torque', 'Torque'),
-          shear: read(values, 'shear', 'force', 'Transverse shear'),
+          axial,
+          momentX,
+          momentY,
+          torque,
+          shear: transverse,
           shearFactor: shear.factor,
         })
         return {
           section,
           material,
+          axial,
+          momentX,
+          solve,
           stress,
           shearNote: shear.note,
           strength: yieldPa(material),
@@ -75,6 +99,8 @@ export function StressCalc() {
       results={
         result.ok ? (
           <>
+            {result.value.solve === 'axial' ? <Quantity label="Solved axial force" value={result.value.axial} dimension="force" /> : null}
+            {result.value.solve === 'moment' ? <Quantity label="Solved moment about x" value={result.value.momentX} dimension="torque" /> : null}
             <Quantity label="Axial stress" value={result.value.stress.axial} dimension="pressure" />
             <Quantity label="Bending stress" value={result.value.stress.bending} dimension="pressure" />
             <Quantity label="Extreme normal" value={result.value.stress.normalExtreme} dimension="pressure" />
@@ -109,7 +135,15 @@ export function StressCalc() {
         <Button variant="ghost" size="sm" onClick={() => replace(EXAMPLE)}>Reset example</Button>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
-        <UnitField label="Axial force" symbol="P" dimension="force" value={values.axial} onChange={(value) => set('axial', value)} hint="Tension positive." />
+        <SelectField label="Solve for" value={values.solve ?? 'forward'} onChange={(value) => set('solve', value)}>
+          <option value="forward">Stress, from the loads</option>
+          <option value="axial">Axial force, from a target von Mises</option>
+          <option value="moment">Moment about x, from a target von Mises</option>
+        </SelectField>
+        {(values.solve ?? 'forward') !== 'forward' ? (
+          <UnitField label="Target von Mises" dimension="pressure" value={values.targetStress ?? '100 MPa'} onChange={(value) => set('targetStress', value)} />
+        ) : null}
+        <UnitField label="Axial force" symbol="P" dimension="force" value={values.axial} onChange={(value) => set('axial', value)} hint="Tension positive. The starting guess when solving for the force." />
         <UnitField label="Moment about x" symbol="Mx" dimension="torque" value={values.momentX} onChange={(value) => set('momentX', value)} />
         <UnitField label="Moment about y" symbol="My" dimension="torque" value={values.momentY} onChange={(value) => set('momentY', value)} />
         <UnitField label="Torque" symbol="T" dimension="torque" value={values.torque} onChange={(value) => set('torque', value)} />

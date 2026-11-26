@@ -7,7 +7,7 @@ import { SelectField, UnitField } from '@/components/UnitField'
 import { Button } from '@/components/ui'
 import { materialById, yieldPa, youngPa } from '@/data/materials'
 import { useDraft } from '@/hooks/useDraft'
-import { columnBuckling, END_CONDITIONS } from '@/lib/buckling'
+import { columnBuckling, END_CONDITIONS, lengthForCriticalLoad } from '@/lib/buckling'
 import { formatSf } from '@/lib/format'
 import { SECTION_FIELDS, sectionFromDraft } from '@/modules/calculators/sectionDraft'
 import { attempt, read } from '@/modules/calculators/read'
@@ -39,16 +39,27 @@ export function BucklingCalc() {
           values.axis === 'x' ? section.ix : values.axis === 'y' ? section.iy : Math.min(section.ix, section.iy)
         const ends = END_CONDITIONS.find((entry) => entry.id === values.ends)
         const k = values.ends === 'custom' || !ends ? read(values, 'k', 'dimensionless', 'K') : ends.k
+        const applied = read(values, 'load', 'force', 'Applied load')
+        const guess = read(values, 'length', 'length', 'Length')
+        const length = (values.solve ?? 'forward') === 'length'
+          ? lengthForCriticalLoad({
+              modulus,
+              inertia,
+              area: section.area,
+              kFactor: k,
+              yieldStrength: yieldPa(material),
+            }, applied, guess)
+          : guess
         const column = columnBuckling({
           modulus,
           inertia,
           area: section.area,
-          length: read(values, 'length', 'length', 'Length'),
+          length,
           kFactor: k,
           yieldStrength: yieldPa(material),
-          applied: read(values, 'load', 'force', 'Applied load'),
+          applied,
         })
-        return { section, material, column, target: read(values, 'sf', 'dimensionless', 'Safety factor'), k }
+        return { section, material, column, length, solve: values.solve ?? 'forward', target: read(values, 'sf', 'dimensionless', 'Safety factor'), k }
       }),
     [values],
   )
@@ -69,6 +80,7 @@ export function BucklingCalc() {
       results={
         result.ok ? (
           <>
+            {result.value.solve === 'length' ? <Quantity label="Solved length" value={result.value.length} dimension="length" /> : null}
             <Quantity label="Critical load" value={result.value.column.criticalLoad} dimension="force" note={result.value.column.governing} />
             <Quantity label="Critical stress" value={result.value.column.criticalStress} dimension="pressure" />
             <Quantity label="Euler load" value={result.value.column.eulerLoad} dimension="force" />
@@ -90,7 +102,11 @@ export function BucklingCalc() {
         <Button variant="ghost" size="sm" onClick={() => replace(EXAMPLE)}>Reset example</Button>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
-        <UnitField label="Length" symbol="L" dimension="length" value={values.length} onChange={(value) => set('length', value)} />
+        <SelectField label="Solve for" value={values.solve ?? 'forward'} onChange={(value) => set('solve', value)}>
+          <option value="forward">Critical load, from the length</option>
+          <option value="length">Length, from the applied load</option>
+        </SelectField>
+        <UnitField label="Length" symbol="L" dimension="length" value={values.length} onChange={(value) => set('length', value)} hint="Starting guess when solving for the length." />
         <UnitField label="Applied load" symbol="P" dimension="force" value={values.load} onChange={(value) => set('load', value)} />
         <SelectField label="Ends" value={values.ends} onChange={(value) => set('ends', value)}>
           {END_CONDITIONS.map((entry) => (
