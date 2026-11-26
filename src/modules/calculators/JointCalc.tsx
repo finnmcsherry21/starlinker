@@ -438,11 +438,17 @@ export function JointCalc() {
             ) : null}
           </>
         )}
-        {values.kBand === 'yes' ? (
+        <div className="sm:col-span-2">
+          <KnownSwitch on={known('scatter')} onChange={(on) => setKnown('scatter', on)}>
+            {known('scatter') ? null : <p className="text-xs text-muted">Preload scatter: Not evaluated (input off).</p>}
+          </KnownSwitch>
+        </div>
+        {known('scatter') && values.kBand === 'yes' ? (
           <p className="text-xs text-muted sm:col-span-2">K range is the scatter model. α_A is not applied on top of it, because α_A already includes friction scatter.</p>
-        ) : (
-          <UnitField label="Tightening factor α_A" info={JOINT_TIP.alpha} dimension="dimensionless" value={values.alphaA} onChange={(value) => set('alphaA', value)} minimum={1} disabled={!known('scatter')} hint="VDI 2230. Used only when you are not entering a K range." />
-        )}
+        ) : null}
+        {known('scatter') && values.kBand !== 'yes' ? (
+          <UnitField label="Tightening factor α_A" info={JOINT_TIP.alpha} dimension="dimensionless" value={values.alphaA} onChange={(value) => set('alphaA', value)} minimum={1} hint="VDI 2230. Used only when you are not entering a K range." />
+        ) : null}
         <KnownSwitch on={known('thermal')} onChange={(on) => setKnown('thermal', on)}>
           <div className="grid gap-3 sm:grid-cols-2">
             <UnitField label="Cold temperature" info={JOINT_TIP.temp} dimension="deltaTemp" value={values.tCold ?? '-20 degC'} onChange={(value) => set('tCold', value)} signed disabled={!known('thermal')} />
