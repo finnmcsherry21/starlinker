@@ -40,7 +40,7 @@ const PAGES = new Set<RouteName>([
 ])
 
 export function parseHash(hash: string): Route {
-  const raw = hash.replace(/^#/, '') || '/calculators'
+  const raw = hash.replace(/^#/, '') || '/projects'
   const [path, query = ''] = raw.split('?')
   const parts = path.split('/').filter(Boolean)
   const params = Object.fromEntries(new URLSearchParams(query))
@@ -50,6 +50,12 @@ export function parseHash(hash: string): Route {
     return { name: 'calculators', calc: (parts[1] as CalculatorId | undefined) ?? null, params }
   }
   return { name: 'calculators', calc: null, params: {} }
+}
+
+/** Other pages stay closed until a project is selected. The picker itself stays open. */
+export function gatedRoute(route: Route, hasProject: boolean): { route: Route; blocked: boolean } {
+  if (hasProject || route.name === 'projects') return { route, blocked: false }
+  return { route: { name: 'projects' }, blocked: true }
 }
 
 export function href(route: Route): string {

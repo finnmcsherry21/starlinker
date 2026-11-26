@@ -114,9 +114,10 @@ export function AppShell() {
               <div className="md:hidden">
                 <Brand compact />
               </div>
-              <p className="hidden text-sm text-muted md:block">
-                {app.activeProject ? app.activeProject.name : 'No project'}
-              </p>
+              <div className="hidden items-center gap-2 md:flex">
+                <p className="text-sm text-ink">{app.activeProject ? app.activeProject.name : 'No project'}</p>
+                <Button variant="secondary" size="sm" onClick={() => app.go({ name: 'projects' })}>Switch project</Button>
+              </div>
             </div>
             <div className="flex items-center gap-1">
               <Button variant="ghost" size="icon" aria-label="Export zip backup" onClick={() => { void app.exportBackup() }}>
@@ -214,7 +215,7 @@ function Brand({ compact = false }: { compact?: boolean }) {
 }
 
 function NavList({ onNavigate }: { onNavigate: () => void }) {
-  const { route, go } = useApp()
+  const { route, go, activeProjectId } = useApp()
   return (
     <div className="space-y-4">
       {GROUPS.map((group) => (
@@ -223,7 +224,12 @@ function NavList({ onNavigate }: { onNavigate: () => void }) {
           <ul className="space-y-0.5">
             {group.items.map((item) => (
               <li key={item.label}>
-                <NavButton active={isActive(route, item.route)} icon={item.icon} onClick={() => { go(item.route); onNavigate() }}>
+                <NavButton
+                  active={isActive(route, item.route)}
+                  icon={item.icon}
+                  disabled={!activeProjectId && item.route.name !== 'projects'}
+                  onClick={() => { go(item.route); onNavigate() }}
+                >
                   {item.label}
                 </NavButton>
               </li>
@@ -240,18 +246,22 @@ function NavButton({
   onClick,
   children,
   icon: Icon,
+  disabled = false,
 }: {
   active: boolean
   onClick: () => void
   children: string
   icon?: typeof Calculator
+  disabled?: boolean
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
+      disabled={disabled}
+      title={disabled ? 'Select a project first' : undefined}
       aria-current={active ? 'page' : undefined}
-      className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-2 ${active ? 'bg-accent/15 font-medium text-ink' : 'text-muted hover:bg-panel-2 hover:text-ink'}`}
+      className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-2 disabled:cursor-not-allowed disabled:opacity-40 ${active ? 'bg-accent/15 font-medium text-ink' : 'text-muted hover:bg-panel-2 hover:text-ink'}`}
     >
       {Icon ? <Icon size={15} /> : <span className="h-1.5 w-1.5 rounded-full bg-line" />}
       {children}

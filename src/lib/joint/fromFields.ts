@@ -48,6 +48,15 @@ function strengths(grade: BoltGrade, diameter: number): { yield: number; ultimat
 
 /** Turn the calculator draft into a joint result. Throws a message a field or a callout can show. */
 export function jointFromFields(values: Record<string, string>): JointResult {
+  const known = (key: string) => values[`use:${key}`] !== 'no'
+  const skipped: string[] = []
+  if (!known('thermal')) skipped.push('thermal range')
+  if (!known('gasket')) skipped.push('gasket')
+  if (!known('scatter')) skipped.push('preload scatter')
+  if (!known('dowels')) skipped.push('dowels')
+  if (!known('plate')) skipped.push('edge distance')
+  if (!known('prying')) skipped.push('prying')
+  if (!known('fatigue')) skipped.push('fatigue')
   const customFastener = values.size === 'custom'
   const thread = customFastener ? undefined : JOINT_THREADS.find((entry) => entry.id === values.size)
   if (!customFastener && !thread) throw new Error('Pick a fastener size.')
@@ -106,7 +115,7 @@ export function jointFromFields(values: Record<string, string>): JointResult {
   if (ends >= 1) layers.unshift(washer)
   if (ends === 2) layers.push({ ...washer })
   if (values.joint === 'tapped' && ends === 2) notes.push('A tapped hole does not use a nut-side washer. The extra washer is still in the grip because both ends were selected.')
-  if (values.gasket === 'yes') {
+  if (known('gasket') && values.gasket === 'yes') {
     layers.splice(Math.max(1, layers.length - 1), 0, {
       name: 'Gasket',
       thickness: read(values, 'gasketT', 'length', 'Gasket thickness'),
@@ -167,8 +176,8 @@ export function jointFromFields(values: Record<string, string>): JointResult {
     shearX: read(values, 'shearX', 'force', 'Shear X'),
     shearY: read(values, 'shearY', 'force', 'Shear Y'),
     momentZ: usePoint ? 0 : read(values, 'momentZ', 'torque', 'In-plane moment'),
-    momentX: read(values, 'momentX', 'torque', 'Moment about x'),
-    momentY: read(values, 'momentY', 'torque', 'Moment about y'),
+    momentX: known('prying') ? read(values, 'momentX', 'torque', 'Moment about x') : 0,
+    momentY: known('prying') ? read(values, 'momentY', 'torque', 'Moment about y') : 0,
     loadPoint: usePoint
       ? { x: read(values, 'loadX', 'length', 'Load point x'), y: read(values, 'loadY', 'length', 'Load point y') }
       : null,
@@ -179,9 +188,9 @@ export function jointFromFields(values: Record<string, string>): JointResult {
     nutFactor: values.preloadMode === 'friction' ? 0.2 : read(values, 'k', 'dimensionless', 'Nut factor'),
     threadFriction: values.preloadMode === 'friction' ? read(values, 'muT', 'dimensionless', 'Thread friction') : 0.15,
     headFriction: values.preloadMode === 'friction' ? read(values, 'muC', 'dimensionless', 'Under-head friction') : 0.15,
-    alphaA: read(values, 'alphaA', 'dimensionless', 'Tightening factor'),
+    alphaA: known('scatter') ? read(values, 'alphaA', 'dimensionless', 'Tightening factor') : 1,
     embed: read(values, 'embed', 'length', 'Embedding'),
-    deltaT: read(values, 'deltaT', 'deltaTemp', 'Temperature change'),
+    deltaT: known('thermal') ? read(values, 'deltaT', 'deltaTemp', 'Temperature change') : 0,
     interfaces: whole(read(values, 'interfaces', 'dimensionless', 'Friction interfaces'), 'Friction interfaces'),
     friction: read(values, 'mu', 'dimensionless', 'Joint friction'),
     factorYield: read(values, 'fsy', 'dimensionless', 'Yield factor of safety'),
@@ -192,15 +201,16 @@ export function jointFromFields(values: Record<string, string>): JointResult {
     internalYield: internal.yield,
     internalUltimate: internal.ultimate,
     bearingYield: structural[0]?.yield ?? bolt.yield,
-    endurance: values.enduranceMode === 'entered' ? read(values, 'se', 'pressure', 'Endurance') : null,
-    threadCut: values.threadFinish === 'cut',
-    kMin: values.kBand === 'yes' ? read(values, 'kMin', 'dimensionless', 'Low nut factor') : undefined,
-    kMax: values.kBand === 'yes' ? read(values, 'kMax', 'dimensionless', 'High nut factor') : undefined,
-    dowelCount: values.dowels === 'yes' ? whole(read(values, 'dowelN', 'dimensionless', 'Dowel count'), 'Dowel count') : 0,
-    dowelDiameter: values.dowels === 'yes' ? read(values, 'dowelD', 'length', 'Dowel diameter') : undefined,
-    dowelThickness: values.dowels === 'yes' ? read(values, 'dowelT', 'length', 'Dowel bearing thickness') : undefined,
-    dowelYield: values.dowels === 'yes' ? read(values, 'dowelSy', 'pressure', 'Dowel yield') : undefined,
-    thermalRange: (values.tCold ?? '').trim() && (values.tHot ?? '').trim()
+    endurance: known('fatigue') && values.enduranceMode === 'entered' ? read(values, 'se', 'pressure', 'Endurance') : null,
+    threadCut: known('fatigue') && values.threadFinish === 'cut',
+    evaluateFatigue: known('fatigue'),
+    kMin: known('scatter') && values.kBand === 'yes' ? read(values, 'kMin', 'dimensionless', 'Low nut factor') : undefined,
+    kMax: known('scatter') && values.kBand === 'yes' ? read(values, 'kMax', 'dimensionless', 'High nut factor') : undefined,
+    dowelCount: known('dowels') && values.dowels === 'yes' ? whole(read(values, 'dowelN', 'dimensionless', 'Dowel count'), 'Dowel count') : 0,
+    dowelDiameter: known('dowels') && values.dowels === 'yes' ? read(values, 'dowelD', 'length', 'Dowel diameter') : undefined,
+    dowelThickness: known('dowels') && values.dowels === 'yes' ? read(values, 'dowelT', 'length', 'Dowel bearing thickness') : undefined,
+    dowelYield: known('dowels') && values.dowels === 'yes' ? read(values, 'dowelSy', 'pressure', 'Dowel yield') : undefined,
+    thermalRange: known('thermal') && (values.tCold ?? '').trim() && (values.tHot ?? '').trim()
       ? {
           cold: read(values, 'tCold', 'deltaTemp', 'Cold temperature'),
           hot: read(values, 'tHot', 'deltaTemp', 'Hot temperature'),
@@ -216,10 +226,11 @@ export function jointFromFields(values: Record<string, string>): JointResult {
       : 'The bolt is shorter than the grip plus about 0.8 diameters of nut. Confirm the nut height.')
   }
   if (split.thread <= 0) notes.push('The standard thread length does not reach the grip. Shear is on the shank.')
-  if (values.kBand === 'yes') notes.push('Nut-factor range sets the preload band. α_A is not applied on top of it.')
+  if (known('scatter') && values.kBand === 'yes') notes.push('Nut-factor range sets the preload band. α_A is not applied on top of it.')
+  if (skipped.length) notes.push(`Not evaluated (input off): ${skipped.join(', ')}.`)
   if (result.governing) notes.push('Margins use the worst preload on the temperature range. The single temperature change is not added as well.')
-  const plateWidth = (values.plateW ?? '').trim() ? read(values, 'plateW', 'length', 'Plate width') : null
-  const plateHeight = (values.plateH ?? '').trim() ? read(values, 'plateH', 'length', 'Plate height') : null
+  const plateWidth = known('plate') && (values.plateW ?? '').trim() ? read(values, 'plateW', 'length', 'Plate width') : null
+  const plateHeight = known('plate') && (values.plateH ?? '').trim() ? read(values, 'plateH', 'length', 'Plate height') : null
   const tapped = values.joint === 'tapped' ? materialById(values[`l${count - 1}`] ?? '') : null
   const family: EngagementFamily = tapped?.family === 'aluminum' ? 'aluminum' : tapped?.family === 'polymer' || tapped?.family === 'composite' ? 'other' : 'steel'
   notes.push(...jointDfm({
@@ -231,6 +242,7 @@ export function jointFromFields(values: Record<string, string>): JointResult {
     plateWidth,
     plateHeight,
   }))
+  result.skipped = skipped
   result.warnings.unshift(...notes)
   return result
 }

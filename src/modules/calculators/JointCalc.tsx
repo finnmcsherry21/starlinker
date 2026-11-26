@@ -2,7 +2,9 @@ import { useEffect, useId, useMemo, useState } from 'react'
 import { CalculatorShell } from '@/components/CalculatorShell'
 import { MaterialField } from '@/components/MaterialField'
 import { Callout, Quantity, SafetyBadge } from '@/components/Readout'
+import { KnownSwitch } from '@/components/InfoTip'
 import { SelectField, UnitField } from '@/components/UnitField'
+import { JOINT_TIP } from '@/modules/calculators/jointTips'
 import { Button, FieldLabel, Input } from '@/components/ui'
 import { useReportValidity } from '@/components/FieldGate'
 import { useDraft } from '@/hooks/useDraft'
@@ -37,6 +39,8 @@ export function JointCalc() {
   }, [])
 
   const thread = JOINT_THREADS.find((entry) => entry.id === values.size)
+  const known = (key: string) => values[`use:${key}`] !== 'no'
+  const setKnown = (key: string, on: boolean) => set(`use:${key}`, on ? 'yes' : 'no')
   const stock = thread?.system === 'inch' ? INCH_LENGTHS_IN.map((length) => `${length} in`) : METRIC_LENGTHS_MM.map((length) => `${length} mm`)
   const summary = result.ok ? jointSummary(values.name.trim() || 'Bolted joint', result.value) : ''
 
@@ -144,7 +148,7 @@ export function JointCalc() {
           <FieldLabel htmlFor="joint-name">Joint name</FieldLabel>
           <Input id="joint-name" value={values.name} onChange={(event) => set('name', event.target.value)} />
         </div>
-        <SelectField label="Pattern" value={values.pattern} onChange={(pattern) => set('pattern', pattern)}>
+        <SelectField label="Pattern" info={JOINT_TIP.pattern} value={values.pattern} onChange={(pattern) => set('pattern', pattern)}>
           <option value="rectangular">Rectangular grid</option>
           <option value="circular">Bolt circle</option>
           <option value="linear">Linear</option>
@@ -161,7 +165,7 @@ export function JointCalc() {
         {values.pattern === 'circular' ? (
           <>
             <UnitField label="Bolt count" dimension="dimensionless" value={values.count} onChange={(value) => set('count', value)} minimum={1} />
-            <UnitField label="Bolt-circle radius" dimension="length" value={values.radius} onChange={(value) => set('radius', value)} />
+            <UnitField label="Bolt-circle radius" info={JOINT_TIP.circle} dimension="length" value={values.radius} onChange={(value) => set('radius', value)} />
             <UnitField label="Start angle" dimension="angle" value={values.start} onChange={(value) => set('start', value)} signed />
           </>
         ) : null}
@@ -176,6 +180,7 @@ export function JointCalc() {
 
       <div className="grid gap-3 sm:grid-cols-2">
         <SelectField
+          info={JOINT_TIP.fastener}
           label="Fastener"
           value={values.size}
           onChange={(size) => {
@@ -230,7 +235,7 @@ export function JointCalc() {
             </optgroup>
           ) : null}
         </SelectField>
-        <SelectField label="Property class" value={values.grade} onChange={(grade) => set('grade', grade)}>
+        <SelectField label="Property class" info={JOINT_TIP.grade} value={values.grade} onChange={(grade) => set('grade', grade)}>
           {GRADES.filter((grade) => !thread || grade.system === 'both' || grade.system === thread.system).map((grade) => (
             <option key={grade.id} value={grade.id}>{grade.label}</option>
           ))}
@@ -247,7 +252,7 @@ export function JointCalc() {
             <option key={length} value={length}>{length}</option>
           ))}
         </SelectField>
-        <UnitField label="Bolt length" dimension="length" value={values.length} onChange={(value) => set('length', value)} />
+        <UnitField label="Bolt length" info={JOINT_TIP.length} dimension="length" value={values.length} onChange={(value) => set('length', value)} />
         <SelectField label="Joint" value={values.joint} onChange={(joint) => set('joint', joint)}>
           <option value="through">Through bolt and nut</option>
           <option value="tapped">Tapped hole</option>
@@ -260,7 +265,7 @@ export function JointCalc() {
             ))}
           </SelectField>
         ) : null}
-        <SelectField label="Washer" value={values.washer} onChange={(washer) => set('washer', washer)}>
+        <SelectField label="Washer" info={JOINT_TIP.washer} value={values.washer} onChange={(washer) => set('washer', washer)}>
           <option value="none">None, cone from 1.5d</option>
           <option value="iso">ISO 7089, where tabulated</option>
           <option value="custom">Custom washer</option>
@@ -277,10 +282,15 @@ export function JointCalc() {
             <UnitField label="Washer thickness" dimension="length" value={values.washerT} onChange={(value) => set('washerT', value)} />
           </>
         ) : null}
-        <UnitField label="Hole diameter" dimension="length" value={values.hole} onChange={(value) => set('hole', value)} />
-        <UnitField label="Plate width" dimension="length" value={values.plateW ?? ''} onChange={(value) => set('plateW', value)} optional hint="Blank skips the edge-distance check. The pattern origin is the plate center." />
-        <UnitField label="Plate height" dimension="length" value={values.plateH ?? ''} onChange={(value) => set('plateH', value)} optional hint="Used with the width for center-to-edge distance." />
-        <UnitField label="Cone half-angle" dimension="angle" value={values.cone} onChange={(value) => set('cone', value)} minimum={0} hint="30° is the Shigley frustum." />
+        <UnitField label="Hole diameter" info={JOINT_TIP.hole} dimension="length" value={values.hole} onChange={(value) => set('hole', value)} />
+        <KnownSwitch on={known('plate')} onChange={(on) => setKnown('plate', on)}>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <UnitField label="Plate width" info={JOINT_TIP.edge} dimension="length" value={values.plateW ?? ''} onChange={(value) => set('plateW', value)} optional disabled={!known('plate')} hint="Blank skips the edge-distance check. The pattern origin is the plate center." />
+            <UnitField label="Plate height" info={JOINT_TIP.edge} dimension="length" value={values.plateH ?? ''} onChange={(value) => set('plateH', value)} optional disabled={!known('plate')} hint="Used with the width for center-to-edge distance." />
+          </div>
+          {known('plate') ? null : <p className="text-xs text-muted">Edge distance: Not evaluated (input off).</p>}
+        </KnownSwitch>
+        <UnitField label="Cone half-angle" info={JOINT_TIP.cone} dimension="angle" value={values.cone} onChange={(value) => set('cone', value)} minimum={0} hint="30° is the Shigley frustum." />
         <SelectField label="Thread length" value={values.threadMode} onChange={(threadMode) => set('threadMode', threadMode)}>
           <option value="standard">Standard 2d + 6 mm, or 2d + 1/4 in</option>
           <option value="custom">Custom thread length</option>
@@ -292,7 +302,7 @@ export function JointCalc() {
           <option value="shank">Shank</option>
           <option value="thread">Threads</option>
         </SelectField>
-        <UnitField label="Thread engagement" dimension="length" value={values.engagement} onChange={(value) => set('engagement', value)} hint="Nut thickness, or the depth in a tapped hole." />
+        <UnitField label="Thread engagement" info={JOINT_TIP.engagement} dimension="length" value={values.engagement} onChange={(value) => set('engagement', value)} hint="Nut thickness, or the depth in a tapped hole." />
       </div>
 
       <div className="space-y-3">
@@ -333,11 +343,12 @@ export function JointCalc() {
                 </select>
               </label>
             ) : null}
-            <UnitField label={`Layer ${index + 1} thickness`} dimension="length" value={values[`l${index}t`] ?? '10 mm'} onChange={(value) => set(`l${index}t`, value)} />
+            <UnitField label={`Layer ${index + 1} thickness`} info={JOINT_TIP.layer} dimension="length" value={values[`l${index}t`] ?? '10 mm'} onChange={(value) => set(`l${index}t`, value)} />
           </div>
         ))}
         <UnitField label="Modulus override" dimension="pressure" value={values.eOverride} onChange={(value) => set('eOverride', value)} optional hint="Blank uses each layer’s own modulus." />
-        <SelectField label="Gasket" value={values.gasket ?? 'no'} onChange={(gasket) => set('gasket', gasket)}>
+        <KnownSwitch on={known('gasket')} onChange={(on) => setKnown('gasket', on)}>
+        <SelectField label="Gasket" info={JOINT_TIP.gasket} disabled={!known('gasket')} value={values.gasket ?? 'no'} onChange={(gasket) => set('gasket', gasket)}>
           <option value="no">No gasket</option>
           <option value="yes">Gasket in the stack</option>
         </SelectField>
@@ -348,7 +359,10 @@ export function JointCalc() {
             <UnitField label="Gasket expansion" dimension="cte" value={values.gasketA ?? '200 ppm/K'} onChange={(value) => set('gasketA', value)} />
           </>
         ) : null}
-        <SelectField label="Shear pins" value={values.dowels ?? 'no'} onChange={(dowels) => set('dowels', dowels)}>
+        {known('gasket') ? null : <p className="text-xs text-muted">Gasket: Not evaluated (input off).</p>}
+        </KnownSwitch>
+        <KnownSwitch on={known('dowels')} onChange={(on) => setKnown('dowels', on)}>
+        <SelectField label="Shear pins" info={JOINT_TIP.dowel} disabled={!known('dowels')} value={values.dowels ?? 'no'} onChange={(dowels) => set('dowels', dowels)}>
           <option value="no">Bolts carry the shear</option>
           <option value="yes">Dowels carry the pattern shear</option>
         </SelectField>
@@ -360,10 +374,12 @@ export function JointCalc() {
             <UnitField label="Dowel yield" dimension="pressure" value={values.dowelSy ?? '370 MPa'} onChange={(value) => set('dowelSy', value)} />
           </>
         ) : null}
+        {known('dowels') ? null : <p className="text-xs text-muted">Dowels: Not evaluated (input off).</p>}
+        </KnownSwitch>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
-        <UnitField label="Axial tension" dimension="force" value={values.axial} onChange={(value) => set('axial', value)} signed hint="Positive separates the joint. Shared by the bolts, then by C." />
+        <UnitField label="Axial tension" info={JOINT_TIP.load} dimension="force" value={values.axial} onChange={(value) => set('axial', value)} signed hint="Positive separates the joint. Shared by the bolts, then by C." />
         <UnitField label="Shear X" dimension="force" value={values.shearX} onChange={(value) => set('shearX', value)} signed />
         <UnitField label="Shear Y" dimension="force" value={values.shearY} onChange={(value) => set('shearY', value)} signed />
         <SelectField label="In-plane moment" value={values.usePoint} onChange={(usePoint) => set('usePoint', usePoint)}>
@@ -372,14 +388,19 @@ export function JointCalc() {
         </SelectField>
         {values.usePoint === 'yes' ? (
           <>
-            <UnitField label="Load point x" dimension="length" value={values.loadX} onChange={(value) => set('loadX', value)} signed />
+            <UnitField label="Load point x" info={JOINT_TIP.offset} dimension="length" value={values.loadX} onChange={(value) => set('loadX', value)} signed />
             <UnitField label="Load point y" dimension="length" value={values.loadY} onChange={(value) => set('loadY', value)} signed />
           </>
         ) : (
           <UnitField label="In-plane moment" dimension="torque" value={values.momentZ} onChange={(value) => set('momentZ', value)} signed hint="Positive is counterclockwise." />
         )}
-        <UnitField label="Moment about x" dimension="torque" value={values.momentX} onChange={(value) => set('momentX', value)} signed hint="Positive tensions bolts at +y." />
-        <UnitField label="Moment about y" dimension="torque" value={values.momentY} onChange={(value) => set('momentY', value)} signed hint="Positive tensions bolts at +x." />
+        <KnownSwitch on={known('prying')} onChange={(on) => setKnown('prying', on)}>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <UnitField label="Moment about x" info={JOINT_TIP.prying} dimension="torque" value={values.momentX} onChange={(value) => set('momentX', value)} signed disabled={!known('prying')} hint="Positive tensions bolts at +y." />
+            <UnitField label="Moment about y" info={JOINT_TIP.prying} dimension="torque" value={values.momentY} onChange={(value) => set('momentY', value)} signed disabled={!known('prying')} hint="Positive tensions bolts at +x." />
+          </div>
+          {known('prying') ? null : <p className="text-xs text-muted">Prying: Not evaluated (input off).</p>}
+        </KnownSwitch>
         <UnitField label="Limit load factor" dimension="dimensionless" value={values.limitFactor} onChange={(value) => set('limitFactor', value)} minimum={0} hint="Yield, separation, slip, fatigue, and bearing." />
         <UnitField label="Ultimate load factor" dimension="dimensionless" value={values.ultimateFactor} onChange={(value) => set('ultimateFactor', value)} minimum={0} hint="Ultimate and thread stripping." />
       </div>
@@ -389,7 +410,7 @@ export function JointCalc() {
           <option value="nut-factor">Torque and nut factor K</option>
           <option value="friction">Thread and under-head friction</option>
         </SelectField>
-        <UnitField label="Torque" dimension="torque" value={values.torque} onChange={(value) => set('torque', value)} />
+        <UnitField label="Torque" info={JOINT_TIP.torque} dimension="torque" value={values.torque} onChange={(value) => set('torque', value)} />
         {values.preloadMode === 'friction' ? (
           <>
             <UnitField label="Thread friction" dimension="dimensionless" value={values.muT} onChange={(value) => set('muT', value)} minimum={0} />
@@ -397,7 +418,7 @@ export function JointCalc() {
           </>
         ) : (
           <>
-            <UnitField label="Nut factor K" dimension="dimensionless" value={values.k} onChange={(value) => set('k', value)} minimum={0} hint="T = K F d. Dry steel is often 0.20." />
+            <UnitField label="Nut factor K" info={JOINT_TIP.k} dimension="dimensionless" value={values.k} onChange={(value) => set('k', value)} minimum={0} hint="T = K F d. Dry steel is often 0.20." />
             <SelectField label="K range" value={values.kBand ?? 'no'} onChange={(kBand) => replace({
               ...values,
               kBand,
@@ -418,18 +439,24 @@ export function JointCalc() {
         {values.kBand === 'yes' ? (
           <p className="text-xs text-muted sm:col-span-2">K range is the scatter model. α_A is not applied on top of it, because α_A already includes friction scatter.</p>
         ) : (
-          <UnitField label="Tightening factor α_A" dimension="dimensionless" value={values.alphaA} onChange={(value) => set('alphaA', value)} minimum={1} hint="VDI 2230. Used only when you are not entering a K range." />
+          <UnitField label="Tightening factor α_A" info={JOINT_TIP.alpha} dimension="dimensionless" value={values.alphaA} onChange={(value) => set('alphaA', value)} minimum={1} disabled={!known('scatter')} hint="VDI 2230. Used only when you are not entering a K range." />
         )}
-        <UnitField label="Cold temperature" dimension="deltaTemp" value={values.tCold ?? '-20 degC'} onChange={(value) => set('tCold', value)} signed />
-        <UnitField label="Hot temperature" dimension="deltaTemp" value={values.tHot ?? '60 degC'} onChange={(value) => set('tHot', value)} signed />
-        <UnitField label="Embedding" dimension="length" value={values.embed} onChange={(value) => set('embed', value)} hint="A few micrometres is typical. Try 0.005 mm." />
-        <UnitField label="Temperature change" dimension="deltaTemp" value={values.deltaT} onChange={(value) => set('deltaT', value)} signed />
-        <UnitField label="Friction interfaces" dimension="dimensionless" value={values.interfaces} onChange={(value) => set('interfaces', value)} minimum={0} />
-        <UnitField label="Joint friction" dimension="dimensionless" value={values.mu} onChange={(value) => set('mu', value)} minimum={0} hint="Slip capacity is μ times the minimum clamp, per interface." />
+        <KnownSwitch on={known('thermal')} onChange={(on) => setKnown('thermal', on)}>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <UnitField label="Cold temperature" info={JOINT_TIP.temp} dimension="deltaTemp" value={values.tCold ?? '-20 degC'} onChange={(value) => set('tCold', value)} signed disabled={!known('thermal')} />
+            <UnitField label="Hot temperature" info={JOINT_TIP.temp} dimension="deltaTemp" value={values.tHot ?? '60 degC'} onChange={(value) => set('tHot', value)} signed disabled={!known('thermal')} />
+            <UnitField label="Temperature change" info={JOINT_TIP.temp} dimension="deltaTemp" value={values.deltaT} onChange={(value) => set('deltaT', value)} signed disabled={!known('thermal')} />
+          </div>
+          {known('thermal') ? null : <p className="text-xs text-muted">Thermal preload: Not evaluated (input off).</p>}
+        </KnownSwitch>
+        <UnitField label="Embedding" info={JOINT_TIP.embed} dimension="length" value={values.embed} onChange={(value) => set('embed', value)} hint="A few micrometres is typical. Try 0.005 mm." />
+        <UnitField label="Friction interfaces" info={JOINT_TIP.faces} dimension="dimensionless" value={values.interfaces} onChange={(value) => set('interfaces', value)} minimum={0} />
+        <UnitField label="Joint friction" info={JOINT_TIP.friction} dimension="dimensionless" value={values.mu} onChange={(value) => set('mu', value)} minimum={0} hint="Slip capacity is μ times the minimum clamp, per interface." />
         <UnitField label="Yield factor of safety" dimension="dimensionless" value={values.fsy} onChange={(value) => set('fsy', value)} minimum={0} />
         <UnitField label="Ultimate factor of safety" dimension="dimensionless" value={values.fsu} onChange={(value) => set('fsu', value)} minimum={0} />
         <UnitField label="Separation factor of safety" dimension="dimensionless" value={values.fsep} onChange={(value) => set('fsep', value)} minimum={0} hint="Also used for slip." />
-        <SelectField label="Thread finish" value={values.threadFinish} onChange={(threadFinish) => set('threadFinish', threadFinish)}>
+        <KnownSwitch on={known('fatigue')} onChange={(on) => setKnown('fatigue', on)}>
+        <SelectField label="Thread finish" info={JOINT_TIP.fatigue} disabled={!known('fatigue')} value={values.threadFinish} onChange={(threadFinish) => set('threadFinish', threadFinish)}>
           <option value="rolled">Rolled</option>
           <option value="cut">Cut, 0.7 on the screening endurance</option>
         </SelectField>
@@ -438,8 +465,10 @@ export function JointCalc() {
           <option value="entered">Enter Se</option>
         </SelectField>
         {values.enduranceMode === 'entered' ? (
-          <UnitField label="Endurance Se" dimension="pressure" value={values.se} onChange={(value) => set('se', value)} hint="Shigley Table 8-17 is 162 MPa for a rolled M12." />
+          <UnitField label="Endurance Se" info={JOINT_TIP.fatigue} dimension="pressure" value={values.se} onChange={(value) => set('se', value)} disabled={!known('fatigue')} hint="Shigley Table 8-17 is 162 MPa for a rolled M12." />
         ) : null}
+        {known('fatigue') ? null : <p className="text-xs text-muted">Fatigue: Not evaluated (input off).</p>}
+        </KnownSwitch>
       </div>
 
       <div className="space-y-2 rounded-lg border border-line bg-panel-2/60 p-3">
@@ -521,6 +550,7 @@ function Summary({ result }: { result: JointResult }) {
           <Quantity label="Dowel bearing" value={result.dowel.bearingStress} dimension="pressure" note={`n ${cell(result.dowel.bearingFactor)}`} />
         </>
       ) : null}
+      {result.skipped?.includes('thermal range') ? <p className="text-xs text-muted">Thermal preload: Not evaluated (input off).</p> : null}
       {result.thermal ? (
         <>
           <p className="text-xs text-muted">
@@ -542,7 +572,7 @@ function Summary({ result }: { result: JointResult }) {
           ) : (
             <p className="text-xs text-muted">No separating load on this bolt.</p>
           )}
-          {Number.isFinite(bolt.fatigueFactor) ? (
+          {result.skipped?.includes('fatigue') ? <p className="text-xs text-muted">Fatigue: Not evaluated (input off).</p> : Number.isFinite(bolt.fatigueFactor) ? (
             <SafetyBadge sf={bolt.fatigueFactor} target={bolt.fatigueFactor / (bolt.fatigueMargin + 1)} label="Goodman fatigue" />
           ) : (
             <p className="text-xs text-muted">No axial cycle, so Goodman does not apply.</p>

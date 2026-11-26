@@ -221,6 +221,7 @@ function snapshotState(app: ReturnType<typeof useApp>) {
     takt: app.takt,
     drafts: {},
     lastHash: '',
+    pendingHash: null,
     jointPresets: app.jointPresets ?? [],
     customFasteners: app.customFasteners ?? [],
     customMaterials: app.customMaterials ?? [],

@@ -1,8 +1,17 @@
 import { useMemo, useState, type ReactNode } from 'react'
+import { InfoTip } from '@/components/InfoTip'
 import { Page } from '@/components/Page'
 import { Input, SelectBox } from '@/components/ui'
 import { adviseProcess, processEstimate, type ProcessDuty, type ProcessGeometry, type ProcessMaterial } from '@/lib/processAdvisor'
 import { parseLooseNumber } from '@/lib/validate'
+
+const GEOMETRY_TIP = {
+  frame: { title: 'Frame / weldment', body: 'A structure of tubes or extrusions, usually welded or bolted at the joints. Think of a machine base or a guard frame.', units: '—', typical: 'Stored value stays “frame”.', figure: 'frame' as const },
+  prismatic: { title: 'Prismatic block', body: 'A blocky part made by milling: a nest, a bracket, or a manifold. The stock is a plate or a bar.', units: '—', typical: 'Stored value stays “prismatic”.', figure: 'block' as const },
+  rotational: { title: 'Round part', body: 'Something turned on a lathe: a shaft, a pin, or a bushing.', units: '—', typical: 'Stored value stays “rotational”.', figure: 'round' as const },
+  sheet: { title: 'Sheet / thin cover', body: 'A thin part cut or bent from sheet: a cover, a shim, or a guard panel.', units: '—', typical: 'Stored value stays “sheet”.', figure: 'sheet' as const },
+  wear: { title: 'Wear / contact surface', body: 'A surface that slides or bears: a guide, a pad, or a wear strip.', units: '—', typical: 'Stored value stays “wear”.', figure: 'wear' as const },
+}
 
 export function ProcessTab() {
   const [material, setMaterial] = useState<ProcessMaterial>('aluminum')
@@ -40,13 +49,16 @@ export function ProcessTab() {
           </SelectBox>
         </Field>
         <Field label="Geometry">
-          <SelectBox aria-label="Geometry" value={geometry} onChange={(event) => setGeometry(event.target.value as ProcessGeometry)}>
-            <option value="frame">Frame</option>
-            <option value="prismatic">Prismatic / nest</option>
-            <option value="rotational">Shaft or pin</option>
-            <option value="sheet">Sheet or cover</option>
-            <option value="wear">Wear surface</option>
-          </SelectBox>
+          <div className="flex items-center gap-2">
+            <SelectBox aria-label="Geometry" value={geometry} onChange={(event) => setGeometry(event.target.value as ProcessGeometry)}>
+              <option value="frame">Frame / weldment (tube, extrusion structure)</option>
+              <option value="prismatic">Prismatic block (machined nest, bracket, manifold)</option>
+              <option value="rotational">Round part (shaft, pin, bushing)</option>
+              <option value="sheet">Sheet / thin cover (bent or cut sheet)</option>
+              <option value="wear">Wear / contact surface (slide, guide, pad)</option>
+            </SelectBox>
+            <InfoTip {...GEOMETRY_TIP[geometry]} />
+          </div>
         </Field>
         <Field label="Duty">
           <SelectBox aria-label="Duty" value={duty} onChange={(event) => setDuty(event.target.value as ProcessDuty)}>

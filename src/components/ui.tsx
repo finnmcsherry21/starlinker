@@ -61,11 +61,12 @@ export function TextArea({ className, ...props }: ComponentProps<'textarea'>) {
   )
 }
 
-export function FieldLabel({ children, htmlFor, hint }: { children: ReactNode; htmlFor?: string; hint?: string }) {
+export function FieldLabel({ children, htmlFor, hint, info }: { children: ReactNode; htmlFor?: string; hint?: string; info?: ReactNode }) {
   return (
     <div className="mb-1 flex items-baseline justify-between gap-2">
-      <Label.Root htmlFor={htmlFor} className="text-sm font-medium text-ink">
+      <Label.Root htmlFor={htmlFor} className="inline-flex items-center gap-1 text-sm font-medium text-ink">
         {children}
+        {info}
       </Label.Root>
       {hint ? <span className="font-mono text-[11px] text-muted">{hint}</span> : null}
     </div>

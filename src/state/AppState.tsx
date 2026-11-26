@@ -4,6 +4,7 @@ import { materialById } from '@/data/materials'
 import {
   cloneProject,
   createProject,
+  exportProject,
   forgetProject,
   loadPersisted,
   newSavedCalc,
@@ -13,7 +14,7 @@ import {
   type Project,
   type SavedCalc,
 } from '@/lib/storage'
-import { href, parseHash, type Route } from '@/lib/router'
+import { gatedRoute, href, parseHash, type Route } from '@/lib/router'
 
 export type Prefill = {
   calcId: string
@@ -58,8 +59,19 @@ type AppContextValue = {
   route: Route
   go: (route: Route) => void
   exportJson: () => void
+  exportProjectJson: () => void
   exportBackup: () => Promise<void>
   importFile: (file: File, mode: 'merge' | 'replace') => Promise<string | null>
+}
+
+function downloadJson(payload: unknown, filename: string) {
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  link.click()
+  URL.revokeObjectURL(url)
 }
 
 export const AppContext = createContext<AppContextValue | null>(null)
@@ -83,8 +95,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     }
     window.addEventListener('hashchange', onHash)
     if (!window.location.hash) {
-      const initial = state.lastHash || '#/calculators'
-      window.location.replace(initial)
+      window.location.replace('#/projects')
     }
     return () => window.removeEventListener('hashchange', onHash)
     // The stored hash is only needed for the first paint.
@@ -96,6 +107,14 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     if (window.location.hash === hash) setRoute(next)
     else window.location.hash = hash
   }, [])
+
+  useEffect(() => {
+    const decision = gatedRoute(route, Boolean(state.activeProjectId))
+    if (!decision.blocked) return
+    const pending = window.location.hash || href(route)
+    setState((current) => (current.pendingHash === pending ? current : { ...current, pendingHash: pending }))
+    go({ name: 'projects' })
+  }, [go, route, state.activeProjectId])
 
   const updateDraft = useCallback((id: string, values: Record<string, string>) => {
     setState((current) => ({ ...current, drafts: { ...current.drafts, [id]: values } }))
@@ -116,14 +135,25 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       calcs: state.calcs,
       activeProjectId: state.activeProjectId,
       activeProject,
-      setActiveProjectId: (id) => setState((current) => ({ ...current, activeProjectId: id })),
+      setActiveProjectId: (id) => {
+        setState((current) => {
+          const pending = current.pendingHash
+          if (pending && pending !== '#/projects') queueMicrotask(() => { window.location.hash = pending })
+          return { ...current, activeProjectId: id, pendingHash: null }
+        })
+      },
       createNamedProject: (name) => {
         const project = createProject(name.trim() || 'Untitled project')
-        setState((current) => ({
-          ...current,
-          projects: [...current.projects, project],
-          activeProjectId: project.id,
-        }))
+        setState((current) => {
+          const pending = current.pendingHash
+          if (pending && pending !== '#/projects') queueMicrotask(() => { window.location.hash = pending })
+          return {
+            ...current,
+            projects: [...current.projects, project],
+            activeProjectId: project.id,
+            pendingHash: null,
+          }
+        })
       },
       updateProject: (id, patch) => {
         setState((current) => ({
@@ -183,14 +213,10 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       prefill,
       route,
       go,
-      exportJson: () => {
-        const blob = new Blob([JSON.stringify(toExport(state), null, 2)], { type: 'application/json' })
-        const url = URL.createObjectURL(blob)
-        const link = document.createElement('a')
-        link.href = url
-        link.download = 'bench-notebook.json'
-        link.click()
-        URL.revokeObjectURL(url)
+      exportJson: () => downloadJson(toExport(state), 'bench-notebook.json'),
+      exportProjectJson: () => {
+        if (!state.activeProjectId) return
+        downloadJson(exportProject(state, state.activeProjectId), 'bench-project.json')
       },
       exportBackup: async () => {
         const { listFiles, listRecords } = await import('@/lib/libraryDb')

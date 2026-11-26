@@ -16,6 +16,7 @@ export function ProjectsTab() {
     deleteCalc,
     openCalc,
     cloneFrom,
+    exportProjectJson,
   } = useApp()
   const [name, setName] = useState('')
   const saved = calcs.filter((calc) => calc.projectId === activeProjectId)
@@ -82,7 +83,8 @@ export function ProjectsTab() {
                 <Button variant="secondary" size="sm" onClick={() => cloneFrom(activeProject.id, `${activeProject.name} copy`)}>
                   Clone project
                 </Button>
-                <Button variant="danger" size="sm" onClick={() => deleteProject(activeProject.id)} disabled={projects.length <= 1}>
+                <Button variant="secondary" size="sm" onClick={() => exportProjectJson()}>Export this project</Button>
+                <Button variant="danger" size="sm" onClick={() => deleteProject(activeProject.id)}>
                   Delete project
                 </Button>
               </div>

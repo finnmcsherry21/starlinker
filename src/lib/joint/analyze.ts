@@ -77,6 +77,8 @@ export type JointInput = {
   /** Null uses the screening endurance. */
   endurance: number | null
   threadCut: boolean
+  /** False skips the Goodman check and reports it as not evaluated. */
+  evaluateFatigue?: boolean
   /** Nut-factor range. When omitted, only α_A scatters the nominal. */
   kMin?: number
   kMax?: number
@@ -130,6 +132,8 @@ export type JointResult = {
   momentZ: number
   endurance: number
   warnings: string[]
+  /** Optional inputs the user turned off. */
+  skipped?: string[]
   /** Distortion-energy interaction, Shigley: (σ/Sy)² + (τ/(Sy/√3))² = 1/n². */
   interaction: string
   dowel: {
@@ -346,7 +350,9 @@ export function analyzeJoint(input: JointInput): JointResult {
     const bearingStress = tensile / bearingArea
     const bearingFactor = bearingStress <= 0 ? Number.POSITIVE_INFINITY : input.bearingYield / bearingStress
     const alternating = (c * tension) / (2 * input.tensileArea)
-    const fatigueFactor = goodmanRepeated(endurance, input.boltUltimate, preloadMax / input.tensileArea, alternating)
+    const fatigueFactor = input.evaluateFatigue === false
+      ? Number.POSITIVE_INFINITY
+      : goodmanRepeated(endurance, input.boltUltimate, preloadMax / input.tensileArea, alternating)
     const internal = threadEngagement({
       diameter: input.diameter,
       length: input.engagement,
@@ -480,6 +486,7 @@ export function jointSummary(name: string, result: JointResult): string {
     result.governing
       ? `Separation and slip use the preload at ${formatTemperatureChange(result.governing.separationAt)}. Bolt stress uses the preload at ${formatTemperatureChange(result.governing.stressAt)}.`
       : '',
+    result.skipped?.length ? `Not evaluated (input off): ${result.skipped.join(', ')}.` : '',
     ...result.warnings,
   ].filter(Boolean).join(' ')
 }

@@ -33,6 +33,30 @@ export type EquationVariable = {
   symbol: string
   name: string
   unit: string
+  /** Short plain meaning. The name is used when this is omitted. */
+  meaning?: string
+}
+
+/** Show the symbol list in metric, even when an older card still mentions inch-pound units. */
+export function describeVariable(variable: EquationVariable): { symbol: string; name: string; meaning: string; unit: string } {
+  return {
+    symbol: variable.symbol,
+    name: variable.name,
+    meaning: variable.meaning ?? variable.name,
+    unit: metricUnit(variable.unit),
+  }
+}
+
+function metricUnit(unit: string): string {
+  if (/psi/.test(unit)) return 'MPa'
+  if (/lbf·in|lbf in/.test(unit)) return 'N·m'
+  if (/lbf\/in/.test(unit)) return 'N/m'
+  if (/lbf/.test(unit)) return 'N'
+  if (/in⁴|m⁴/.test(unit)) return 'mm⁴'
+  if (/in²|m²/.test(unit)) return 'mm²'
+  if (/\bin\b/.test(unit)) return 'mm'
+  if (unit === 'Pa') return 'MPa'
+  return unit
 }
 
 export type GenericInput = {
@@ -121,8 +145,8 @@ export const EQUATIONS: Equation[] = [
     assumptions: [...elastic, 'The force is through the centroid. Bending from an offset load is not included.'],
     generic: {
       inputs: [
-        { id: 'force', symbol: 'P', name: 'Axial force', dimension: 'force', defaultValue: '500 lbf' },
-        { id: 'area', symbol: 'A', name: 'Area', dimension: 'area', defaultValue: '0.25 in^2' },
+        { id: 'force', symbol: 'P', name: 'Axial force', dimension: 'force', defaultValue: '2.2 kN' },
+        { id: 'area', symbol: 'A', name: 'Area', dimension: 'area', defaultValue: '160 mm^2' },
       ],
       outputs: [{ id: 'stress', symbol: 'σ', name: 'Axial stress', dimension: 'pressure' }],
       solve: (v) => ({ stress: axialStress(v.force, v.area) }),
@@ -145,10 +169,10 @@ export const EQUATIONS: Equation[] = [
     assumptions: [...elastic, 'Constant section and constant force. Tension positive lengthens the bar.'],
     generic: {
       inputs: [
-        { id: 'force', symbol: 'P', name: 'Axial force', dimension: 'force', defaultValue: '2000 lbf' },
-        { id: 'length', symbol: 'L', name: 'Length', dimension: 'length', defaultValue: '12 in' },
-        { id: 'area', symbol: 'A', name: 'Area', dimension: 'area', defaultValue: '0.5 in^2' },
-        { id: 'modulus', symbol: 'E', name: 'Modulus', dimension: 'pressure', defaultValue: '10 Msi' },
+        { id: 'force', symbol: 'P', name: 'Axial force', dimension: 'force', defaultValue: '9 kN' },
+        { id: 'length', symbol: 'L', name: 'Length', dimension: 'length', defaultValue: '300 mm' },
+        { id: 'area', symbol: 'A', name: 'Area', dimension: 'area', defaultValue: '320 mm^2' },
+        { id: 'modulus', symbol: 'E', name: 'Modulus', dimension: 'pressure', defaultValue: '69 GPa' },
       ],
       outputs: [{ id: 'delta', symbol: 'δ', name: 'Change in length', dimension: 'length' }],
       solve: (v) => ({ delta: axialDeformation(v.force, v.length, v.area, v.modulus) }),
@@ -251,9 +275,9 @@ export const EQUATIONS: Equation[] = [
     ],
     generic: {
       inputs: [
-        { id: 'torque', symbol: 'T', name: 'Torque', dimension: 'torque', defaultValue: '500 lbf in' },
-        { id: 'radius', symbol: 'r', name: 'Outer radius', dimension: 'length', defaultValue: '0.375 in' },
-        { id: 'polar', symbol: 'J', name: 'Polar moment', dimension: 'secondMoment', defaultValue: '0.03106 in^4' },
+        { id: 'torque', symbol: 'T', name: 'Torque', dimension: 'torque', defaultValue: '56 N m' },
+        { id: 'radius', symbol: 'r', name: 'Outer radius', dimension: 'length', defaultValue: '10 mm' },
+        { id: 'polar', symbol: 'J', name: 'Polar moment', dimension: 'secondMoment', defaultValue: '1.3e-8 m^4' },
       ],
       outputs: [{ id: 'stress', symbol: 'τ', name: 'Outer-fiber shear', dimension: 'pressure' }],
       solve: (v) => ({ stress: (v.torque * v.radius) / v.polar }),
@@ -837,7 +861,7 @@ export const EQUATIONS: Equation[] = [
     assumptions: ['Inch spur gear. A 20 tooth, 16 DP gear has a 1.25 inch pitch diameter.'],
     generic: {
       inputs: [
-        { id: 'pitch', symbol: 'Pd', name: 'Diametral pitch', dimension: 'perLength', defaultValue: '16 / in' },
+        { id: 'pitch', symbol: 'Pd', name: 'Diametral pitch', dimension: 'perLength', defaultValue: '0.63 / mm' },
         { id: 'teeth', symbol: 'N', name: 'Teeth', dimension: 'dimensionless', defaultValue: '20' },
       ],
       outputs: [{ id: 'diameter', symbol: 'd', name: 'Pitch diameter', dimension: 'length' }],
@@ -883,7 +907,7 @@ export const EQUATIONS: Equation[] = [
     generic: {
       inputs: [
         { id: 'modulus', symbol: 'E', name: 'Modulus', dimension: 'pressure', defaultValue: '69 GPa' },
-        { id: 'inertia', symbol: 'I', name: 'Second moment', dimension: 'secondMoment', defaultValue: '0.0442 in^4' },
+        { id: 'inertia', symbol: 'I', name: 'Second moment', dimension: 'secondMoment', defaultValue: '1.84e-8 m^4' },
         { id: 'length', symbol: 'L', name: 'Length', dimension: 'length', defaultValue: '400 mm' },
         { id: 'mass', symbol: 'm', name: 'Tip mass', dimension: 'mass', defaultValue: '1 kg' },
       ],
@@ -929,7 +953,7 @@ export const EQUATIONS: Equation[] = [
     generic: {
       inputs: [
         { id: 'modulus', symbol: 'E', name: 'Modulus', dimension: 'pressure', defaultValue: '69 GPa' },
-        { id: 'inertia', symbol: 'I', name: 'Second moment', dimension: 'secondMoment', defaultValue: '0.2542 in^4' },
+        { id: 'inertia', symbol: 'I', name: 'Second moment', dimension: 'secondMoment', defaultValue: '1.06e-7 m^4' },
         { id: 'mu', symbol: 'μ', name: 'Mass per length', dimension: 'linearDensity', defaultValue: '2 kg/m' },
         { id: 'length', symbol: 'L', name: 'Length', dimension: 'length', defaultValue: '800 mm' },
       ],

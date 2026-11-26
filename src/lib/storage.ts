@@ -179,6 +179,8 @@ export type Persisted = {
   takt: TaktRecord[]
   drafts: Record<string, Record<string, string>>
   lastHash: string
+  /** Deep link to open after a project is selected. */
+  pendingHash: string | null
   /** Named bolted-joint setups. They travel with the notebook JSON and the zip. */
   jointPresets: JointPreset[]
   customFasteners: CustomFastener[]
@@ -251,13 +253,12 @@ export function createProject(name: string): Project {
 }
 
 export function defaultPersisted(): Persisted {
-  const project = createProject('Bench notebook')
   return {
     version: 2,
     theme: 'dark',
     activeMaterialId: 'al-6061-t6',
-    activeProjectId: project.id,
-    projects: [project],
+    activeProjectId: null,
+    projects: [],
     calcs: [],
     bom: [],
     stacks: [],
@@ -270,7 +271,8 @@ export function defaultPersisted(): Persisted {
     checks: [],
     takt: [],
     drafts: {},
-    lastHash: '#/calculators',
+    lastHash: '#/projects',
+    pendingHash: null,
     jointPresets: [],
     customFasteners: [],
     customMaterials: [],
@@ -298,32 +300,85 @@ export function sanitizePersisted(value: unknown): Persisted | null {
     typeof value.activeProjectId === 'string' && projectIds.has(value.activeProjectId)
       ? value.activeProjectId
       : (projects[0]?.id ?? null)
-  const kept = projects.length > 0 ? projects : fallback.projects
-  const ids = new Set(kept.map((project) => project.id))
-  const keep = <T extends { projectId: string }>(rows: T[]) => rows.filter((row) => ids.has(row.projectId))
-  return {
+  const kept = projects
+  return adoptOrphans({
     version: 2,
     theme: value.theme === 'light' ? 'light' : 'dark',
     activeMaterialId: typeof value.activeMaterialId === 'string' ? value.activeMaterialId : fallback.activeMaterialId,
-    activeProjectId: activeProjectId && ids.has(activeProjectId) ? activeProjectId : (kept[0]?.id ?? null),
+    activeProjectId: activeProjectId && projectIds.has(activeProjectId) ? activeProjectId : (kept[0]?.id ?? null),
     projects: kept,
-    calcs: calcs.filter((calc) => ids.has(calc.projectId)),
-    bom: keep(readList(value.bom, asBom)),
-    stacks: keep(readList(value.stacks, asStack)),
-    cpk: keep(readList(value.cpk, asCpk)),
-    fai: keep(readList(value.fai, asFai)),
-    fmea: keep(readList(value.fmea, asFmea)),
-    risks: keep(readList(value.risks, asRisk)),
-    todos: keep(readList(value.todos, asTodo)),
-    gantt: keep(readList(value.gantt, asGantt)),
-    checks: keep(readList(value.checks, asCheck)),
-    takt: keep(readList(value.takt, asTakt)),
+    calcs,
+    bom: readList(value.bom, asBom),
+    stacks: readList(value.stacks, asStack),
+    cpk: readList(value.cpk, asCpk),
+    fai: readList(value.fai, asFai),
+    fmea: readList(value.fmea, asFmea),
+    risks: readList(value.risks, asRisk),
+    todos: readList(value.todos, asTodo),
+    gantt: readList(value.gantt, asGantt),
+    checks: readList(value.checks, asCheck),
+    takt: readList(value.takt, asTakt),
     drafts,
-    lastHash: typeof value.lastHash === 'string' ? value.lastHash : '#/calculators',
+    lastHash: typeof value.lastHash === 'string' ? value.lastHash : '#/projects',
+    pendingHash: typeof value.pendingHash === 'string' ? value.pendingHash : null,
     jointPresets: readList(value.jointPresets, asJointPreset),
     customFasteners: readList(value.customFasteners, asCustomFastener),
     customMaterials: readList(value.customMaterials, asCustomMaterial),
+  })
+}
+
+const ROW_KEYS = ['calcs', 'bom', 'stacks', 'cpk', 'fai', 'fmea', 'risks', 'todos', 'gantt', 'checks', 'takt'] as const
+
+/** Attach rows that have no project to “My first machine”, without dropping them. */
+export function adoptOrphans(state: Persisted): Persisted {
+  const ids = new Set(state.projects.map((project) => project.id))
+  const lists = ROW_KEYS.map((key) => state[key] as { projectId: string }[])
+  const orphan = lists.some((rows) => rows.some((row) => !ids.has(row.projectId)))
+  if (!orphan && state.projects.length > 0) return state
+  if (!orphan) return state
+  const created = state.projects.length === 0
+  const home = created ? createProject('My first machine') : state.projects[0]
+  if (!home) return state
+  const projects = created ? [home] : state.projects
+  const known = new Set(projects.map((project) => project.id))
+  const move = <T extends { projectId: string }>(rows: T[]) => rows.map((row) => (known.has(row.projectId) ? row : { ...row, projectId: home.id }))
+  return {
+    ...state,
+    projects,
+    activeProjectId: state.activeProjectId && known.has(state.activeProjectId) ? state.activeProjectId : null,
+    calcs: move(state.calcs),
+    bom: move(state.bom),
+    stacks: move(state.stacks),
+    cpk: move(state.cpk),
+    fai: move(state.fai),
+    fmea: move(state.fmea),
+    risks: move(state.risks),
+    todos: move(state.todos),
+    gantt: move(state.gantt),
+    checks: move(state.checks),
+    takt: move(state.takt),
   }
+}
+
+/** One project, for a per-project backup. Shared drafts and the custom library stay with it. */
+export function exportProject(state: Persisted, projectId: string): ExportBundle {
+  const keep = <T extends { projectId: string }>(rows: T[]) => rows.filter((row) => row.projectId === projectId)
+  return toExport({
+    ...state,
+    projects: state.projects.filter((project) => project.id === projectId),
+    activeProjectId: projectId,
+    calcs: keep(state.calcs),
+    bom: keep(state.bom),
+    stacks: keep(state.stacks),
+    cpk: keep(state.cpk),
+    fai: keep(state.fai),
+    fmea: keep(state.fmea),
+    risks: keep(state.risks),
+    todos: keep(state.todos),
+    gantt: keep(state.gantt),
+    checks: keep(state.checks),
+    takt: keep(state.takt),
+  })
 }
 
 function textRow(value: unknown, keys: string[]): Record<string, string> | null {
@@ -677,7 +732,6 @@ function retargetTakt(rows: TaktRecord[], idMap: Map<string, string>): TaktRecor
 }
 
 export function forgetProject(state: Persisted, id: string): Persisted {
-  if (state.projects.length <= 1) return state
   const projects = state.projects.filter((project) => project.id !== id)
   const drop = <T extends { projectId: string }>(rows: T[]) => rows.filter((row) => row.projectId !== id)
   return {
@@ -694,7 +748,7 @@ export function forgetProject(state: Persisted, id: string): Persisted {
     gantt: drop(state.gantt),
     checks: drop(state.checks),
     takt: drop(state.takt),
-    activeProjectId: state.activeProjectId === id ? projects[0].id : state.activeProjectId,
+    activeProjectId: state.activeProjectId === id ? (projects[0]?.id ?? null) : state.activeProjectId,
   }
 }
 

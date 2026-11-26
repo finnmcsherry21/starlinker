@@ -129,6 +129,7 @@ function appAsState(app: ReturnType<typeof useApp>) {
     takt: app.takt,
     drafts: app.drafts,
     lastHash: '',
+    pendingHash: null,
     jointPresets: app.jointPresets ?? [],
     customFasteners: app.customFasteners ?? [],
     customMaterials: app.customMaterials ?? [],

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Formula } from '@/components/Formula'
 import { Button, Input } from '@/components/ui'
-import { EQUATIONS, TOPICS, filterEquations, type Equation } from '@/data/equations'
+import { describeVariable, EQUATIONS, TOPICS, filterEquations, type Equation } from '@/data/equations'
 import { calculatorMeta } from '@/data/catalog'
 import { useApp } from '@/state/useApp'
 
@@ -71,18 +71,23 @@ function EquationBody({ equation, onOpen }: { equation: Equation; onOpen: () => 
         <thead>
           <tr className="text-left text-[11px] tracking-wide text-muted uppercase">
             <th className="py-1 pr-3 font-medium">Symbol</th>
+            <th className="py-1 pr-3 font-medium">Name</th>
             <th className="py-1 pr-3 font-medium">Meaning</th>
-            <th className="py-1 font-medium">Units</th>
+            <th className="py-1 font-medium">SI units</th>
           </tr>
         </thead>
         <tbody>
-          {equation.variables.map((variable) => (
-            <tr key={`${variable.symbol}-${variable.name}`} className="border-t border-line">
-              <td className="num py-1.5 pr-3">{variable.symbol}</td>
-              <td className="py-1.5 pr-3">{variable.name}</td>
-              <td className="py-1.5 text-muted">{variable.unit}</td>
-            </tr>
-          ))}
+          {equation.variables.map((variable) => {
+            const described = describeVariable(variable)
+            return (
+              <tr key={`${described.symbol}-${described.name}`} className="border-t border-line">
+                <td className="num py-1.5 pr-3">{described.symbol}</td>
+                <td className="py-1.5 pr-3">{described.name}</td>
+                <td className="py-1.5 pr-3">{described.meaning}</td>
+                <td className="py-1.5 text-muted">{described.unit}</td>
+              </tr>
+            )
+          })}
         </tbody>
       </table>
       <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-muted">

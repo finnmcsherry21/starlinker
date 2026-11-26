@@ -1,7 +1,7 @@
 import ExcelJS from 'exceljs'
 import { describe, expect, it } from 'vitest'
 import { reportMarkdown } from '@/lib/report'
-import { defaultPersisted, sanitizePersisted } from '@/lib/storage'
+import { createProject, defaultPersisted, sanitizePersisted } from '@/lib/storage'
 import { buildPacket } from '@/lib/workbook'
 
 describe('older notebooks and the design packet', () => {
@@ -20,7 +20,10 @@ describe('older notebooks and the design packet', () => {
 
   it('writes a sign-off sheet and live stack formulas', async () => {
     const state = defaultPersisted()
-    const projectId = state.projects[0]?.id ?? ''
+    const project = createProject('Packet')
+    state.projects = [project]
+    state.activeProjectId = project.id
+    const projectId = project.id
     state.stacks = [{
       id: 's',
       projectId,
