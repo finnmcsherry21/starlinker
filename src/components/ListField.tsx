@@ -1,5 +1,7 @@
 import { useId } from 'react'
 import { useReportValidity } from '@/components/FieldGate'
+import type { InfoTipContent } from '@/components/InfoTip'
+import { InfoTip } from '@/components/InfoTip'
 import { FieldLabel, TextArea } from '@/components/ui'
 
 export function ListField({
@@ -8,19 +10,21 @@ export function ListField({
   onChange,
   error,
   hint,
+  info,
 }: {
   label: string
   value: string
   onChange: (value: string) => void
   error: string | null
   hint?: string
+  info: InfoTipContent
 }) {
   const id = useId()
   const errorId = `${id}-error`
   useReportValidity(id, error)
   return (
     <div>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      <FieldLabel htmlFor={id} info={<InfoTip {...info} />}>{label}</FieldLabel>
       <TextArea
         id={id}
         value={value}

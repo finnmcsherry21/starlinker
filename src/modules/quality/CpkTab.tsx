@@ -1,7 +1,10 @@
 import { useMemo, useState } from 'react'
 import { Empty, Page } from '@/components/Page'
 import { Callout, LimitBadge, limitTone } from '@/components/Readout'
-import { Button, Input } from '@/components/ui'
+import { KnownSwitch } from '@/components/InfoTip'
+import { CellSelect, TextField } from '@/components/UnitField'
+import { Button } from '@/components/ui'
+import { fieldNote } from '@/data/fieldNotes'
 import { capability, parseMeasurements, sigmaForCpk, xbarR } from '@/lib/machine/spc'
 import type { CpkStudy } from '@/lib/storage'
 import { parseLooseNumber } from '@/lib/validate'
@@ -33,11 +36,9 @@ export function CpkTab() {
       }
     >
       {studies.length === 0 ? <Empty>No capability studies yet.</Empty> : (
-        <label className="block text-sm">Study
-          <select className="mt-1 h-9 w-full max-w-sm rounded-md border border-line bg-panel px-2" value={study?.id} onChange={(event) => setActiveId(event.target.value)}>
+        <CellSelect info={fieldNote('cpk.name')} label="Study" className="max-w-sm" value={study?.id} onChange={(event) => setActiveId(event.target.value)}>
             {studies.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
-          </select>
-        </label>
+        </CellSelect>
       )}
       {study ? <StudyForm study={study} stacks={projectStacks} onChange={save} /> : null}
     </Page>
@@ -68,7 +69,7 @@ function StudyForm({
       const values = parseMeasurements(study.csv)
       const usl = parseLooseNumber(study.usl, 'USL')
       const lsl = parseLooseNumber(study.lsl, 'LSL')
-      const target = study.target.trim() ? parseLooseNumber(study.target, 'Target') : undefined
+      const target = study.evaluateTarget === false || !study.target.trim() ? undefined : parseLooseNumber(study.target, 'Target')
       const stats = capability(values, usl, lsl, target)
       const sigma = stats.cpk == null ? null : sigmaForCpk(stats.mean, usl, lsl, study.minimumCpk)
       return { ok: true as const, stats, sigma }
@@ -80,31 +81,20 @@ function StudyForm({
   return (
     <>
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="text-sm">Name
-          <Input className="mt-1" value={study.name} onChange={(event) => onChange({ ...study, name: event.target.value })} />
-        </label>
-        <label className="text-sm">Linked stack
-          <select className="mt-1 h-9 w-full rounded-md border border-line bg-panel px-2" value={study.stackId} onChange={(event) => onChange({ ...study, stackId: event.target.value })}>
+        <TextField label="Name" info={fieldNote('cpk.name')} value={study.name} onChange={(value) => onChange({ ...study, name: value })} />
+        <CellSelect info={fieldNote('stack.study')} label="Linked stack" value={study.stackId} onChange={(event) => onChange({ ...study, stackId: event.target.value })}>
             <option value="">None</option>
             {stacks.map((stack) => <option key={stack.id} value={stack.id}>{stack.name}</option>)}
-          </select>
-        </label>
-        <label className="text-sm">LSL
-          <Input className="mt-1" value={study.lsl} onChange={(event) => onChange({ ...study, lsl: event.target.value })} />
-        </label>
-        <label className="text-sm">USL
-          <Input className="mt-1" value={study.usl} onChange={(event) => onChange({ ...study, usl: event.target.value })} />
-        </label>
-        <label className="text-sm">Target, optional
-          <Input className="mt-1" value={study.target} onChange={(event) => onChange({ ...study, target: event.target.value })} />
-        </label>
-        <label className="text-sm">Cpk limit
-          <Input className="mt-1" value={String(study.minimumCpk)} onChange={(event) => onChange({ ...study, minimumCpk: Number(event.target.value) || study.minimumCpk })} />
-        </label>
+        </CellSelect>
+        <TextField label="LSL" info={fieldNote('cpk.lsl')} value={study.lsl} onChange={(value) => onChange({ ...study, lsl: value })} />
+        <TextField label="USL" info={fieldNote('cpk.usl')} value={study.usl} onChange={(value) => onChange({ ...study, usl: value })} />
+        <KnownSwitch on={study.evaluateTarget !== false} onChange={(on) => onChange({ ...study, evaluateTarget: on ? undefined : false })}>
+          <TextField label="Target, optional" info={fieldNote('cpk.target')} value={study.target} onChange={(value) => onChange({ ...study, target: value })} disabled={study.evaluateTarget === false} />
+          {study.evaluateTarget === false ? <p className="text-xs text-muted">Target: Not evaluated (input off).</p> : null}
+        </KnownSwitch>
+        <TextField label="Cpk limit" info={fieldNote('cpk.limit')} value={String(study.minimumCpk)} onChange={(value) => onChange({ ...study, minimumCpk: Number(value) || study.minimumCpk })} />
       </div>
-      <label className="block text-sm">Measurements
-        <textarea className="mt-1 min-h-36 w-full rounded-md border border-line bg-panel px-2 py-1 font-mono text-sm" value={study.csv} onChange={(event) => onChange({ ...study, csv: event.target.value })} />
-      </label>
+      <TextField label="Measurements" info={fieldNote('cpk.data')} multiline value={study.csv} onChange={(value) => onChange({ ...study, csv: value })} />
       {result.ok ? (
         <div className="grid gap-3 sm:grid-cols-3">
           <Stat label="n" value={String(result.stats.n)} />
@@ -123,9 +113,7 @@ function StudyForm({
         />
       ) : null}
       {result.ok ? result.stats.warnings.map((warning) => <Callout key={warning}>{warning}</Callout>) : null}
-      <label className="block text-sm">Subgroups for an X̄-R chart, one line each
-        <textarea className="mt-1 min-h-20 w-full rounded-md border border-line bg-panel px-2 py-1 font-mono text-sm" value={groups} onChange={(event) => setGroups(event.target.value)} />
-      </label>
+      <TextField label="Subgroups for an X̄-R chart, one line each" info={fieldNote('cpk.groups')} multiline value={groups} onChange={setGroups} />
       {chart ? <p className="text-sm">X̄ {chart.xbar.toFixed(3)} · UCL {chart.ucl.toFixed(3)} · LCL {chart.lcl.toFixed(3)} · R̄ {chart.rbar.toFixed(3)}</p> : <p className="text-sm text-muted">Subgroups need two to five points each, and at least two lines.</p>}
       <p className="text-xs text-muted">
         NIST process capability:{' '}

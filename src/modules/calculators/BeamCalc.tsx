@@ -1,9 +1,11 @@
+import { fieldNote } from '@/data/fieldNotes'
 import { useEffect, useMemo } from 'react'
 import { BeamPlot } from '@/components/BeamPlot'
 import { CalculatorShell } from '@/components/CalculatorShell'
 import { MaterialField } from '@/components/MaterialField'
 import { Callout, Quantity, SafetyBadge } from '@/components/Readout'
 import { SectionEditor } from '@/components/SectionEditor'
+import { KnownSwitch } from '@/components/InfoTip'
 import { SelectField, UnitField } from '@/components/UnitField'
 import { Button } from '@/components/ui'
 import { materialById, youngPa, yieldPa } from '@/data/materials'
@@ -49,7 +51,7 @@ export function BeamCalc() {
         const offset = spec.id === 'simple-offset' ? read(values, 'offset', 'length', 'Load position') : undefined
         const material = materialById(values.materialId)
         if (!material) throw new Error('Pick a material.')
-        const modulus = (values.modulus ?? '').trim() ? read(values, 'modulus', 'pressure', 'Modulus override') : youngPa(material)
+        const modulus = values['use:modulus'] !== 'no' && (values.modulus ?? '').trim() ? read(values, 'modulus', 'pressure', 'Modulus override') : youngPa(material)
         const solve = values.solve ?? 'forward'
         const rigidity = modulus * axis.inertia
         if (solve === 'load' || solve === 'length') {
@@ -113,7 +115,7 @@ export function BeamCalc() {
       }
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <SelectField label="Case" value={spec.id} onChange={(next) => {
+        <SelectField info={fieldNote("beamcalc.0")} label="Case" value={spec.id} onChange={(next) => {
           const incoming = beamCase(next)
           if (!incoming) return
           const patch: Record<string, string> = { ...values, case: next }
@@ -127,16 +129,16 @@ export function BeamCalc() {
         <Button variant="ghost" size="sm" onClick={() => replace(EXAMPLE)}>Reset example</Button>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
-        <SelectField label="Solve for" value={values.solve ?? 'forward'} onChange={(value) => set('solve', value)}>
+        <SelectField info={fieldNote("beamcalc.1")} label="Solve for" value={values.solve ?? 'forward'} onChange={(value) => set('solve', value)}>
           <option value="forward">Deflection and stress</option>
           <option value="load">Load, from a target deflection</option>
           <option value="length">Span, from a target deflection</option>
         </SelectField>
         {(values.solve ?? 'forward') !== 'forward' ? (
-          <UnitField label="Target deflection" dimension="length" value={values.targetDeflection ?? '0.1 in'} onChange={(value) => set('targetDeflection', value)} />
+          <UnitField info={fieldNote("beamcalc.2")} label="Target deflection" dimension="length" value={values.targetDeflection ?? '0.1 in'} onChange={(value) => set('targetDeflection', value)} />
         ) : null}
-        <UnitField label="Span" symbol="L" dimension="length" value={values.length} onChange={(value) => set('length', value)} />
-        <UnitField
+        <UnitField info={fieldNote("beamcalc.3")} label="Span" symbol="L" dimension="length" value={values.length} onChange={(value) => set('length', value)} />
+        <UnitField info={fieldNote("beamcalc.4")}
           label={spec.load === 'force' ? 'Point load' : 'Uniform load'}
           symbol={spec.load === 'force' ? 'P' : 'w'}
           dimension={spec.load === 'force' ? 'force' : 'forcePerLength'}
@@ -144,14 +146,17 @@ export function BeamCalc() {
           onChange={(value) => set('load', value)}
         />
         {spec.id === 'simple-offset' ? (
-          <UnitField label="Load from the left support" symbol="a" dimension="length" value={values.offset} onChange={(value) => set('offset', value)} />
+          <UnitField info={fieldNote("beamcalc.5")} label="Load from the left support" symbol="a" dimension="length" value={values.offset} onChange={(value) => set('offset', value)} />
         ) : null}
-        <UnitField label="Stress safety factor" dimension="dimensionless" value={values.sf} onChange={(value) => set('sf', value)} hint="Pass when yield / stress is at least this." />
-        <UnitField label="Deflection limit, L / n" symbol="n" dimension="dimensionless" value={values.limit} onChange={(value) => set('limit', value)} hint="500 means the beam must stay under L/500." />
+        <UnitField info={fieldNote("beamcalc.6")} label="Stress safety factor" dimension="dimensionless" value={values.sf} onChange={(value) => set('sf', value)} hint="Pass when yield / stress is at least this." />
+        <UnitField info={fieldNote("beamcalc.7")} label="Deflection limit, L / n" symbol="n" dimension="dimensionless" value={values.limit} onChange={(value) => set('limit', value)} hint="500 means the beam must stay under L/500." />
       </div>
-      <MaterialField value={values.materialId} onChange={(id) => set('materialId', id)} />
-      <UnitField label="Modulus override" dimension="pressure" value={values.modulus ?? ''} onChange={(value) => set('modulus', value)} optional hint="Leave blank to use the material modulus." />
-      <SelectField label="Bending axis" value={values.axis || 'x'} onChange={(value) => set('axis', value)}>
+      <MaterialField info={fieldNote("beamcalc.8")} value={values.materialId} onChange={(id) => set('materialId', id)} />
+      <KnownSwitch on={values['use:modulus'] !== 'no'} onChange={(on) => set('use:modulus', on ? 'yes' : 'no')}>
+        <UnitField info={fieldNote("beamcalc.9")} label="Modulus override" dimension="pressure" value={values.modulus ?? ''} onChange={(value) => set('modulus', value)} optional disabled={values['use:modulus'] === 'no'} hint="Leave blank, or turn this off, to use the material modulus." />
+        {values['use:modulus'] === 'no' ? <p className="text-xs text-muted">Modulus override: Not evaluated (input off).</p> : null}
+      </KnownSwitch>
+      <SelectField info={fieldNote("beamcalc.10")} label="Bending axis" value={values.axis || 'x'} onChange={(value) => set('axis', value)}>
         <option value="x">Ix, depth is the catalog or height direction</option>
         <option value="y">Iy, the other axis</option>
       </SelectField>

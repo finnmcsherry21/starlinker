@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react'
 import { Empty, Page } from '@/components/Page'
 import { Callout, LimitBadge } from '@/components/Readout'
-import { Button, Input } from '@/components/ui'
+import { CellInput, CellSelect, TextField } from '@/components/UnitField'
+import { Button } from '@/components/ui'
+import { fieldNote } from '@/data/fieldNotes'
 import { measuredCpk } from '@/lib/machine/studyLink'
 import { monteCarloStack } from '@/lib/machine/montecarlo'
 import { traceStack } from '@/lib/machine/trace'
@@ -62,43 +64,28 @@ export function StackTab() {
       }
     >
       {studies.length === 0 ? <Empty>No stacks yet.</Empty> : (
-        <label className="block text-sm">
-          Study
-          <select className="mt-1 h-9 w-full max-w-sm rounded-md border border-line bg-panel px-2" value={study?.id} onChange={(event) => setActiveId(event.target.value)}>
+        <CellSelect info={fieldNote('stack.study')} label="Study" className="max-w-sm" value={study?.id} onChange={(event) => setActiveId(event.target.value)}>
             {studies.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
-          </select>
-        </label>
+        </CellSelect>
       )}
       {study ? (
         <>
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className="text-sm">Name
-              <Input className="mt-1" value={study.name} onChange={(event) => save({ ...study, name: event.target.value })} />
-            </label>
-            <label className="text-sm">Unit
-              <Input className="mt-1" value={study.unit} onChange={(event) => save({ ...study, unit: event.target.value })} />
-            </label>
-            <label className="text-sm">Governing result
-              <select className="mt-1 h-9 w-full rounded-md border border-line bg-panel px-2" value={study.governing} onChange={(event) => save({ ...study, governing: event.target.value === 'rss' ? 'rss' : 'worst' })}>
+            <TextField label="Name" info={fieldNote('stack.name')} value={study.name} onChange={(value) => save({ ...study, name: value })} />
+            <TextField label="Unit" info={fieldNote('stack.unit')} value={study.unit} onChange={(value) => save({ ...study, unit: value })} />
+            <CellSelect info={fieldNote('stack.governing')} label="Governing result" value={study.governing} onChange={(event) => save({ ...study, governing: event.target.value === 'rss' ? 'rss' : 'worst' })}>
                 <option value="worst">Worst case</option>
                 <option value="rss">RSS</option>
-              </select>
-            </label>
-            <label className="text-sm">Cpk this RSS assumes
-              <Input className="mt-1" value={String(study.assumedCpk)} onChange={(event) => save({ ...study, assumedCpk: Number(event.target.value) || study.assumedCpk })} />
-            </label>
-            <label className="text-sm">Capability study
-              <select className="mt-1 h-9 w-full rounded-md border border-line bg-panel px-2" value={study.cpkStudyId} onChange={(event) => save({ ...study, cpkStudyId: event.target.value })}>
+            </CellSelect>
+            <TextField label="Cpk this RSS assumes" info={fieldNote('stack.cpk')} value={String(study.assumedCpk)} onChange={(value) => save({ ...study, assumedCpk: Number(value) || study.assumedCpk })} />
+            <CellSelect info={fieldNote('stack.linkCpk')} label="Capability study" value={study.cpkStudyId} onChange={(event) => save({ ...study, cpkStudyId: event.target.value })}>
                 <option value="">None</option>
                 {projectCpk.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
-              </select>
-            </label>
-            <label className="text-sm">PFMEA row
-              <select className="mt-1 h-9 w-full rounded-md border border-line bg-panel px-2" value={study.fmeaId} onChange={(event) => save({ ...study, fmeaId: event.target.value })}>
+            </CellSelect>
+            <CellSelect info={fieldNote('stack.linkFmea')} label="PFMEA row" value={study.fmeaId} onChange={(event) => save({ ...study, fmeaId: event.target.value })}>
                 <option value="">None</option>
                 {projectFmea.map((entry) => <option key={entry.id} value={entry.id}>{entry.item || 'Untitled item'}</option>)}
-              </select>
-            </label>
+            </CellSelect>
           </div>
           <div className="flex flex-wrap gap-2 text-sm">
             <Button variant="secondary" onClick={() => go({ name: 'cpk' })}>Open Cpk</Button>
@@ -121,16 +108,16 @@ export function StackTab() {
               <tbody>
                 {study.rows.map((row) => (
                   <tr key={row.id} className="border-t border-line bg-panel">
-                    <td className="px-2 py-1"><Input aria-label="Contributor name" value={row.name} onChange={(event) => save(patchRow(study, row.id, { name: event.target.value }))} /></td>
-                    <td className="px-2 py-1"><StackCell label="Nominal" value={row.nominal} onChange={(nominal) => save(patchRow(study, row.id, { nominal }))} /></td>
-                    <td className="px-2 py-1"><StackCell label="Tolerance" value={row.tolerance} minimum={0} onChange={(tolerance) => save(patchRow(study, row.id, { tolerance }))} /></td>
-                    <td className="px-2 py-1"><StackCell label="Plus tolerance" value={row.plus ?? ''} minimum={0} optional onChange={(plus) => save(patchRow(study, row.id, { plus }))} /></td>
-                    <td className="px-2 py-1"><StackCell label="Minus tolerance" value={row.minus ?? ''} minimum={0} optional onChange={(minus) => save(patchRow(study, row.id, { minus }))} /></td>
+                    <td className="px-2 py-1"><CellInput info={fieldNote('stack.contributor')} label="Contributor name" value={row.name} onChange={(event) => save(patchRow(study, row.id, { name: event.target.value }))} /></td>
+                    <td className="px-2 py-1"><StackCell note="stack.nominal" label="Nominal" value={row.nominal} onChange={(nominal) => save(patchRow(study, row.id, { nominal }))} /></td>
+                    <td className="px-2 py-1"><StackCell note="stack.plus" label="Tolerance" value={row.tolerance} minimum={0} onChange={(tolerance) => save(patchRow(study, row.id, { tolerance }))} /></td>
+                    <td className="px-2 py-1"><StackCell note="stack.plus" label="Plus tolerance" value={row.plus ?? ''} minimum={0} optional onChange={(plus) => save(patchRow(study, row.id, { plus }))} /></td>
+                    <td className="px-2 py-1"><StackCell note="stack.minus" label="Minus tolerance" value={row.minus ?? ''} minimum={0} optional onChange={(minus) => save(patchRow(study, row.id, { minus }))} /></td>
                     <td className="px-2 py-1">
-                      <select aria-label="Direction" className="h-9 rounded-md border border-line bg-panel px-2" value={row.direction} onChange={(event) => save(patchRow(study, row.id, { direction: event.target.value === '-1' ? '-1' : '1' }))}>
+                      <CellSelect info={fieldNote('stack.direction')} label="Direction" value={row.direction} onChange={(event) => save(patchRow(study, row.id, { direction: event.target.value === '-1' ? '-1' : '1' }))}>
                         <option value="1">Adds</option>
                         <option value="-1">Subtracts</option>
-                      </select>
+                      </CellSelect>
                     </td>
                     <td className="px-2 py-1"><button type="button" className="text-xs text-fail" onClick={() => save({ ...study, rows: study.rows.filter((entry) => entry.id !== row.id) })}>Remove</button></td>
                   </tr>
@@ -204,11 +191,11 @@ function Cloud({ study }: { study: StackStudy }) {
   return <p className="text-sm text-muted">2000 uniform draws, seed 11. Mean {cloud.mean.toFixed(4)}, sample sigma {cloud.std.toFixed(4)}, 1st–99th {cloud.low.toFixed(4)} to {cloud.high.toFixed(4)} {study.unit}. A normal draw would treat each tolerance as ±3σ.</p>
 }
 
-function StackCell({ label, value, onChange, minimum, optional = false }: { label: string; value: string; onChange: (value: string) => void; minimum?: number; optional?: boolean }) {
+function StackCell({ label, note, value, onChange, minimum, optional = false }: { label: string; note: string; value: string; onChange: (value: string) => void; minimum?: number; optional?: boolean }) {
   const message = !value.trim() && optional ? null : stackInputError(value, label, minimum)
   return (
     <div>
-      <Input aria-label={label} aria-invalid={message != null} value={value} onChange={(event) => onChange(event.target.value)} />
+      <CellInput info={fieldNote(note)} label={label} aria-invalid={message != null} value={value} onChange={(event) => onChange(event.target.value)} />
       {message ? <p className="mt-1 text-xs text-fail">{message}</p> : null}
     </div>
   )

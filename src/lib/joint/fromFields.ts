@@ -57,6 +57,7 @@ export function jointFromFields(values: Record<string, string>): JointResult {
   if (!known('plate')) skipped.push('edge distance')
   if (!known('prying')) skipped.push('prying')
   if (!known('fatigue')) skipped.push('fatigue')
+  if (!known('emodulus')) skipped.push('modulus override')
   const customFastener = values.size === 'custom'
   const thread = customFastener ? undefined : JOINT_THREADS.find((entry) => entry.id === values.size)
   if (!customFastener && !thread) throw new Error('Pick a fastener size.')
@@ -79,7 +80,7 @@ export function jointFromFields(values: Record<string, string>): JointResult {
   const count = whole(read(values, 'layers', 'dimensionless', 'Layer count'), 'Layer count')
   if (count < 1 || count > 6) throw new Error('Use 1 to 6 layers.')
   const overrideText = (values.eOverride ?? '').trim()
-  const modulusOverride = overrideText ? read(values, 'eOverride', 'pressure', 'Modulus override') : null
+  const modulusOverride = known('emodulus') && overrideText ? read(values, 'eOverride', 'pressure', 'Modulus override') : null
   const structural = Array.from({ length: count }, (_, index) => layer(values, index, modulusOverride))
 
   let face = 1.5 * diameter

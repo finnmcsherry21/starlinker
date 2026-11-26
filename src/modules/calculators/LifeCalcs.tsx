@@ -1,3 +1,4 @@
+import { fieldNote } from '@/data/fieldNotes'
 import { useMemo } from 'react'
 import { CalculatorShell } from '@/components/CalculatorShell'
 import { Callout, LimitBadge, Quantity, limitTone } from '@/components/Readout'
@@ -159,39 +160,39 @@ export function BearingCalc() {
       }
     >
       <div className="grid gap-3 sm:grid-cols-2">
-        <SelectField label="Solve for" value={values.solve} onChange={(value) => set('solve', value)}>
+        <SelectField info={fieldNote("lifecalcs.0")} label="Solve for" value={values.solve} onChange={(value) => set('solve', value)}>
           <option value="life">Life</option>
           <option value="rating">Dynamic rating</option>
           <option value="load">Allowable load</option>
         </SelectField>
-        <SelectField label="Family" value={values.family} onChange={(value) => set('family', value)}>
+        <SelectField info={fieldNote("lifecalcs.1")} label="Family" value={values.family} onChange={(value) => set('family', value)}>
           <option value="rotary">Rotary bearing</option>
           <option value="linear">Linear guide</option>
         </SelectField>
-        <SelectField label="Element" value={values.kind} onChange={(value) => set('kind', value)}>
+        <SelectField info={fieldNote("lifecalcs.2")} label="Element" value={values.kind} onChange={(value) => set('kind', value)}>
           <option value="ball">Ball, p = 3</option>
           <option value="roller">Roller, p = 10/3</option>
         </SelectField>
-        <UnitField label="Dynamic rating C" dimension="force" value={values.dynamic} onChange={(value) => set('dynamic', value)} />
-        <UnitField label="Equivalent load P" dimension="force" value={values.load} onChange={(value) => set('load', value)} />
-        <UnitField label="Static rating C0" dimension="force" value={values.staticRating} onChange={(value) => set('staticRating', value)} />
-        <UnitField label="Static load P0" dimension="force" value={values.staticLoad} onChange={(value) => set('staticLoad', value)} />
-        <UnitField label="Static factor target" dimension="dimensionless" value={values.staticTarget} onChange={(value) => set('staticTarget', value)} />
+        <UnitField info={fieldNote("lifecalcs.3")} label="Dynamic rating C" dimension="force" value={values.dynamic} onChange={(value) => set('dynamic', value)} />
+        <UnitField info={fieldNote("lifecalcs.4")} label="Equivalent load P" dimension="force" value={values.load} onChange={(value) => set('load', value)} />
+        <UnitField info={fieldNote("lifecalcs.5")} label="Static rating C0" dimension="force" value={values.staticRating} onChange={(value) => set('staticRating', value)} />
+        <UnitField info={fieldNote("lifecalcs.6")} label="Static load P0" dimension="force" value={values.staticLoad} onChange={(value) => set('staticLoad', value)} />
+        <UnitField info={fieldNote("lifecalcs.7")} label="Static factor target" dimension="dimensionless" value={values.staticTarget} onChange={(value) => set('staticTarget', value)} />
         {values.family === 'rotary' ? (
           <>
-            <UnitField label="Speed" dimension="angularVelocity" value={values.speed} onChange={(value) => set('speed', value)} />
-            <UnitField label="Required life" dimension="time" value={values.lifeHours} onChange={(value) => set('lifeHours', value)} />
-            <UnitField label="Catalog radial load" dimension="force" value={values.catalogLoad ?? '2.5 kN'} onChange={(value) => set('catalogLoad', value)} />
-            <UnitField label="Application factor" dimension="dimensionless" value={values.catalogFactor ?? '1.2'} onChange={(value) => set('catalogFactor', value)} minimum={0} />
-            <UnitField label="Catalog life" dimension="time" value={values.catalogLife ?? '25000 h'} onChange={(value) => set('catalogLife', value)} />
-            <UnitField label="Catalog speed" dimension="angularVelocity" value={values.catalogSpeed ?? '350 rpm'} onChange={(value) => set('catalogSpeed', value)} />
-            <UnitField label="Reliability" dimension="dimensionless" value={values.catalogReliability ?? '0.90'} onChange={(value) => set('catalogReliability', value)} minimum={0} hint="0.90 is the catalog rating reliability." />
+            <UnitField info={fieldNote("lifecalcs.8")} label="Speed" dimension="angularVelocity" value={values.speed} onChange={(value) => set('speed', value)} />
+            <UnitField info={fieldNote("lifecalcs.9")} label="Required life" dimension="time" value={values.lifeHours} onChange={(value) => set('lifeHours', value)} />
+            <UnitField info={fieldNote("lifecalcs.10")} label="Catalog radial load" dimension="force" value={values.catalogLoad ?? '2.5 kN'} onChange={(value) => set('catalogLoad', value)} />
+            <UnitField info={fieldNote("lifecalcs.11")} label="Application factor" dimension="dimensionless" value={values.catalogFactor ?? '1.2'} onChange={(value) => set('catalogFactor', value)} minimum={0} />
+            <UnitField info={fieldNote("lifecalcs.12")} label="Catalog life" dimension="time" value={values.catalogLife ?? '25000 h'} onChange={(value) => set('catalogLife', value)} />
+            <UnitField info={fieldNote("lifecalcs.13")} label="Catalog speed" dimension="angularVelocity" value={values.catalogSpeed ?? '350 rpm'} onChange={(value) => set('catalogSpeed', value)} />
+            <UnitField info={fieldNote("lifecalcs.14")} label="Reliability" dimension="dimensionless" value={values.catalogReliability ?? '0.90'} onChange={(value) => set('catalogReliability', value)} minimum={0} hint="0.90 is the catalog rating reliability." />
           </>
         ) : (
           <>
-            <UnitField label="Required life" dimension="length" value={values.lifeKm} onChange={(value) => set('lifeKm', value)} />
-            <UnitField label="Rating basis" dimension="length" value={values.basis} onChange={(value) => set('basis', value)} hint="50 km balls, 100 km rollers." />
-            <SelectField label="Block load" value={values.useBlock} onChange={(value) => set('useBlock', value)}>
+            <UnitField info={fieldNote("lifecalcs.15")} label="Required life" dimension="length" value={values.lifeKm} onChange={(value) => set('lifeKm', value)} />
+            <UnitField info={fieldNote("lifecalcs.16")} label="Rating basis" dimension="length" value={values.basis} onChange={(value) => set('basis', value)} hint="50 km balls, 100 km rollers." />
+            <SelectField info={fieldNote("lifecalcs.17")} label="Block load" value={values.useBlock} onChange={(value) => set('useBlock', value)}>
               <option value="no">Use the equivalent load above</option>
               <option value="yes">Compute it from forces and moments</option>
             </SelectField>
@@ -201,17 +202,17 @@ export function BearingCalc() {
       {values.family === 'linear' && values.useBlock === 'yes' ? (
         <div className="grid gap-3 sm:grid-cols-2">
           <RailSketch />
-          <UnitField label="Radial load" dimension="force" value={values.radial} onChange={(value) => set('radial', value)} />
-          <UnitField label="Blocks" dimension="dimensionless" value={values.blocks} onChange={(value) => set('blocks', value)} />
-          <UnitField label="Moment A" dimension="torque" value={values.momentA} onChange={(value) => set('momentA', value)} />
-          <UnitField label="Span A" dimension="length" value={values.spanA} onChange={(value) => set('spanA', value)} />
-          <UnitField label="Blocks on A" dimension="dimensionless" value={values.blocksA} onChange={(value) => set('blocksA', value)} />
-          <UnitField label="Moment B" dimension="torque" value={values.momentB} onChange={(value) => set('momentB', value)} />
-          <UnitField label="Span B" dimension="length" value={values.spanB} onChange={(value) => set('spanB', value)} />
-          <UnitField label="Blocks on B" dimension="dimensionless" value={values.blocksB} onChange={(value) => set('blocksB', value)} />
-          <UnitField label="Moment C" dimension="torque" value={values.momentC} onChange={(value) => set('momentC', value)} />
-          <UnitField label="Span C" dimension="length" value={values.spanC} onChange={(value) => set('spanC', value)} />
-          <UnitField label="Blocks on C" dimension="dimensionless" value={values.blocksC} onChange={(value) => set('blocksC', value)} />
+          <UnitField info={fieldNote("lifecalcs.18")} label="Radial load" dimension="force" value={values.radial} onChange={(value) => set('radial', value)} />
+          <UnitField info={fieldNote("lifecalcs.19")} label="Blocks" dimension="dimensionless" value={values.blocks} onChange={(value) => set('blocks', value)} />
+          <UnitField info={fieldNote("lifecalcs.20")} label="Moment A" dimension="torque" value={values.momentA} onChange={(value) => set('momentA', value)} />
+          <UnitField info={fieldNote("lifecalcs.21")} label="Span A" dimension="length" value={values.spanA} onChange={(value) => set('spanA', value)} />
+          <UnitField info={fieldNote("lifecalcs.22")} label="Blocks on A" dimension="dimensionless" value={values.blocksA} onChange={(value) => set('blocksA', value)} />
+          <UnitField info={fieldNote("lifecalcs.23")} label="Moment B" dimension="torque" value={values.momentB} onChange={(value) => set('momentB', value)} />
+          <UnitField info={fieldNote("lifecalcs.24")} label="Span B" dimension="length" value={values.spanB} onChange={(value) => set('spanB', value)} />
+          <UnitField info={fieldNote("lifecalcs.25")} label="Blocks on B" dimension="dimensionless" value={values.blocksB} onChange={(value) => set('blocksB', value)} />
+          <UnitField info={fieldNote("lifecalcs.26")} label="Moment C" dimension="torque" value={values.momentC} onChange={(value) => set('momentC', value)} />
+          <UnitField info={fieldNote("lifecalcs.27")} label="Span C" dimension="length" value={values.spanC} onChange={(value) => set('spanC', value)} />
+          <UnitField info={fieldNote("lifecalcs.28")} label="Blocks on C" dimension="dimensionless" value={values.blocksC} onChange={(value) => set('blocksC', value)} />
         </div>
       ) : null}
     </CalculatorShell>
@@ -323,25 +324,25 @@ export function BallscrewCalc() {
       }
     >
       <div className="grid gap-3 sm:grid-cols-2">
-        <SelectField label="Solve for" value={values.solve} onChange={(value) => set('solve', value)}>
+        <SelectField info={fieldNote("lifecalcs.29")} label="Solve for" value={values.solve} onChange={(value) => set('solve', value)}>
           <option value="speed">Permissible speed</option>
           <option value="span">Longest span at the demand</option>
         </SelectField>
-        <SelectField label="Ends" value={values.ends} onChange={(value) => set('ends', value)}>
+        <SelectField info={fieldNote("lifecalcs.30")} label="Ends" value={values.ends} onChange={(value) => set('ends', value)}>
           <option value="fixed-free">Fixed-free, λ2 = 3.4</option>
           <option value="supported-supported">Supported-supported, λ2 = 9.7</option>
           <option value="fixed-supported">Fixed-supported, λ2 = 15.1</option>
           <option value="fixed-fixed">Fixed-fixed, λ2 = 21.9</option>
         </SelectField>
-        <UnitField label="Root or ball-center diameter" dimension="length" value={values.diameter} onChange={(value) => set('diameter', value)} />
-        <UnitField label="Span" dimension="length" value={values.span} onChange={(value) => set('span', value)} />
-        <UnitField label="Catalog DN" dimension="dimensionless" value={values.dn} onChange={(value) => set('dn', value)} hint="Placeholder until you read the model." />
-        <UnitField label="Demand speed" dimension="angularVelocity" value={values.demand} onChange={(value) => set('demand', value)} />
-        <UnitField label="Modulus" dimension="pressure" value={values.modulus} onChange={(value) => set('modulus', value)} />
-        <UnitField label="Buckling safety factor" dimension="dimensionless" value={values.bucklingFactor} onChange={(value) => set('bucklingFactor', value)} />
-        <UnitField label="Axial dynamic rating" dimension="force" value={values.axialRating} onChange={(value) => set('axialRating', value)} />
-        <UnitField label="Axial load" dimension="force" value={values.axialLoad} onChange={(value) => set('axialLoad', value)} />
-        <UnitField label="Required life" dimension="time" value={values.life} onChange={(value) => set('life', value)} />
+        <UnitField info={fieldNote("lifecalcs.31")} label="Root or ball-center diameter" dimension="length" value={values.diameter} onChange={(value) => set('diameter', value)} />
+        <UnitField info={fieldNote("lifecalcs.32")} label="Span" dimension="length" value={values.span} onChange={(value) => set('span', value)} />
+        <UnitField info={fieldNote("lifecalcs.33")} label="Catalog DN" dimension="dimensionless" value={values.dn} onChange={(value) => set('dn', value)} hint="Placeholder until you read the model." />
+        <UnitField info={fieldNote("lifecalcs.34")} label="Demand speed" dimension="angularVelocity" value={values.demand} onChange={(value) => set('demand', value)} />
+        <UnitField info={fieldNote("lifecalcs.35")} label="Modulus" dimension="pressure" value={values.modulus} onChange={(value) => set('modulus', value)} />
+        <UnitField info={fieldNote("lifecalcs.36")} label="Buckling safety factor" dimension="dimensionless" value={values.bucklingFactor} onChange={(value) => set('bucklingFactor', value)} />
+        <UnitField info={fieldNote("lifecalcs.37")} label="Axial dynamic rating" dimension="force" value={values.axialRating} onChange={(value) => set('axialRating', value)} />
+        <UnitField info={fieldNote("lifecalcs.38")} label="Axial load" dimension="force" value={values.axialLoad} onChange={(value) => set('axialLoad', value)} />
+        <UnitField info={fieldNote("lifecalcs.39")} label="Required life" dimension="time" value={values.life} onChange={(value) => set('life', value)} />
       </div>
     </CalculatorShell>
   )

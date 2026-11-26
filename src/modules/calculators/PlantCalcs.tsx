@@ -1,8 +1,8 @@
+import { fieldNote } from '@/data/fieldNotes'
 import { useMemo } from 'react'
 import { CalculatorShell } from '@/components/CalculatorShell'
 import { Callout, LimitBadge, Quantity, limitTone } from '@/components/Readout'
-import { SelectField, UnitField } from '@/components/UnitField'
-import { Input } from '@/components/ui'
+import { SelectField, TextField, UnitField } from '@/components/UnitField'
 import { AIR_LINKS, SAFETY_LINKS, VendorLinks } from '@/components/VendorLinks'
 import { useDraft } from '@/hooks/useDraft'
 import { airConsumption, cupDiameterForForce, cupsRequired, cyclesForBudget, vacuumGrip } from '@/lib/machine/air'
@@ -78,20 +78,20 @@ export function AirCalc() {
       }
     >
       <div className="grid gap-3 sm:grid-cols-2">
-        <SelectField label="Solve for" value={values.solve} onChange={(value) => set('solve', value)}>
+        <SelectField info={fieldNote("plantcalcs.0")} label="Solve for" value={values.solve} onChange={(value) => set('solve', value)}>
           <option value="flow">Free-air flow</option>
           <option value="cycles">Cycles inside the budget</option>
         </SelectField>
-        <SelectField label="Action" value={values.acting} onChange={(value) => set('acting', value)}>
+        <SelectField info={fieldNote("plantcalcs.1")} label="Action" value={values.acting} onChange={(value) => set('acting', value)}>
           <option value="double">Double acting</option>
           <option value="single">Extend only</option>
         </SelectField>
-        <UnitField label="Bore" dimension="length" value={values.bore} onChange={(value) => set('bore', value)} />
-        <UnitField label="Rod" dimension="length" value={values.rod} onChange={(value) => set('rod', value)} />
-        <UnitField label="Stroke" dimension="length" value={values.stroke} onChange={(value) => set('stroke', value)} />
-        <UnitField label="Gauge pressure" dimension="pressure" value={values.pressure} onChange={(value) => set('pressure', value)} />
-        <UnitField label="Cycles" dimension="frequency" value={values.cycles} onChange={(value) => set('cycles', value)} hint="30/min is 30 per minute." />
-        <UnitField label="Budget" dimension="dimensionless" value={values.budget} onChange={(value) => set('budget', value)} hint="Litres per minute. The unit is in the label." />
+        <UnitField info={fieldNote("plantcalcs.2")} label="Bore" dimension="length" value={values.bore} onChange={(value) => set('bore', value)} />
+        <UnitField info={fieldNote("plantcalcs.3")} label="Rod" dimension="length" value={values.rod} onChange={(value) => set('rod', value)} />
+        <UnitField info={fieldNote("plantcalcs.4")} label="Stroke" dimension="length" value={values.stroke} onChange={(value) => set('stroke', value)} />
+        <UnitField info={fieldNote("plantcalcs.5")} label="Gauge pressure" dimension="pressure" value={values.pressure} onChange={(value) => set('pressure', value)} />
+        <UnitField info={fieldNote("plantcalcs.6")} label="Cycles" dimension="frequency" value={values.cycles} onChange={(value) => set('cycles', value)} hint="30/min is 30 per minute." />
+        <UnitField info={fieldNote("plantcalcs.7")} label="Budget" dimension="dimensionless" value={values.budget} onChange={(value) => set('budget', value)} hint="Litres per minute. The unit is in the label." />
       </div>
     </CalculatorShell>
   )
@@ -183,23 +183,23 @@ export function VacuumCalc() {
       }
     >
       <div className="grid gap-3 sm:grid-cols-2">
-        <SelectField label="Solve for" value={values.solve} onChange={(value) => set('solve', value)}>
+        <SelectField info={fieldNote("plantcalcs.8")} label="Solve for" value={values.solve} onChange={(value) => set('solve', value)}>
           <option value="cups">Number of cups</option>
           <option value="diameter">Cup diameter</option>
           <option value="check">Check the cups entered</option>
         </SelectField>
-        <SelectField label="Orientation" value={values.orientation} onChange={(value) => set('orientation', value)}>
+        <SelectField info={fieldNote("plantcalcs.9")} label="Orientation" value={values.orientation} onChange={(value) => set('orientation', value)}>
           <option value="lift">Lift</option>
           <option value="side">Side grip</option>
         </SelectField>
-        <UnitField label="Vacuum differential" dimension="pressure" value={values.pressure} onChange={(value) => set('pressure', value)} />
-        <UnitField label="Cup diameter" dimension="length" value={values.diameter} onChange={(value) => set('diameter', value)} />
-        <UnitField label="Efficiency" dimension="dimensionless" value={values.efficiency} onChange={(value) => set('efficiency', value)} />
-        <UnitField label="Cups" dimension="dimensionless" value={values.cups} onChange={(value) => set('cups', value)} />
-        <UnitField label="Mass" dimension="mass" value={values.mass} onChange={(value) => set('mass', value)} />
-        <UnitField label="Acceleration" dimension="acceleration" value={values.accel} onChange={(value) => set('accel', value)} />
-        <UnitField label="Safety factor" dimension="dimensionless" value={values.factor} onChange={(value) => set('factor', value)} />
-        <UnitField label="Friction" dimension="dimensionless" value={values.friction} onChange={(value) => set('friction', value)} />
+        <UnitField info={fieldNote("plantcalcs.10")} label="Vacuum differential" dimension="pressure" value={values.pressure} onChange={(value) => set('pressure', value)} />
+        <UnitField info={fieldNote("plantcalcs.11")} label="Cup diameter" dimension="length" value={values.diameter} onChange={(value) => set('diameter', value)} />
+        <UnitField info={fieldNote("plantcalcs.12")} label="Efficiency" dimension="dimensionless" value={values.efficiency} onChange={(value) => set('efficiency', value)} />
+        <UnitField info={fieldNote("plantcalcs.13")} label="Cups" dimension="dimensionless" value={values.cups} onChange={(value) => set('cups', value)} />
+        <UnitField info={fieldNote("plantcalcs.14")} label="Mass" dimension="mass" value={values.mass} onChange={(value) => set('mass', value)} />
+        <UnitField info={fieldNote("plantcalcs.15")} label="Acceleration" dimension="acceleration" value={values.accel} onChange={(value) => set('accel', value)} />
+        <UnitField info={fieldNote("plantcalcs.16")} label="Safety factor" dimension="dimensionless" value={values.factor} onChange={(value) => set('factor', value)} />
+        <UnitField info={fieldNote("plantcalcs.17")} label="Friction" dimension="dimensionless" value={values.friction} onChange={(value) => set('friction', value)} />
       </div>
     </CalculatorShell>
   )
@@ -259,13 +259,13 @@ export function PlateCalc() {
       }
     >
       <div className="grid gap-3 sm:grid-cols-2">
-        <UnitField label="Pressure" dimension="pressure" value={values.pressure} onChange={(value) => set('pressure', value)} />
-        <UnitField label="Short side" dimension="length" value={values.short} onChange={(value) => set('short', value)} />
-        <UnitField label="Long side" dimension="length" value={values.long} onChange={(value) => set('long', value)} />
-        <UnitField label="Thickness" dimension="length" value={values.thickness} onChange={(value) => set('thickness', value)} />
-        <UnitField label="Modulus" dimension="pressure" value={values.modulus} onChange={(value) => set('modulus', value)} />
-        <UnitField label="Yield" dimension="pressure" value={values.yield} onChange={(value) => set('yield', value)} />
-        <UnitField label="Factor target" dimension="dimensionless" value={values.factor} onChange={(value) => set('factor', value)} />
+        <UnitField info={fieldNote("plantcalcs.18")} label="Pressure" dimension="pressure" value={values.pressure} onChange={(value) => set('pressure', value)} />
+        <UnitField info={fieldNote("plantcalcs.19")} label="Short side" dimension="length" value={values.short} onChange={(value) => set('short', value)} />
+        <UnitField info={fieldNote("plantcalcs.20")} label="Long side" dimension="length" value={values.long} onChange={(value) => set('long', value)} />
+        <UnitField info={fieldNote("plantcalcs.21")} label="Thickness" dimension="length" value={values.thickness} onChange={(value) => set('thickness', value)} />
+        <UnitField info={fieldNote("plantcalcs.22")} label="Modulus" dimension="pressure" value={values.modulus} onChange={(value) => set('modulus', value)} />
+        <UnitField info={fieldNote("plantcalcs.23")} label="Yield" dimension="pressure" value={values.yield} onChange={(value) => set('yield', value)} />
+        <UnitField info={fieldNote("plantcalcs.24")} label="Factor target" dimension="dimensionless" value={values.factor} onChange={(value) => set('factor', value)} />
       </div>
     </CalculatorShell>
   )
@@ -336,16 +336,16 @@ export function HertzCalc() {
       }
     >
       <div className="grid gap-3 sm:grid-cols-2">
-        <UnitField label="Force" dimension="force" value={values.force} onChange={(value) => set('force', value)} />
-        <UnitField label="Radius 1" dimension="length" value={values.radius1} onChange={(value) => set('radius1', value)} />
-        <SelectField label="Second body" value={values.flat} onChange={(value) => set('flat', value)}>
+        <UnitField info={fieldNote("plantcalcs.25")} label="Force" dimension="force" value={values.force} onChange={(value) => set('force', value)} />
+        <UnitField info={fieldNote("plantcalcs.26")} label="Radius 1" dimension="length" value={values.radius1} onChange={(value) => set('radius1', value)} />
+        <SelectField info={fieldNote("plantcalcs.27")} label="Second body" value={values.flat} onChange={(value) => set('flat', value)}>
           <option value="no">Sphere</option>
           <option value="yes">Flat</option>
         </SelectField>
-        <UnitField label="Radius 2" dimension="length" value={values.radius2} onChange={(value) => set('radius2', value)} />
-        <UnitField label="Modulus" dimension="pressure" value={values.modulus} onChange={(value) => set('modulus', value)} />
-        <UnitField label="Poisson" dimension="dimensionless" value={values.poisson} onChange={(value) => set('poisson', value)} />
-        <UnitField label="Allowable peak" dimension="pressure" value={values.allowable} onChange={(value) => set('allowable', value)} />
+        <UnitField info={fieldNote("plantcalcs.28")} label="Radius 2" dimension="length" value={values.radius2} onChange={(value) => set('radius2', value)} />
+        <UnitField info={fieldNote("plantcalcs.29")} label="Modulus" dimension="pressure" value={values.modulus} onChange={(value) => set('modulus', value)} />
+        <UnitField info={fieldNote("plantcalcs.30")} label="Poisson" dimension="dimensionless" value={values.poisson} onChange={(value) => set('poisson', value)} />
+        <UnitField info={fieldNote("plantcalcs.31")} label="Allowable peak" dimension="pressure" value={values.allowable} onChange={(value) => set('allowable', value)} />
       </div>
     </CalculatorShell>
   )
@@ -401,11 +401,11 @@ export function BudgetCalc() {
       }
     >
       <div className="grid gap-3 sm:grid-cols-2">
-        <UnitField label="Term A" dimension="length" value={values.a} onChange={(value) => set('a', value)} />
-        <UnitField label="Term B" dimension="length" value={values.b} onChange={(value) => set('b', value)} />
-        <UnitField label="Abbe angle" dimension="angle" value={values.angle} onChange={(value) => set('angle', value)} />
-        <UnitField label="Abbe offset" dimension="length" value={values.offset} onChange={(value) => set('offset', value)} />
-        <UnitField label="Allowance" dimension="length" value={values.allowance} onChange={(value) => set('allowance', value)} />
+        <UnitField info={fieldNote("plantcalcs.32")} label="Term A" dimension="length" value={values.a} onChange={(value) => set('a', value)} />
+        <UnitField info={fieldNote("plantcalcs.33")} label="Term B" dimension="length" value={values.b} onChange={(value) => set('b', value)} />
+        <UnitField info={fieldNote("plantcalcs.34")} label="Abbe angle" dimension="angle" value={values.angle} onChange={(value) => set('angle', value)} />
+        <UnitField info={fieldNote("plantcalcs.35")} label="Abbe offset" dimension="length" value={values.offset} onChange={(value) => set('offset', value)} />
+        <UnitField info={fieldNote("plantcalcs.36")} label="Allowance" dimension="length" value={values.allowance} onChange={(value) => set('allowance', value)} />
       </div>
     </CalculatorShell>
   )
@@ -516,27 +516,27 @@ export function FixtureCalc() {
       }
     >
       <div className="grid gap-3 sm:grid-cols-2">
-        <UnitField label="Primary locators" dimension="dimensionless" value={values.primary} onChange={(value) => set('primary', value)} />
-        <UnitField label="Secondary locators" dimension="dimensionless" value={values.secondary} onChange={(value) => set('secondary', value)} />
-        <UnitField label="Tertiary locators" dimension="dimensionless" value={values.tertiary} onChange={(value) => set('tertiary', value)} />
-        <UnitField label="Diametral clearance" dimension="length" value={values.clearance} onChange={(value) => set('clearance', value)} />
-        <UnitField label="Pin diameter" dimension="length" value={values.pin} onChange={(value) => set('pin', value)} />
-        <UnitField label="Center mismatch" dimension="length" value={values.mismatch} onChange={(value) => set('mismatch', value)} />
-        <UnitField label="Land width" dimension="length" value={values.land} onChange={(value) => set('land', value)} />
-        <UnitField label="Coupling weight" dimension="force" value={values.weight} onChange={(value) => set('weight', value)} />
-        <UnitField label="Ball radius" dimension="length" value={values.ball} onChange={(value) => set('ball', value)} />
-        <UnitField label="Modulus" dimension="pressure" value={values.modulus} onChange={(value) => set('modulus', value)} />
-        <SelectField label="Clamp" value={values.mode} onChange={(value) => set('mode', value)}>
+        <UnitField info={fieldNote("plantcalcs.37")} label="Primary locators" dimension="dimensionless" value={values.primary} onChange={(value) => set('primary', value)} />
+        <UnitField info={fieldNote("plantcalcs.38")} label="Secondary locators" dimension="dimensionless" value={values.secondary} onChange={(value) => set('secondary', value)} />
+        <UnitField info={fieldNote("plantcalcs.39")} label="Tertiary locators" dimension="dimensionless" value={values.tertiary} onChange={(value) => set('tertiary', value)} />
+        <UnitField info={fieldNote("plantcalcs.40")} label="Diametral clearance" dimension="length" value={values.clearance} onChange={(value) => set('clearance', value)} />
+        <UnitField info={fieldNote("plantcalcs.41")} label="Pin diameter" dimension="length" value={values.pin} onChange={(value) => set('pin', value)} />
+        <UnitField info={fieldNote("plantcalcs.42")} label="Center mismatch" dimension="length" value={values.mismatch} onChange={(value) => set('mismatch', value)} />
+        <UnitField info={fieldNote("plantcalcs.43")} label="Land width" dimension="length" value={values.land} onChange={(value) => set('land', value)} />
+        <UnitField info={fieldNote("plantcalcs.44")} label="Coupling weight" dimension="force" value={values.weight} onChange={(value) => set('weight', value)} />
+        <UnitField info={fieldNote("plantcalcs.45")} label="Ball radius" dimension="length" value={values.ball} onChange={(value) => set('ball', value)} />
+        <UnitField info={fieldNote("plantcalcs.46")} label="Modulus" dimension="pressure" value={values.modulus} onChange={(value) => set('modulus', value)} />
+        <SelectField info={fieldNote("plantcalcs.47")} label="Clamp" value={values.mode} onChange={(value) => set('mode', value)}>
           <option value="friction">Friction</option>
           <option value="positive">Positive stop</option>
         </SelectField>
-        <UnitField label="Process force" dimension="force" value={values.process} onChange={(value) => set('process', value)} />
-        <UnitField label="Friction" dimension="dimensionless" value={values.friction} onChange={(value) => set('friction', value)} />
-        <UnitField label="Clamp factor" dimension="dimensionless" value={values.factor} onChange={(value) => set('factor', value)} />
-        <UnitField label="Available clamp" dimension="force" value={values.available} onChange={(value) => set('available', value)} />
-        <UnitField label="Part span" dimension="length" value={values.span ?? '80 mm'} onChange={(value) => set('span', value)} />
-        <UnitField label="Part inertia" dimension="secondMoment" value={values.inertia ?? '1e-8 m^4'} onChange={(value) => set('inertia', value)} />
-        <UnitField label="Locating tolerance" dimension="length" value={values.tolerance ?? '0.05 mm'} onChange={(value) => set('tolerance', value)} />
+        <UnitField info={fieldNote("plantcalcs.48")} label="Process force" dimension="force" value={values.process} onChange={(value) => set('process', value)} />
+        <UnitField info={fieldNote("plantcalcs.49")} label="Friction" dimension="dimensionless" value={values.friction} onChange={(value) => set('friction', value)} />
+        <UnitField info={fieldNote("plantcalcs.50")} label="Clamp factor" dimension="dimensionless" value={values.factor} onChange={(value) => set('factor', value)} />
+        <UnitField info={fieldNote("plantcalcs.51")} label="Available clamp" dimension="force" value={values.available} onChange={(value) => set('available', value)} />
+        <UnitField info={fieldNote("plantcalcs.52")} label="Part span" dimension="length" value={values.span ?? '80 mm'} onChange={(value) => set('span', value)} />
+        <UnitField info={fieldNote("plantcalcs.53")} label="Part inertia" dimension="secondMoment" value={values.inertia ?? '1e-8 m^4'} onChange={(value) => set('inertia', value)} />
+        <UnitField info={fieldNote("plantcalcs.54")} label="Locating tolerance" dimension="length" value={values.tolerance ?? '0.05 mm'} onChange={(value) => set('tolerance', value)} />
         <PointField label="Primary 1, mm" value={values.p1 ?? '0 0'} onChange={(value) => set('p1', value)} />
         <PointField label="Primary 2, mm" value={values.p2 ?? '40 0'} onChange={(value) => set('p2', value)} />
         <PointField label="Primary 3, mm" value={values.p3 ?? '20 30'} onChange={(value) => set('p3', value)} />
@@ -551,10 +551,10 @@ export function FixtureCalc() {
 function PointField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
   const bad = !/^\s*-?\d+(\.\d+)?\s+-?\d+(\.\d+)?\s*$/.test(value)
   return (
-    <label className="text-sm">{label}
-      <Input className="mt-1" aria-label={label} aria-invalid={bad} value={value} onChange={(event) => onChange(event.target.value)} />
+    <div className="text-sm">
+      <TextField label={label} info={fieldNote('fixture.point')} value={value} onChange={onChange} />
       {bad ? <p className="mt-1 text-xs text-fail">Enter x and y in millimetres.</p> : null}
-    </label>
+    </div>
   )
 }
 
@@ -643,29 +643,27 @@ export function SafetyCalc() {
         <li>A lift of the whole machine, which the lug check below only starts.</li>
       </ul>
       <div className="grid gap-3 sm:grid-cols-2">
-        <SelectField label="Severity" value={values.severity} onChange={(value) => set('severity', value)}>
+        <SelectField info={fieldNote("plantcalcs.55")} label="Severity" value={values.severity} onChange={(value) => set('severity', value)}>
           <option value="S1">S1 slight, normally reversible</option>
           <option value="S2">S2 serious, including death</option>
         </SelectField>
-        <SelectField label="Exposure" value={values.frequency} onChange={(value) => set('frequency', value)}>
+        <SelectField info={fieldNote("plantcalcs.56")} label="Exposure" value={values.frequency} onChange={(value) => set('frequency', value)}>
           <option value="F1">F1 seldom or short</option>
           <option value="F2">F2 frequent or long</option>
         </SelectField>
-        <SelectField label="Avoidance" value={values.avoidance} onChange={(value) => set('avoidance', value)}>
+        <SelectField info={fieldNote("plantcalcs.57")} label="Avoidance" value={values.avoidance} onChange={(value) => set('avoidance', value)}>
           <option value="P1">P1 possible</option>
           <option value="P2">P2 scarcely possible</option>
         </SelectField>
-        <UnitField label="Lug load" dimension="force" value={values.load} onChange={(value) => set('load', value)} />
-        <UnitField label="Plate width" dimension="length" value={values.width} onChange={(value) => set('width', value)} />
-        <UnitField label="Thickness" dimension="length" value={values.thickness} onChange={(value) => set('thickness', value)} />
-        <UnitField label="Hole" dimension="length" value={values.hole} onChange={(value) => set('hole', value)} />
-        <UnitField label="Edge, center to free edge" dimension="length" value={values.edge} onChange={(value) => set('edge', value)} />
-        <UnitField label="Yield" dimension="pressure" value={values.yield} onChange={(value) => set('yield', value)} />
-        <UnitField label="Lug factor target" dimension="dimensionless" value={values.factor} onChange={(value) => set('factor', value)} />
+        <UnitField info={fieldNote("plantcalcs.58")} label="Lug load" dimension="force" value={values.load} onChange={(value) => set('load', value)} />
+        <UnitField info={fieldNote("plantcalcs.59")} label="Plate width" dimension="length" value={values.width} onChange={(value) => set('width', value)} />
+        <UnitField info={fieldNote("plantcalcs.60")} label="Thickness" dimension="length" value={values.thickness} onChange={(value) => set('thickness', value)} />
+        <UnitField info={fieldNote("plantcalcs.61")} label="Hole" dimension="length" value={values.hole} onChange={(value) => set('hole', value)} />
+        <UnitField info={fieldNote("plantcalcs.62")} label="Edge, center to free edge" dimension="length" value={values.edge} onChange={(value) => set('edge', value)} />
+        <UnitField info={fieldNote("plantcalcs.63")} label="Yield" dimension="pressure" value={values.yield} onChange={(value) => set('yield', value)} />
+        <UnitField info={fieldNote("plantcalcs.64")} label="Lug factor target" dimension="dimensionless" value={values.factor} onChange={(value) => set('factor', value)} />
       </div>
-      <label className="block text-sm">Residual risk
-        <textarea className="mt-1 min-h-20 w-full rounded-md border border-line bg-panel px-2 py-1" value={values.note} onChange={(event) => set('note', event.target.value)} />
-      </label>
+      <TextField label="Residual risk" info={fieldNote('safety.note')} multiline value={values.note} onChange={(value) => set('note', value)} />
     </CalculatorShell>
   )
 }

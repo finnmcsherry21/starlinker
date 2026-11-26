@@ -1,7 +1,9 @@
+import { fieldNote } from '@/data/fieldNotes'
 import { useEffect, useMemo } from 'react'
 import { CalculatorShell } from '@/components/CalculatorShell'
 import { MaterialField } from '@/components/MaterialField'
 import { Callout, Quantity, SafetyBadge } from '@/components/Readout'
+import { KnownSwitch } from '@/components/InfoTip'
 import { SelectField, UnitField } from '@/components/UnitField'
 import { Segmented, Button } from '@/components/ui'
 import { materialById, yieldPa, youngPa } from '@/data/materials'
@@ -56,7 +58,7 @@ export function ThermalCalc() {
         }
         if (values.mode === 'constrained') {
           const stress = constrainedStress(youngPa(first), first.ctePerK, delta)
-          const area = values.area1.trim() ? read(values, 'area1', 'area', 'Area') : null
+          const area = values['use:area'] !== 'no' && values.area1.trim() ? read(values, 'area1', 'area', 'Area') : null
           return { mode: 'constrained' as const, first, stress, force: area == null ? null : stress * area, temperature: delta, solve, target }
         }
         if (!second) throw new Error('Pick the second material.')
@@ -98,7 +100,7 @@ export function ThermalCalc() {
       results={<ThermalResults result={result} />}
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Segmented
+        <Segmented info={fieldNote("thermalcalc.0")}
           label="Thermal case"
           value={values.mode}
           onChange={(mode) => set('mode', mode)}
@@ -111,29 +113,36 @@ export function ThermalCalc() {
         <Button variant="ghost" size="sm" onClick={() => replace(EXAMPLE)}>Reset example</Button>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
-        <SelectField label="Solve for" value={values.solve ?? 'forward'} onChange={(value) => set('solve', value)}>
+        <SelectField info={fieldNote("thermalcalc.1")} label="Solve for" value={values.solve ?? 'forward'} onChange={(value) => set('solve', value)}>
           <option value="forward">Growth or stress</option>
           <option value="delta">Temperature change</option>
           <option value="length">Length, from a target growth</option>
         </SelectField>
         {(values.solve ?? 'forward') === 'length' || ((values.solve ?? 'forward') === 'delta' && values.mode === 'free') ? (
-          <UnitField label="Target growth" dimension="length" value={values.targetGrowth ?? '0.2 mm'} onChange={(value) => set('targetGrowth', value)} />
+          <UnitField info={fieldNote("thermalcalc.2")} label="Target growth" dimension="length" value={values.targetGrowth ?? '0.2 mm'} onChange={(value) => set('targetGrowth', value)} />
         ) : null}
         {(values.solve ?? 'forward') === 'delta' && values.mode === 'constrained' ? (
-          <UnitField label="Target stress" dimension="pressure" value={values.targetStress ?? '50 MPa'} onChange={(value) => set('targetStress', value)} hint="Positive is tension. Heating a locked bar needs a negative stress." signed />
+          <UnitField info={fieldNote("thermalcalc.3")} label="Target stress" dimension="pressure" value={values.targetStress ?? '50 MPa'} onChange={(value) => set('targetStress', value)} hint="Positive is tension. Heating a locked bar needs a negative stress." signed />
         ) : null}
-        <UnitField label="Length" symbol="L" dimension="length" value={values.length} onChange={(value) => set('length', value)} />
-        <UnitField label="Temperature change" symbol="ΔT" dimension="deltaTemp" value={values.delta} onChange={(value) => set('delta', value)} hint="50 K and 50 degC are the same change. 90 degF is 50 K." />
-        <UnitField label="Safety factor target" dimension="dimensionless" value={values.sf} onChange={(value) => set('sf', value)} />
+        <UnitField info={fieldNote("thermalcalc.4")} label="Length" symbol="L" dimension="length" value={values.length} onChange={(value) => set('length', value)} />
+        <UnitField info={fieldNote("thermalcalc.5")} label="Temperature change" symbol="ΔT" dimension="deltaTemp" value={values.delta} onChange={(value) => set('delta', value)} hint="50 K and 50 degC are the same change. 90 degF is 50 K." />
+        <UnitField info={fieldNote("thermalcalc.6")} label="Safety factor target" dimension="dimensionless" value={values.sf} onChange={(value) => set('sf', value)} />
       </div>
-      <MaterialField label={values.mode === 'pair' ? 'Material 1' : 'Material'} value={values.material1} onChange={(id) => set('material1', id)} />
+      <MaterialField info={fieldNote("thermalcalc.7")} label={values.mode === 'pair' ? 'Material 1' : 'Material'} value={values.material1} onChange={(id) => set('material1', id)} />
       {values.mode !== 'free' ? (
-        <UnitField label={values.mode === 'pair' ? 'Area 1' : 'Area, optional'} dimension="area" value={values.area1} onChange={(value) => set('area1', value)} hint="Needed for force. Blank on a locked bar skips the force." />
+        values.mode === 'pair' ? (
+          <UnitField info={fieldNote("thermalcalc.8")} label="Area 1" dimension="area" value={values.area1} onChange={(value) => set('area1', value)} />
+        ) : (
+          <KnownSwitch on={values['use:area'] !== 'no'} onChange={(on) => set('use:area', on ? 'yes' : 'no')}>
+            <UnitField info={fieldNote("thermalcalc.8")} label="Area, optional" dimension="area" value={values.area1} onChange={(value) => set('area1', value)} optional disabled={values['use:area'] === 'no'} hint="Needed for force. Blank, or the switch off, skips the force." />
+            {values['use:area'] === 'no' ? <p className="text-xs text-muted">Area: Not evaluated (input off).</p> : null}
+          </KnownSwitch>
+        )
       ) : null}
       {values.mode === 'pair' ? (
         <>
-          <MaterialField label="Material 2" value={values.material2} onChange={(id) => set('material2', id)} />
-          <UnitField label="Area 2" dimension="area" value={values.area2} onChange={(value) => set('area2', value)} />
+          <MaterialField info={fieldNote("thermalcalc.9")} label="Material 2" value={values.material2} onChange={(id) => set('material2', id)} />
+          <UnitField info={fieldNote("thermalcalc.10")} label="Area 2" dimension="area" value={values.area2} onChange={(value) => set('area2', value)} />
         </>
       ) : null}
     </CalculatorShell>

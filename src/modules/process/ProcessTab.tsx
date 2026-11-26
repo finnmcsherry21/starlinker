@@ -1,7 +1,8 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { InfoTip } from '@/components/InfoTip'
 import { Page } from '@/components/Page'
-import { Input, SelectBox } from '@/components/ui'
+import { FieldLabel, Input, SelectBox } from '@/components/ui'
+import { fieldNote } from '@/data/fieldNotes'
 import { adviseProcess, processEstimate, type ProcessDuty, type ProcessGeometry, type ProcessMaterial } from '@/lib/processAdvisor'
 import { parseLooseNumber } from '@/lib/validate'
 
@@ -39,7 +40,7 @@ export function ProcessTab() {
       lede="A first cut at how to make a low-quantity tool part. The score ranks the fit. The dollar line is a setup plus a per-part rate, so a larger lot costs less each. Tolerance and finish are typical commercial bands, not a process capability study."
     >
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        <Field label="Material">
+        <Field label="Material" info={fieldNote('process.material')}>
           <SelectBox aria-label="Material" value={material} onChange={(event) => setMaterial(event.target.value as ProcessMaterial)}>
             <option value="aluminum">Aluminum</option>
             <option value="steel">Steel</option>
@@ -48,7 +49,7 @@ export function ProcessTab() {
             <option value="titanium">Titanium</option>
           </SelectBox>
         </Field>
-        <Field label="Geometry">
+        <Field label="Geometry" info={fieldNote('process.geometry')}>
           <div className="flex items-center gap-2">
             <SelectBox aria-label="Geometry" value={geometry} onChange={(event) => setGeometry(event.target.value as ProcessGeometry)}>
               <option value="frame">Frame / weldment (tube, extrusion structure)</option>
@@ -60,17 +61,17 @@ export function ProcessTab() {
             <InfoTip {...GEOMETRY_TIP[geometry]} />
           </div>
         </Field>
-        <Field label="Duty">
+        <Field label="Duty" info={fieldNote('process.duty')}>
           <SelectBox aria-label="Duty" value={duty} onChange={(event) => setDuty(event.target.value as ProcessDuty)}>
             <option value="prototype">Prototype / fit check</option>
             <option value="tooling">Production tool</option>
             <option value="structural">Structural</option>
           </SelectBox>
         </Field>
-        <Field label="Quantity" error={quantityError}>
+        <Field label="Quantity" info={fieldNote('process.qty')} error={quantityError}>
           <Input value={quantity} aria-label="Quantity" aria-invalid={quantityError != null} onChange={(event) => setQuantity(event.target.value)} />
         </Field>
-        <Field label="Tolerance, mm" error={toleranceError}>
+        <Field label="Tolerance, mm" info={fieldNote('process.tolerance')} error={toleranceError}>
           <Input value={tolerance} aria-label="Tolerance in millimetres" aria-invalid={toleranceError != null} onChange={(event) => setTolerance(event.target.value)} />
         </Field>
       </div>
@@ -93,13 +94,13 @@ export function ProcessTab() {
   )
 }
 
-function Field({ label, children, error }: { label: string; children: ReactNode; error?: string | null }) {
+function Field({ label, children, error, info }: { label: string; children: ReactNode; error?: string | null; info: Parameters<typeof InfoTip>[0] }) {
   return (
-    <label className="block text-sm">
-      {label}
+    <div className="block text-sm">
+      <FieldLabel info={<InfoTip {...info} />}>{label}</FieldLabel>
       <div className="mt-1">{children}</div>
       {error ? <p className="mt-1 text-xs text-fail">{error}</p> : null}
-    </label>
+    </div>
   )
 }
 

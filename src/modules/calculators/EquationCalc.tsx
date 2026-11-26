@@ -1,3 +1,4 @@
+import { fieldNote } from '@/data/fieldNotes'
 import { useEffect, useMemo } from 'react'
 import { CalculatorShell } from '@/components/CalculatorShell'
 import { MaterialField } from '@/components/MaterialField'
@@ -103,17 +104,17 @@ export function EquationCalc() {
       }
     >
       <div className="grid gap-3 sm:grid-cols-2">
-        <SelectField label="Solve for" value={values.solveFor ?? 'forward'} onChange={(value) => set('solveFor', value)}>
+        <SelectField info={fieldNote("equationcalc.0")} label="Solve for" value={values.solveFor ?? 'forward'} onChange={(value) => set('solveFor', value)}>
           <option value="forward">{generic.outputs[0]?.name ?? 'Result'}</option>
           {generic.inputs.map((field) => (
             <option key={field.id} value={field.id}>{field.name}</option>
           ))}
         </SelectField>
         {(values.solveFor ?? 'forward') !== 'forward' && generic.outputs[0] ? (
-          <UnitField label={`Target ${generic.outputs[0].name}`} dimension={generic.outputs[0].dimension} value={values.targetValue ?? ''} onChange={(value) => set('targetValue', value)} />
+          <UnitField info={fieldNote(`eq.${equation.id}.target`)} label={`Target ${generic.outputs[0].name}`} dimension={generic.outputs[0].dimension} value={values.targetValue ?? ''} onChange={(value) => set('targetValue', value)} />
         ) : null}
         {generic.inputs.map((field) => (
-          <UnitField
+          <UnitField info={fieldNote(`eq.${equation.id}.${field.id}`)}
             key={field.id}
             label={field.name}
             symbol={field.symbol}
@@ -125,9 +126,9 @@ export function EquationCalc() {
         {generic.check ? (
           <>
             <div className="sm:col-span-2">
-              <MaterialField value={values.materialId} onChange={(id) => set('materialId', id)} />
+              <MaterialField info={fieldNote("equationcalc.1")} value={values.materialId} onChange={(id) => set('materialId', id)} />
             </div>
-            <UnitField label="Safety factor target" dimension="dimensionless" value={values.sf ?? '2'} onChange={(value) => set('sf', value)} />
+            <UnitField info={fieldNote("equationcalc.2")} label="Safety factor target" dimension="dimensionless" value={values.sf ?? '2'} onChange={(value) => set('sf', value)} />
           </>
         ) : null}
       </div>

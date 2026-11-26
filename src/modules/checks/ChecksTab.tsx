@@ -1,4 +1,7 @@
 import { Empty, Page } from '@/components/Page'
+import { InfoTip } from '@/components/InfoTip'
+import { TextField } from '@/components/UnitField'
+import { fieldNote } from '@/data/fieldNotes'
 import { CHECKLISTS, type CheckMark } from '@/data/checklists'
 import { checklistProgress } from '@/lib/checklistProgress'
 import type { CheckState } from '@/lib/storage'
@@ -58,7 +61,8 @@ export function ChecksTab() {
               return (
                 <li key={item.id}>
                   <p className="text-sm">{item.text}</p>
-                  <div className="mt-1 flex flex-wrap gap-1" role="group" aria-label={item.text}>
+                  <div className="mt-1 flex flex-wrap items-center gap-1" role="group" aria-label={item.text}>
+                    <InfoTip {...fieldNote('check.mark')} />
                     {MARKS.map((choice) => (
                       <button
                         key={choice.id}
@@ -71,13 +75,7 @@ export function ChecksTab() {
                       </button>
                     ))}
                   </div>
-                  <input
-                    aria-label={`Note for ${item.text}`}
-                    className="mt-1 h-8 w-full rounded-md border border-line bg-bg px-2 text-sm outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-2"
-                    placeholder="Note"
-                    value={state?.note ?? ''}
-                    onChange={(event) => setNote(list.id, item.id, event.target.value)}
-                  />
+                  <TextField label="Note" info={fieldNote('check.note')} value={state?.note ?? ''} onChange={(value) => setNote(list.id, item.id, value)} placeholder="Note" />
                 </li>
               )
             })}

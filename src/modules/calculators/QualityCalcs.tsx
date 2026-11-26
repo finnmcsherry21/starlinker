@@ -1,9 +1,9 @@
+import { fieldNote } from '@/data/fieldNotes'
 import { useMemo } from 'react'
 import { CalculatorShell } from '@/components/CalculatorShell'
 import { ListField } from '@/components/ListField'
 import { Callout, LimitBadge, Quantity } from '@/components/Readout'
-import { SelectField, UnitField } from '@/components/UnitField'
-import { Input } from '@/components/ui'
+import { SelectField, TextField, UnitField } from '@/components/UnitField'
 import { gageGridError, taskListError } from '@/lib/listGuard'
 import { useDraft } from '@/hooks/useDraft'
 import { cantileverTipFrequency, massForFrequency, sdofFrequency, simplySupportedBeamFrequency, stiffnessForFrequency } from '@/lib/dynamics'
@@ -70,22 +70,22 @@ export function NioshCalc() {
       }
     >
       <div className="grid gap-3 sm:grid-cols-2">
-        <UnitField label="Horizontal location" dimension="length" value={values.horizontal} onChange={(value) => set('horizontal', value)} />
-        <UnitField label="Vertical location" dimension="length" value={values.vertical} onChange={(value) => set('vertical', value)} />
-        <UnitField label="Vertical travel" dimension="length" value={values.travel} onChange={(value) => set('travel', value)} />
-        <UnitField label="Asymmetry" dimension="angle" value={values.asymmetry} onChange={(value) => set('asymmetry', value)} />
-        <UnitField label="Lifts per minute" dimension="frequency" value={values.rate} onChange={(value) => set('rate', value)} />
-        <SelectField label="Duration" value={values.duration} onChange={(value) => set('duration', value)}>
+        <UnitField info={fieldNote("qualitycalcs.0")} label="Horizontal location" dimension="length" value={values.horizontal} onChange={(value) => set('horizontal', value)} />
+        <UnitField info={fieldNote("qualitycalcs.1")} label="Vertical location" dimension="length" value={values.vertical} onChange={(value) => set('vertical', value)} />
+        <UnitField info={fieldNote("qualitycalcs.2")} label="Vertical travel" dimension="length" value={values.travel} onChange={(value) => set('travel', value)} />
+        <UnitField info={fieldNote("qualitycalcs.3")} label="Asymmetry" dimension="angle" value={values.asymmetry} onChange={(value) => set('asymmetry', value)} />
+        <UnitField info={fieldNote("qualitycalcs.4")} label="Lifts per minute" dimension="frequency" value={values.rate} onChange={(value) => set('rate', value)} />
+        <SelectField info={fieldNote("qualitycalcs.5")} label="Duration" value={values.duration} onChange={(value) => set('duration', value)}>
           <option value="1">Up to 1 hour</option>
           <option value="2">Up to 2 hours</option>
           <option value="8">Up to 8 hours</option>
         </SelectField>
-        <SelectField label="Coupling" value={values.coupling} onChange={(value) => set('coupling', value)}>
+        <SelectField info={fieldNote("qualitycalcs.6")} label="Coupling" value={values.coupling} onChange={(value) => set('coupling', value)}>
           <option value="good">Good</option>
           <option value="fair">Fair</option>
           <option value="poor">Poor</option>
         </SelectField>
-        <UnitField label="Load" dimension="mass" value={values.load} onChange={(value) => set('load', value)} />
+        <UnitField info={fieldNote("qualitycalcs.7")} label="Load" dimension="mass" value={values.load} onChange={(value) => set('load', value)} />
       </div>
     </CalculatorShell>
   )
@@ -153,10 +153,10 @@ export function BalanceCalc() {
       }
     >
       <div className="grid gap-3 sm:grid-cols-2">
-        <UnitField label="Takt" dimension="time" value={values.takt} onChange={(value) => set('takt', value)} />
-        <UnitField label="Efficiency target" dimension="dimensionless" value={values.target} onChange={(value) => set('target', value)} />
+        <UnitField info={fieldNote("qualitycalcs.8")} label="Takt" dimension="time" value={values.takt} onChange={(value) => set('takt', value)} />
+        <UnitField info={fieldNote("qualitycalcs.9")} label="Efficiency target" dimension="dimensionless" value={values.target} onChange={(value) => set('target', value)} />
       </div>
-      <ListField label="Tasks, one per line: name, seconds, optional nva" value={values.tasks} onChange={(value) => set('tasks', value)} error={taskListError(values.tasks)} hint="End a line with nva to count it as waste." />
+      <ListField info={fieldNote("qualitycalcs.10")} label="Tasks, one per line: name, seconds, optional nva" value={values.tasks} onChange={(value) => set('tasks', value)} error={taskListError(values.tasks)} hint="End a line with nva to count it as waste." />
     </CalculatorShell>
   )
 }
@@ -233,18 +233,18 @@ export function DriveCalc() {
       }
     >
       <div className="grid gap-3 sm:grid-cols-2">
-        <UnitField label="Center distance" dimension="length" value={values.center} onChange={(value) => set('center', value)} />
-        <UnitField label="Driver pulley" dimension="length" value={values.driver} onChange={(value) => set('driver', value)} />
-        <UnitField label="Driven pulley" dimension="length" value={values.driven} onChange={(value) => set('driven', value)} />
-        <UnitField label="Teeth in" dimension="dimensionless" value={values.teethIn} onChange={(value) => set('teethIn', value)} />
-        <UnitField label="Teeth out" dimension="dimensionless" value={values.teethOut} onChange={(value) => set('teethOut', value)} />
-        <UnitField label="Torque in" dimension="torque" value={values.torque} onChange={(value) => set('torque', value)} />
-        <UnitField label="Efficiency" dimension="dimensionless" value={values.efficiency} onChange={(value) => set('efficiency', value)} />
-        <UnitField label="Transmitted power" dimension="power" value={values.power} onChange={(value) => set('power', value)} />
-        <UnitField label="Service factor" dimension="dimensionless" value={values.service} onChange={(value) => set('service', value)} />
-        <UnitField label="Catalog belt rating" dimension="power" value={values.rating} onChange={(value) => set('rating', value)} />
-        <UnitField label="Screw axial force" dimension="force" value={values.force} onChange={(value) => set('force', value)} />
-        <UnitField label="Screw lead" dimension="length" value={values.lead} onChange={(value) => set('lead', value)} />
+        <UnitField info={fieldNote("qualitycalcs.11")} label="Center distance" dimension="length" value={values.center} onChange={(value) => set('center', value)} />
+        <UnitField info={fieldNote("qualitycalcs.12")} label="Driver pulley" dimension="length" value={values.driver} onChange={(value) => set('driver', value)} />
+        <UnitField info={fieldNote("qualitycalcs.13")} label="Driven pulley" dimension="length" value={values.driven} onChange={(value) => set('driven', value)} />
+        <UnitField info={fieldNote("qualitycalcs.14")} label="Teeth in" dimension="dimensionless" value={values.teethIn} onChange={(value) => set('teethIn', value)} />
+        <UnitField info={fieldNote("qualitycalcs.15")} label="Teeth out" dimension="dimensionless" value={values.teethOut} onChange={(value) => set('teethOut', value)} />
+        <UnitField info={fieldNote("qualitycalcs.16")} label="Torque in" dimension="torque" value={values.torque} onChange={(value) => set('torque', value)} />
+        <UnitField info={fieldNote("qualitycalcs.17")} label="Efficiency" dimension="dimensionless" value={values.efficiency} onChange={(value) => set('efficiency', value)} />
+        <UnitField info={fieldNote("qualitycalcs.18")} label="Transmitted power" dimension="power" value={values.power} onChange={(value) => set('power', value)} />
+        <UnitField info={fieldNote("qualitycalcs.19")} label="Service factor" dimension="dimensionless" value={values.service} onChange={(value) => set('service', value)} />
+        <UnitField info={fieldNote("qualitycalcs.20")} label="Catalog belt rating" dimension="power" value={values.rating} onChange={(value) => set('rating', value)} />
+        <UnitField info={fieldNote("qualitycalcs.21")} label="Screw axial force" dimension="force" value={values.force} onChange={(value) => set('force', value)} />
+        <UnitField info={fieldNote("qualitycalcs.22")} label="Screw lead" dimension="length" value={values.lead} onChange={(value) => set('lead', value)} />
       </div>
     </CalculatorShell>
   )
@@ -304,25 +304,25 @@ export function CostCalc() {
         ) : <Callout tone="warn">{result.error}</Callout>
       }
     >
-      <SelectField label="Cost basis" value={values.basis} onChange={(basis) => set('basis', basis)}>
+      <SelectField info={fieldNote("qualitycalcs.23")} label="Cost basis" value={values.basis} onChange={(basis) => set('basis', basis)}>
         <option value="rates">Rates you enter</option>
         <option value="process">Process advisor model</option>
       </SelectField>
       {values.basis === 'process' ? (
         <div className="grid gap-3 sm:grid-cols-2">
-          <SelectField label="Process" value={values.process} onChange={(process) => set('process', process)}>
+          <SelectField info={fieldNote("qualitycalcs.24")} label="Process" value={values.process} onChange={(process) => set('process', process)}>
             {PROCESS_RATES.map((rate) => <option key={rate.id} value={rate.id}>{rate.id}</option>)}
           </SelectField>
-          <UnitField label="Quantity" dimension="dimensionless" value={values.quantity} onChange={(value) => set('quantity', value)} minimum={1} />
-          <UnitField label="Buy price each" dimension="dimensionless" value={values.buy} onChange={(value) => set('buy', value)} />
+          <UnitField info={fieldNote("qualitycalcs.25")} label="Quantity" dimension="dimensionless" value={values.quantity} onChange={(value) => set('quantity', value)} minimum={1} />
+          <UnitField info={fieldNote("qualitycalcs.26")} label="Buy price each" dimension="dimensionless" value={values.buy} onChange={(value) => set('buy', value)} />
         </div>
       ) : null}
       {values.basis === 'process' ? null : <div className="grid gap-3 sm:grid-cols-2">
-        <UnitField label="Mass" dimension="mass" value={values.mass} onChange={(value) => set('mass', value)} />
-        <UnitField label="Material rate per kg" dimension="dimensionless" value={values.material} onChange={(value) => set('material', value)} />
-        <UnitField label="Shop time" dimension="time" value={values.minutes} onChange={(value) => set('minutes', value)} />
-        <UnitField label="Shop rate per hour" dimension="dimensionless" value={values.shop} onChange={(value) => set('shop', value)} />
-        <UnitField label="Buy price" dimension="dimensionless" value={values.buy} onChange={(value) => set('buy', value)} />
+        <UnitField info={fieldNote("qualitycalcs.27")} label="Mass" dimension="mass" value={values.mass} onChange={(value) => set('mass', value)} />
+        <UnitField info={fieldNote("qualitycalcs.28")} label="Material rate per kg" dimension="dimensionless" value={values.material} onChange={(value) => set('material', value)} />
+        <UnitField info={fieldNote("qualitycalcs.29")} label="Shop time" dimension="time" value={values.minutes} onChange={(value) => set('minutes', value)} />
+        <UnitField info={fieldNote("qualitycalcs.30")} label="Shop rate per hour" dimension="dimensionless" value={values.shop} onChange={(value) => set('shop', value)} />
+        <UnitField info={fieldNote("qualitycalcs.31")} label="Buy price" dimension="dimensionless" value={values.buy} onChange={(value) => set('buy', value)} />
       </div>}
     </CalculatorShell>
   )
@@ -370,8 +370,8 @@ export function GageCalc() {
         ) : <Callout tone="warn">{result.error}</Callout>
       }
     >
-      <UnitField label="Tolerance width, same unit as the readings" dimension="dimensionless" value={values.tolerance} onChange={(value) => set('tolerance', value)} />
-      <ListField label="Readings" value={values.grid} onChange={(value) => set('grid', value)} error={gageGridError(values.grid)} hint="Blank line between operators. One part per line, trials separated by commas." />
+      <UnitField info={fieldNote("qualitycalcs.32")} label="Tolerance width, same unit as the readings" dimension="dimensionless" value={values.tolerance} onChange={(value) => set('tolerance', value)} />
+      <ListField info={fieldNote("qualitycalcs.33")} label="Readings" value={values.grid} onChange={(value) => set('grid', value)} error={gageGridError(values.grid)} hint="Blank line between operators. One part per line, trials separated by commas." />
     </CalculatorShell>
   )
 }
@@ -410,7 +410,7 @@ export function FinishCalc() {
         </>
       }
     >
-      <SelectField label="Process" value={values.process} onChange={(value) => set('process', value)}>
+      <SelectField info={fieldNote("qualitycalcs.34")} label="Process" value={values.process} onChange={(value) => set('process', value)}>
         {FINISH_BANDS.map((entry) => <option key={entry.process}>{entry.process}</option>)}
       </SelectField>
     </CalculatorShell>
@@ -509,30 +509,28 @@ export function GdtCalc() {
         ))}
       </ul>
       <div className="grid gap-3 sm:grid-cols-2">
-        <SelectField label="Feature" value={values.feature} onChange={(value) => set('feature', value)}>
+        <SelectField info={fieldNote("qualitycalcs.35")} label="Feature" value={values.feature} onChange={(value) => set('feature', value)}>
           <option value="hole">Hole</option>
           <option value="pin">Pin</option>
         </SelectField>
-        <UnitField label="MMC size" dimension="length" value={values.mmc} onChange={(value) => set('mmc', value)} />
-        <UnitField label="Actual size" dimension="length" value={values.actual} onChange={(value) => set('actual', value)} />
-        <UnitField label="Hole at MMC" dimension="length" value={values.hole} onChange={(value) => set('hole', value)} />
-        <UnitField label="Fastener at MMC" dimension="length" value={values.fastener} onChange={(value) => set('fastener', value)} />
-        <SelectField label="Characteristic" value={values.characteristic} onChange={(value) => set('characteristic', value)}>
+        <UnitField info={fieldNote("qualitycalcs.36")} label="MMC size" dimension="length" value={values.mmc} onChange={(value) => set('mmc', value)} />
+        <UnitField info={fieldNote("qualitycalcs.37")} label="Actual size" dimension="length" value={values.actual} onChange={(value) => set('actual', value)} />
+        <UnitField info={fieldNote("qualitycalcs.38")} label="Hole at MMC" dimension="length" value={values.hole} onChange={(value) => set('hole', value)} />
+        <UnitField info={fieldNote("qualitycalcs.39")} label="Fastener at MMC" dimension="length" value={values.fastener} onChange={(value) => set('fastener', value)} />
+        <SelectField info={fieldNote("qualitycalcs.40")} label="Characteristic" value={values.characteristic} onChange={(value) => set('characteristic', value)}>
           {FCF_SYMBOLS.map((symbol) => <option key={symbol.id} value={symbol.id}>{symbol.name}</option>)}
         </SelectField>
-        <UnitField label="Frame tolerance" dimension="length" value={values.tolerance} onChange={(value) => set('tolerance', value)} />
-        <SelectField label="Diameter zone" value={values.zone} onChange={(value) => set('zone', value)}>
+        <UnitField info={fieldNote("qualitycalcs.41")} label="Frame tolerance" dimension="length" value={values.tolerance} onChange={(value) => set('tolerance', value)} />
+        <SelectField info={fieldNote("qualitycalcs.42")} label="Diameter zone" value={values.zone} onChange={(value) => set('zone', value)}>
           <option value="yes">Yes</option>
           <option value="no">No</option>
         </SelectField>
-        <SelectField label="Tolerance modifier" value={values.modifier} onChange={(value) => set('modifier', value)}>
+        <SelectField info={fieldNote("qualitycalcs.43")} label="Tolerance modifier" value={values.modifier} onChange={(value) => set('modifier', value)}>
           <option value="MMC">MMC</option>
           <option value="LMC">LMC</option>
           <option value="RFS">RFS</option>
         </SelectField>
-        <label className="text-sm">Datum A
-          <Input className="mt-1" aria-label="Datum A" value={values.datumA ?? 'A'} onChange={(event) => set('datumA', event.target.value)} />
-        </label>
+        <TextField label="Datum A" info={fieldNote('gdt.datum')} value={values.datumA ?? 'A'} onChange={(value) => set('datumA', value)} />
       </div>
     </CalculatorShell>
   )
@@ -610,27 +608,27 @@ export function FrequencyCalc() {
       }
     >
       <div className="grid gap-3 sm:grid-cols-2">
-        <SelectField label="Solve for" value={values.solve ?? 'forward'} onChange={(value) => set('solve', value)}>
+        <SelectField info={fieldNote("qualitycalcs.44")} label="Solve for" value={values.solve ?? 'forward'} onChange={(value) => set('solve', value)}>
           <option value="forward">Frequency</option>
           <option value="mass">Mass, from a target frequency</option>
           <option value="stiffness">Stiffness, from a target frequency</option>
         </SelectField>
         {(values.solve ?? 'forward') !== 'forward' ? (
-          <UnitField label="Target frequency" dimension="frequency" value={values.targetHz ?? '10 Hz'} onChange={(value) => set('targetHz', value)} hint="Used by the spring-and-mass model." />
+          <UnitField info={fieldNote("qualitycalcs.45")} label="Target frequency" dimension="frequency" value={values.targetHz ?? '10 Hz'} onChange={(value) => set('targetHz', value)} hint="Used by the spring-and-mass model." />
         ) : null}
-        <SelectField label="Model" value={values.model} onChange={(value) => set('model', value)}>
+        <SelectField info={fieldNote("qualitycalcs.46")} label="Model" value={values.model} onChange={(value) => set('model', value)}>
           <option value="sdof">Spring and mass</option>
           <option value="tip">Cantilever, tip mass</option>
           <option value="beam">Simply supported beam</option>
         </SelectField>
-        <UnitField label="Stiffness" dimension="stiffness" value={values.stiffness} onChange={(value) => set('stiffness', value)} />
-        <UnitField label="Mass" dimension="mass" value={values.mass} onChange={(value) => set('mass', value)} />
-        <UnitField label="Mass per length" dimension="linearDensity" value={values.line} onChange={(value) => set('line', value)} hint="Used by the beam model." />
-        <UnitField label="Modulus" dimension="pressure" value={values.modulus} onChange={(value) => set('modulus', value)} />
-        <UnitField label="Inertia" dimension="secondMoment" value={values.inertia} onChange={(value) => set('inertia', value)} />
-        <UnitField label="Length" dimension="length" value={values.length} onChange={(value) => set('length', value)} />
-        <UnitField label="Forcing frequency" dimension="frequency" value={values.forcing} onChange={(value) => set('forcing', value)} />
-        <UnitField label="Separation ratio" dimension="dimensionless" value={values.separation} onChange={(value) => set('separation', value)} />
+        <UnitField info={fieldNote("qualitycalcs.47")} label="Stiffness" dimension="stiffness" value={values.stiffness} onChange={(value) => set('stiffness', value)} />
+        <UnitField info={fieldNote("qualitycalcs.48")} label="Mass" dimension="mass" value={values.mass} onChange={(value) => set('mass', value)} />
+        <UnitField info={fieldNote("qualitycalcs.49")} label="Mass per length" dimension="linearDensity" value={values.line} onChange={(value) => set('line', value)} hint="Used by the beam model." />
+        <UnitField info={fieldNote("qualitycalcs.50")} label="Modulus" dimension="pressure" value={values.modulus} onChange={(value) => set('modulus', value)} />
+        <UnitField info={fieldNote("qualitycalcs.51")} label="Inertia" dimension="secondMoment" value={values.inertia} onChange={(value) => set('inertia', value)} />
+        <UnitField info={fieldNote("qualitycalcs.52")} label="Length" dimension="length" value={values.length} onChange={(value) => set('length', value)} />
+        <UnitField info={fieldNote("qualitycalcs.53")} label="Forcing frequency" dimension="frequency" value={values.forcing} onChange={(value) => set('forcing', value)} />
+        <UnitField info={fieldNote("qualitycalcs.54")} label="Separation ratio" dimension="dimensionless" value={values.separation} onChange={(value) => set('separation', value)} />
       </div>
     </CalculatorShell>
   )

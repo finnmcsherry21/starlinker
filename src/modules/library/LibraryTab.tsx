@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Empty, Page } from '@/components/Page'
 import { Callout } from '@/components/Readout'
-import { Button, Input } from '@/components/ui'
+import { InfoTip } from '@/components/InfoTip'
+import { CellSelect, TextField } from '@/components/UnitField'
+import { Button } from '@/components/ui'
+import { fieldNote } from '@/data/fieldNotes'
 import { downloadBlob } from '@/lib/backup'
 import {
   addLibraryFile,
@@ -77,17 +80,17 @@ export function LibraryTab() {
     >
       {error ? <Callout tone="warn">{error}</Callout> : null}
       <div className="grid gap-3 sm:grid-cols-3">
-        <Input aria-label="Search the library" placeholder="Search title, tag, lesson" value={query} onChange={(event) => setQuery(event.target.value)} />
-        <select aria-label="Kind" className="h-9 rounded-md border border-line bg-panel px-2" value={kind} onChange={(event) => setKind(event.target.value as typeof kind)}>
+        <TextField label="Search" info={fieldNote('library.search')} placeholder="Search title, tag, lesson" value={query} onChange={setQuery} />
+        <CellSelect info={fieldNote('library.kind')} label="Kind" value={kind} onChange={(event) => setKind(event.target.value as typeof kind)}>
           <option value="all">All kinds</option>
           <option value="machine">Machines</option>
           <option value="note">Notes</option>
           <option value="template">Templates</option>
-        </select>
-        <select aria-label="Tag" className="h-9 rounded-md border border-line bg-panel px-2" value={tag} onChange={(event) => setTag(event.target.value)}>
+        </CellSelect>
+        <CellSelect info={fieldNote('library.tag')} label="Tag" value={tag} onChange={(event) => setTag(event.target.value)}>
           <option value="all">All tags</option>
           {tags.map((entry) => <option key={entry} value={entry}>{entry}</option>)}
-        </select>
+        </CellSelect>
       </div>
       <div className="grid gap-4 lg:grid-cols-[240px_minmax(0,1fr)]">
         <ul className="space-y-2">
@@ -150,29 +153,27 @@ function RecordEditor({
   const patch = (next: Partial<LibraryRecord>) => onChange({ ...record, ...next, updatedAt: new Date().toISOString() })
   return (
     <div className="space-y-3 rounded-lg border border-line bg-panel p-4">
-      <Input aria-label="Title" value={record.title} onChange={(event) => patch({ title: event.target.value })} />
+      <TextField label="Title" info={fieldNote('library.title')} value={record.title} onChange={(value) => patch({ title: value })} />
       <div className="grid gap-2 sm:grid-cols-2">
-        <select aria-label="Record kind" className="h-9 rounded-md border border-line bg-panel px-2" value={record.kind} onChange={(event) => patch({ kind: event.target.value as LibraryKind })}>
+        <CellSelect info={fieldNote('library.recordKind')} label="Kind" value={record.kind} onChange={(event) => patch({ kind: event.target.value as LibraryKind })}>
           <option value="note">Note</option>
           <option value="machine">Machine</option>
           <option value="template">Template</option>
-        </select>
-        <Input
-          aria-label="Tags"
+        </CellSelect>
+        <TextField
+          label="Tags"
+          info={fieldNote('library.tags')}
           placeholder="tags, comma separated"
           value={tagText}
-          onChange={(event) => setTagText(event.target.value)}
+          onChange={setTagText}
           onBlur={() => patch({ tags: tagText.split(',').map((tag) => tag.trim()).filter(Boolean) })}
         />
       </div>
-      <label className="block text-sm">Summary
-        <textarea className="mt-1 min-h-16 w-full rounded-md border border-line bg-bg px-2 py-1" value={record.summary} onChange={(event) => patch({ summary: event.target.value })} />
-      </label>
-      <label className="block text-sm">Lessons learned
-        <textarea className="mt-1 min-h-24 w-full rounded-md border border-line bg-bg px-2 py-1" value={record.lessons} onChange={(event) => patch({ lessons: event.target.value })} />
-      </label>
-      <label className="block text-sm">Attach a file
-        <input className="mt-1 block text-sm" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.csv,.txt,.md,.json,.xls,.xlsx,.ods,.tsv" onChange={async (event) => {
+      <TextField label="Summary" info={fieldNote('library.summary')} multiline value={record.summary} onChange={(value) => patch({ summary: value })} />
+      <TextField label="Lessons learned" info={fieldNote('library.lessons')} multiline value={record.lessons} onChange={(value) => patch({ lessons: value })} />
+      <div className="block text-sm">
+        <span className="inline-flex items-center gap-1">Attach a file <InfoTip {...fieldNote('library.file')} /></span>
+        <input className="mt-1 block text-sm" aria-label="Attach a file" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.csv,.txt,.md,.json,.xls,.xlsx,.ods,.tsv" onChange={async (event) => {
           const file = event.target.files?.[0]
           event.target.value = ''
           if (!file) return
@@ -183,7 +184,7 @@ function RecordEditor({
             setLocalError(caught instanceof Error ? caught.message : 'Could not store that file.')
           }
         }} />
-      </label>
+      </div>
       {localError ? <p className="text-sm text-fail">{localError}</p> : null}
       <ul className="space-y-1 text-sm">
         {files.map((file) => (

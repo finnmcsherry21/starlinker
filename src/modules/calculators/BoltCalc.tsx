@@ -1,3 +1,4 @@
+import { fieldNote } from '@/data/fieldNotes'
 import { useMemo } from 'react'
 import { CalculatorShell } from '@/components/CalculatorShell'
 import { MaterialField } from '@/components/MaterialField'
@@ -133,7 +134,7 @@ export function BoltCalc() {
         <Button variant="ghost" size="sm" onClick={() => replace(EXAMPLE)}>Reset example</Button>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
-        <SelectField label="Thread" value={values.thread} onChange={(thread) => {
+        <SelectField info={fieldNote("boltcalc.0")} label="Thread" value={values.thread} onChange={(thread) => {
           const next = THREADS.find((entry) => entry.id === thread)
           const patch: Record<string, string> = { ...values, thread }
           if (next && !GRADES.some((grade) => grade.id === values.grade && (grade.system === next.system || grade.system === 'both'))) {
@@ -152,23 +153,23 @@ export function BoltCalc() {
             ))}
           </optgroup>
         </SelectField>
-        <SelectField label="Grade" value={values.grade} onChange={(grade) => set('grade', grade)}>
+        <SelectField info={fieldNote("boltcalc.1")} label="Grade" value={values.grade} onChange={(grade) => set('grade', grade)}>
           {GRADES.filter((grade) => grade.system === system || grade.system === 'both').map((grade) => (
             <option key={grade.id} value={grade.id}>{grade.label}</option>
           ))}
         </SelectField>
-        <SelectField label="Solve for" value={values.mode} onChange={(mode) => set('mode', mode)}>
+        <SelectField info={fieldNote("boltcalc.2")} label="Solve for" value={values.mode} onChange={(mode) => set('mode', mode)}>
           <option value="target">Torque, from a preload fraction</option>
           <option value="torque">Preload, from a torque</option>
           <option value="nut-factor">Nut factor K, from torque and preload</option>
         </SelectField>
-        <SelectField label="Joint use" value={values.policy} onChange={(policy) => set('policy', policy)}>
+        <SelectField info={fieldNote("boltcalc.3")} label="Joint use" value={values.policy} onChange={(policy) => set('policy', policy)}>
           <option value="reusable">Reusable, 75% of proof</option>
           <option value="permanent">Permanent, 90% of proof</option>
         </SelectField>
-        <UnitField label="Preload fraction" dimension="dimensionless" value={values.percent} onChange={(value) => set('percent', value)} hint="75% or 0.75. Used in target mode." />
-        <UnitField label="Torque" dimension="torque" value={values.torque} onChange={(value) => set('torque', value)} hint="Used when the known input is torque." />
-        <SelectField label="Nut factor preset" value={String(NUT_FACTORS.find((entry) => entry.k === Number(values.k))?.k ?? 'custom')} onChange={(preset) => {
+        <UnitField info={fieldNote("boltcalc.4")} label="Preload fraction" dimension="dimensionless" value={values.percent} onChange={(value) => set('percent', value)} hint="75% or 0.75. Used in target mode." />
+        <UnitField info={fieldNote("boltcalc.5")} label="Torque" dimension="torque" value={values.torque} onChange={(value) => set('torque', value)} hint="Used when the known input is torque." />
+        <SelectField info={fieldNote("boltcalc.6")} label="Nut factor preset" value={String(NUT_FACTORS.find((entry) => entry.k === Number(values.k))?.k ?? 'custom')} onChange={(preset) => {
           if (preset !== 'custom') set('k', preset)
         }}>
           {NUT_FACTORS.map((entry) => (
@@ -176,10 +177,10 @@ export function BoltCalc() {
           ))}
           <option value="custom">Custom, edit the field</option>
         </SelectField>
-        <UnitField label="Nut factor K" dimension="dimensionless" value={values.k} onChange={(value) => set('k', value)} />
-        <UnitField label="Thread engagement" symbol="Le" dimension="length" value={values.engagement} onChange={(value) => set('engagement', value)} />
+        <UnitField info={fieldNote("boltcalc.7")} label="Nut factor K" dimension="dimensionless" value={values.k} onChange={(value) => set('k', value)} />
+        <UnitField info={fieldNote("boltcalc.8")} label="Thread engagement" symbol="Le" dimension="length" value={values.engagement} onChange={(value) => set('engagement', value)} />
       </div>
-      <MaterialField label="Tapped material" value={values.member} onChange={(id) => set('member', id)} />
+      <MaterialField info={fieldNote("boltcalc.9")} label="Tapped material" value={values.member} onChange={(id) => set('member', id)} />
       <p className="text-xs text-muted">
         {NUT_FACTORS.find((entry) => entry.k === Number(values.k))?.note ?? 'Custom K. Write down how you got it.'} Rule of thumb beside the calculated length: about 1 diameter in steel, about 2 in aluminum.
       </p>

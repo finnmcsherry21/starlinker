@@ -1,7 +1,10 @@
 import { useState } from 'react'
 import { Empty, Page } from '@/components/Page'
 import { Callout } from '@/components/Readout'
-import { Button, Input } from '@/components/ui'
+import { InfoTip } from '@/components/InfoTip'
+import { CellInput, CellSelect } from '@/components/UnitField'
+import { Button } from '@/components/ui'
+import { fieldNote } from '@/data/fieldNotes'
 import { bomRollup, lineExtended } from '@/lib/bom'
 import { processEstimate, processIdFromLabel } from '@/lib/processAdvisor'
 import { parseCsv, toCsv } from '@/lib/csv'
@@ -44,10 +47,11 @@ export function BomTab() {
         </>
       }
     >
-      <label className="block text-sm">
-        Import CSV
+      <div className="block text-sm">
+        <span className="inline-flex items-center gap-1">Import CSV <InfoTip {...fieldNote('bom.import')} /></span>
         <input
           className="mt-1 block text-sm"
+          aria-label="Import CSV"
           type="file"
           accept=".csv,text/csv"
           onChange={async (event) => {
@@ -63,7 +67,7 @@ export function BomTab() {
             }
           }}
         />
-      </label>
+      </div>
       {error || totalError ? <Callout tone="warn">{error ?? totalError}</Callout> : null}
       {lines.length === 0 ? <Empty>No lines yet. Add one, or load the fixture example.</Empty> : (
         <div className="overflow-x-auto rounded-lg border border-line">
@@ -80,30 +84,30 @@ export function BomTab() {
                 const extended = safeExtend(line)
                 return (
                   <tr key={line.id} className="border-t border-line bg-panel">
-                    <td className="px-2 py-1"><Input aria-label="Description" value={line.description} onChange={(event) => update(line.id, { description: event.target.value })} /></td>
-                    <td className="px-2 py-1"><Input aria-label="Part number" value={line.partNumber} onChange={(event) => update(line.id, { partNumber: event.target.value })} /></td>
-                    <td className="px-2 py-1"><Input aria-label="Vendor" value={line.vendor} onChange={(event) => update(line.id, { vendor: event.target.value })} /></td>
-                    <td className="px-2 py-1"><Num label="Quantity" value={line.qty} onChange={(qty) => update(line.id, { qty })} /></td>
-                    <td className="px-2 py-1"><Num label="Unit cost" value={line.unitCost} onChange={(unitCost) => update(line.id, { unitCost })} /></td>
-                    <td className="px-2 py-1"><Num label="Mass each" value={line.massEachKg} onChange={(massEachKg) => update(line.id, { massEachKg })} /></td>
-                    <td className="px-2 py-1"><Input aria-label="Material" value={line.material} onChange={(event) => update(line.id, { material: event.target.value })} /></td>
+                    <td className="px-2 py-1"><CellInput info={fieldNote('bom.description')} label="Description" value={line.description} onChange={(event) => update(line.id, { description: event.target.value })} /></td>
+                    <td className="px-2 py-1"><CellInput info={fieldNote('bom.part')} label="Part number" value={line.partNumber} onChange={(event) => update(line.id, { partNumber: event.target.value })} /></td>
+                    <td className="px-2 py-1"><CellInput info={fieldNote('bom.vendor')} label="Vendor" value={line.vendor} onChange={(event) => update(line.id, { vendor: event.target.value })} /></td>
+                    <td className="px-2 py-1"><Num note="bom.qty" label="Quantity" value={line.qty} onChange={(qty) => update(line.id, { qty })} /></td>
+                    <td className="px-2 py-1"><Num note="bom.cost" label="Unit cost" value={line.unitCost} onChange={(unitCost) => update(line.id, { unitCost })} /></td>
+                    <td className="px-2 py-1"><Num note="bom.mass" label="Mass each" value={line.massEachKg} onChange={(massEachKg) => update(line.id, { massEachKg })} /></td>
+                    <td className="px-2 py-1"><CellInput info={fieldNote('bom.material')} label="Material" value={line.material} onChange={(event) => update(line.id, { material: event.target.value })} /></td>
                     <td className="px-2 py-1">
-                      <Input aria-label="Process" value={line.process} onChange={(event) => update(line.id, { process: event.target.value })} />
+                      <CellInput info={fieldNote('bom.process')} label="Process" value={line.process} onChange={(event) => update(line.id, { process: event.target.value })} />
                       <ProcessEstimate line={line} onUse={(unitCost) => update(line.id, { unitCost, source: 'make' })} />
                     </td>
                     <td className="px-2 py-1">
-                      <select aria-label="Parent assembly" className="h-9 max-w-36 rounded-md border border-line bg-panel px-2" value={line.parentId} onChange={(event) => update(line.id, { parentId: event.target.value })}>
+                      <CellSelect info={fieldNote('bom.parent')} label="Parent assembly" className="max-w-36" value={line.parentId} onChange={(event) => update(line.id, { parentId: event.target.value })}>
                         <option value="">Top level</option>
                         {lines.filter((entry) => entry.id !== line.id && !isUnder(lines, line.id, entry.id)).map((entry) => (
                           <option key={entry.id} value={entry.id}>{entry.description || 'Untitled'}</option>
                         ))}
-                      </select>
+                      </CellSelect>
                     </td>
                     <td className="px-2 py-1">
-                      <select aria-label="Make or buy" className="h-9 rounded-md border border-line bg-panel px-2" value={line.source} onChange={(event) => update(line.id, { source: event.target.value === 'make' ? 'make' : 'buy' })}>
+                      <CellSelect info={fieldNote('bom.source')} label="Make or buy" value={line.source} onChange={(event) => update(line.id, { source: event.target.value === 'make' ? 'make' : 'buy' })}>
                         <option value="buy">Buy</option>
                         <option value="make">Make</option>
-                      </select>
+                      </CellSelect>
                     </td>
                     <td className="px-2 py-1 text-right">
                       <div className="num text-xs text-muted">{extended ? `$${extended.cost.toFixed(2)}` : '—'}</div>
@@ -134,13 +138,14 @@ function isUnder(lines: BomLine[], ancestorId: string, id: string): boolean {
   return false
 }
 
-function Num({ label, value, onChange }: { label: string; value: number; onChange: (value: number) => void }) {
+function Num({ label, note, value, onChange }: { label: string; note: string; value: number; onChange: (value: number) => void }) {
   const [text, setText] = useState(String(value))
   const [message, setMessage] = useState<string | null>(null)
   return (
     <div>
-      <Input
-        aria-label={label}
+      <CellInput
+        info={fieldNote(note)}
+        label={label}
         aria-invalid={message != null}
         value={text}
         onChange={(event) => {

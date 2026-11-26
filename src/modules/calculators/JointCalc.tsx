@@ -1,11 +1,12 @@
+import { fieldNote } from '@/data/fieldNotes'
 import { useEffect, useId, useMemo, useState } from 'react'
 import { CalculatorShell } from '@/components/CalculatorShell'
 import { MaterialField } from '@/components/MaterialField'
 import { Callout, Quantity, SafetyBadge } from '@/components/Readout'
-import { KnownSwitch } from '@/components/InfoTip'
-import { SelectField, UnitField } from '@/components/UnitField'
+import { InfoTip, KnownSwitch } from '@/components/InfoTip'
+import { CellSelect, CheckField, SelectField, TextField, UnitField } from '@/components/UnitField'
 import { JOINT_TIP } from '@/modules/calculators/jointTips'
-import { Button, FieldLabel, Input } from '@/components/ui'
+import { Button, FieldLabel } from '@/components/ui'
 import { useReportValidity } from '@/components/FieldGate'
 import { useDraft } from '@/hooks/useDraft'
 import { deleteJointPreset, duplicateJointPreset, renameJointPreset, saveJointPreset } from '@/lib/joint/presets'
@@ -144,10 +145,7 @@ export function JointCalc() {
         }}
       />
       <div className="grid gap-3 sm:grid-cols-2">
-        <div>
-          <FieldLabel htmlFor="joint-name">Joint name</FieldLabel>
-          <Input id="joint-name" value={values.name} onChange={(event) => set('name', event.target.value)} />
-        </div>
+        <TextField id="joint-name" label="Joint name" info={fieldNote('joint.name')} value={values.name ?? ''} onChange={(value) => set('name', value)} />
         <SelectField label="Pattern" info={JOINT_TIP.pattern} value={values.pattern} onChange={(pattern) => set('pattern', pattern)}>
           <option value="rectangular">Rectangular grid</option>
           <option value="circular">Bolt circle</option>
@@ -332,23 +330,24 @@ export function JointCalc() {
         </div>
         {Array.from({ length: Number(values.layers) || 0 }, (_, index) => (
           <div key={index} className="grid gap-3 sm:grid-cols-2">
-            <MaterialField syncGlobal={false} label={`Layer ${index + 1}`} value={values[`l${index}`] === 'custom' ? '' : (values[`l${index}`] ?? 'steel-1018-cd')} onChange={(id) => set(`l${index}`, id)} />
+            <MaterialField info={fieldNote("jointcalc.0")} syncGlobal={false} label={`Layer ${index + 1}`} value={values[`l${index}`] === 'custom' ? '' : (values[`l${index}`] ?? 'steel-1018-cd')} onChange={(id) => set(`l${index}`, id)} />
             {(customMaterials ?? []).length ? (
-              <label className="text-sm">Saved material
-                <select className="mt-1 w-full rounded-md border border-line bg-paper px-2 py-2 text-sm" aria-label={`Saved material ${index + 1}`} value={values[`l${index}`] === 'custom' ? (values[`l${index}id`] ?? '') : ''} onChange={(event) => {
+              <CellSelect info={fieldNote('joint.savedMaterial')} label={`Saved material ${index + 1}`} value={values[`l${index}`] === 'custom' ? (values[`l${index}id`] ?? '') : ''} onChange={(event) => {
                   const saved = (customMaterials ?? []).find((entry) => entry.id === event.target.value)
                   if (!saved) return
                   replace({ ...values, [`l${index}`]: 'custom', [`l${index}id`]: saved.id, [`l${index}name`]: saved.name, [`l${index}e`]: saved.modulus, [`l${index}cte`]: saved.expansion, [`l${index}sy`]: saved.yield, [`l${index}su`]: saved.ultimate })
                 }}>
                   <option value="">Built-in material above</option>
                   {(customMaterials ?? []).map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
-                </select>
-              </label>
+              </CellSelect>
             ) : null}
             <UnitField label={`Layer ${index + 1} thickness`} info={JOINT_TIP.layer} dimension="length" value={values[`l${index}t`] ?? '10 mm'} onChange={(value) => set(`l${index}t`, value)} />
           </div>
         ))}
-        <UnitField label="Modulus override" info={JOINT_TIP.layer} dimension="pressure" value={values.eOverride} onChange={(value) => set('eOverride', value)} optional hint="Blank uses each layer’s own modulus." />
+        <KnownSwitch on={known('emodulus')} onChange={(on) => setKnown('emodulus', on)}>
+          <UnitField label="Modulus override" info={JOINT_TIP.layer} dimension="pressure" value={values.eOverride} onChange={(value) => set('eOverride', value)} optional disabled={!known('emodulus')} hint="Blank, or the switch off, uses each layer’s own modulus." />
+          {known('emodulus') ? null : <p className="text-xs text-muted">Modulus override: Not evaluated (input off).</p>}
+        </KnownSwitch>
         <KnownSwitch on={known('gasket')} onChange={(on) => setKnown('gasket', on)}>
         <SelectField label="Gasket" info={JOINT_TIP.gasket} disabled={!known('gasket')} value={values.gasket ?? 'no'} onChange={(gasket) => set('gasket', gasket)}>
           <option value="no">No gasket</option>
@@ -511,12 +510,7 @@ export function JointCalc() {
           >
             Save joint
           </Button>
-          <label className="flex items-center gap-2 text-sm">
-            <span className="text-muted">Load</span>
-            <select
-              className="h-8 rounded-md border border-line bg-panel px-2 text-sm"
-              value=""
-              onChange={(event) => {
+          <CellSelect info={fieldNote('joint.library')} label="Load a saved joint" className="h-8" value="" onChange={(event) => {
                 const row = library.find((entry) => entry.id === event.target.value)
                 if (!row || !isDraft(row.snapshot)) {
                   setNotice('That library record has no joint draft.')
@@ -530,8 +524,7 @@ export function JointCalc() {
               {library.map((row) => (
                 <option key={row.id} value={row.id}>{row.title}</option>
               ))}
-            </select>
-          </label>
+          </CellSelect>
         </div>
         {notice ? <p className="text-xs text-muted">{notice}</p> : null}
       </div>
@@ -745,19 +738,18 @@ function JointCompare({ presets }: { presets: { id: string; name: string; inputs
       <p className="text-sm font-medium">Compare saved joints</p>
       <div className="flex flex-wrap gap-2">
         {presets.map((preset) => (
-          <label key={preset.id} className="flex items-center gap-1 text-sm">
-            <input
-              type="checkbox"
-              checked={picked.includes(preset.id)}
-              onChange={(event) => {
-                setPicked((current) => {
-                  if (!event.target.checked) return current.filter((id) => id !== preset.id)
-                  return current.length >= 3 ? current : [...current, preset.id]
-                })
-              }}
-            />
-            {preset.name}
-          </label>
+          <CheckField
+            key={preset.id}
+            info={fieldNote('joint.compare')}
+            label={preset.name}
+            checked={picked.includes(preset.id)}
+            onChange={(on) => {
+              setPicked((current) => {
+                if (!on) return current.filter((id) => id !== preset.id)
+                return current.length >= 3 ? current : [...current, preset.id]
+              })
+            }}
+          />
         ))}
       </div>
       {metrics.length ? (
@@ -811,10 +803,10 @@ function PresetBar({
       <p className="text-sm font-medium">Named joints</p>
       <div className="flex flex-wrap items-center gap-2">
         <Button size="sm" onClick={onSave}>Save preset</Button>
-        <select aria-label="Saved joints" className="h-8 rounded-md border border-line bg-panel px-2 text-sm" value={id} onChange={(event) => setId(event.target.value)}>
+        <CellSelect info={fieldNote('joint.preset')} label="Saved joints" className="h-8 max-w-xs" value={id} onChange={(event) => setId(event.target.value)}>
           <option value="">{presets.length ? 'Choose a preset' : 'No presets yet'}</option>
           {presets.map((preset) => <option key={preset.id} value={preset.id}>{preset.name}</option>)}
-        </select>
+        </CellSelect>
         <Button variant="secondary" size="sm" onClick={() => id && onLoad(id)}>Load</Button>
         <Button variant="secondary" size="sm" onClick={() => id && onRename(id)}>Rename</Button>
         <Button variant="secondary" size="sm" onClick={() => id && onDuplicate(id)}>Duplicate</Button>
@@ -886,7 +878,7 @@ function CoordinateField({ value, onChange }: { value: string; onChange: (value:
   useReportValidity(id, message)
   return (
     <div>
-      <FieldLabel htmlFor={id}>Bolt coordinates, millimetres</FieldLabel>
+      <FieldLabel htmlFor={id} info={<InfoTip {...fieldNote('joint.coordinates')} />}>Bolt coordinates, millimetres</FieldLabel>
       <textarea
         id={id}
         className="mt-1 min-h-28 w-full rounded-md border border-line bg-panel px-2.5 py-2 font-mono text-sm text-ink outline-none focus-visible:border-accent-2"

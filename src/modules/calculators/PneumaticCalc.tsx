@@ -1,3 +1,4 @@
+import { fieldNote } from '@/data/fieldNotes'
 import { useEffect, useMemo } from 'react'
 import { CalculatorShell } from '@/components/CalculatorShell'
 import { Callout, Quantity, SafetyBadge } from '@/components/Readout'
@@ -99,17 +100,17 @@ export function PneumaticCalc() {
         <Button variant="ghost" size="sm" onClick={() => replace(EXAMPLE)}>Reset example</Button>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
-        <SelectField label="Solve for" value={values.solve ?? 'forward'} onChange={(value) => set('solve', value)}>
+        <SelectField info={fieldNote("pneumaticcalc.0")} label="Solve for" value={values.solve ?? 'forward'} onChange={(value) => set('solve', value)}>
           <option value="forward">Force, from the bore</option>
           <option value="bore">Bore, from the required extend force</option>
         </SelectField>
-        <UnitField label="Pressure" symbol="P" dimension="pressure" value={values.pressure} onChange={(value) => set('pressure', value)} />
-        <UnitField label="Bore" symbol="D" dimension="length" value={values.bore} onChange={(value) => set('bore', value)} />
-        <UnitField label="Rod diameter" symbol="d" dimension="length" value={values.rod} onChange={(value) => set('rod', value)} />
-        <UnitField label="Efficiency" symbol="η" dimension="dimensionless" value={values.efficiency} onChange={(value) => set('efficiency', value)} hint="0.85 or 85%." />
-        <UnitField label="Required force" dimension="force" value={values.required} onChange={(value) => set('required', value)} />
-        <UnitField label="Safety factor" dimension="dimensionless" value={values.sf} onChange={(value) => set('sf', value)} />
-        <SelectField label="Stroke that must carry the load" value={values.side} onChange={(side) => set('side', side)}>
+        <UnitField info={fieldNote("pneumaticcalc.1")} label="Pressure" symbol="P" dimension="pressure" value={values.pressure} onChange={(value) => set('pressure', value)} />
+        <UnitField info={fieldNote("pneumaticcalc.2")} label="Bore" symbol="D" dimension="length" value={values.bore} onChange={(value) => set('bore', value)} />
+        <UnitField info={fieldNote("pneumaticcalc.3")} label="Rod diameter" symbol="d" dimension="length" value={values.rod} onChange={(value) => set('rod', value)} />
+        <UnitField info={fieldNote("pneumaticcalc.4")} label="Efficiency" symbol="η" dimension="dimensionless" value={values.efficiency} onChange={(value) => set('efficiency', value)} hint="0.85 or 85%." />
+        <UnitField info={fieldNote("pneumaticcalc.5")} label="Required force" dimension="force" value={values.required} onChange={(value) => set('required', value)} />
+        <UnitField info={fieldNote("pneumaticcalc.6")} label="Safety factor" dimension="dimensionless" value={values.sf} onChange={(value) => set('sf', value)} />
+        <SelectField info={fieldNote("pneumaticcalc.7")} label="Stroke that must carry the load" value={values.side} onChange={(side) => set('side', side)}>
           <option value="extend">Extend</option>
           <option value="retract">Retract</option>
         </SelectField>

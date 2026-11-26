@@ -7,6 +7,7 @@ import * as Tooltip from '@radix-ui/react-tooltip'
 import { cva, type VariantProps } from 'class-variance-authority'
 import { X } from 'lucide-react'
 import type { ComponentProps, ReactNode } from 'react'
+import { InfoTip, type InfoTipContent } from '@/components/InfoTip'
 import { cn } from '@/lib/cn'
 
 export const controlClass =
@@ -108,13 +109,17 @@ export function Segmented({
   onChange,
   options,
   label,
+  info,
 }: {
   value: string
   onChange: (value: string) => void
   options: { value: string; label: string }[]
   label: string
+  info: InfoTipContent
 }) {
   return (
+    <div className="flex items-center gap-2">
+    <InfoTip {...info} />
     <Tabs.Root value={value} onValueChange={onChange}>
       <Tabs.List aria-label={label} className="flex flex-wrap gap-1 rounded-md bg-panel-2 p-1">
         {options.map((option) => (
@@ -128,6 +133,7 @@ export function Segmented({
         ))}
       </Tabs.List>
     </Tabs.Root>
+    </div>
   )
 }
 

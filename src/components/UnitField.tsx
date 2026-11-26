@@ -1,7 +1,8 @@
-import { useId, useMemo, type ReactNode } from 'react'
+import { useId, useMemo, type ComponentProps, type ReactNode } from 'react'
 import type { InfoTipContent } from '@/components/InfoTip'
 import { InfoTip } from '@/components/InfoTip'
-import { FieldLabel, Input } from '@/components/ui'
+import { FieldLabel, Input, TextArea } from '@/components/ui'
+import { cn } from '@/lib/cn'
 import { formatQuantity } from '@/lib/format'
 import { quantityError } from '@/lib/quantityGuard'
 import { parseToSi, type Dimension } from '@/lib/units'
@@ -34,7 +35,7 @@ export function UnitField({
   minimum?: number | null
   /** Greyed out and not validated. Use when the user turned the input off. */
   disabled?: boolean
-  info?: InfoTipContent
+  info: InfoTipContent
 }) {
   const id = useId()
   const errorId = `${id}-error`
@@ -53,7 +54,7 @@ export function UnitField({
 
   return (
     <div>
-      <FieldLabel htmlFor={id} hint={symbol} info={info ? <InfoTip {...info} /> : undefined}>
+      <FieldLabel htmlFor={id} hint={symbol} info={<InfoTip {...info} />}>
         {label}
       </FieldLabel>
       <Input
@@ -90,16 +91,112 @@ export function SelectField({
   value: string
   onChange: (value: string) => void
   children: ReactNode
-  info?: InfoTipContent
+  info: InfoTipContent
   disabled?: boolean
 }) {
   const id = useId()
   return (
     <div>
-      <FieldLabel htmlFor={id} info={info ? <InfoTip {...info} /> : undefined}>{label}</FieldLabel>
+      <FieldLabel htmlFor={id} info={<InfoTip {...info} />}>{label}</FieldLabel>
       <select id={id} disabled={disabled} className="h-9 w-full rounded-md border border-line bg-panel px-2.5 text-sm text-ink outline-none focus-visible:border-accent-2 disabled:cursor-not-allowed disabled:opacity-50" value={value} onChange={(event) => onChange(event.target.value)}>
         {children}
       </select>
     </div>
+  )
+}
+
+export function TextField({
+  label,
+  info,
+  value,
+  onChange,
+  multiline = false,
+  hint,
+  type = 'text',
+  className,
+  disabled,
+  id: idProp,
+  placeholder,
+  onBlur,
+}: {
+  label: string
+  info: InfoTipContent
+  value: string
+  onChange: (value: string) => void
+  multiline?: boolean
+  hint?: string
+  type?: string
+  className?: string
+  disabled?: boolean
+  id?: string
+  placeholder?: string
+  onBlur?: () => void
+}) {
+  const auto = useId()
+  const id = idProp ?? auto
+  return (
+    <div>
+      <FieldLabel htmlFor={id} info={<InfoTip {...info} />}>{label}</FieldLabel>
+      {multiline ? (
+        <TextArea id={id} className={className} disabled={disabled} placeholder={placeholder} value={value} onBlur={onBlur} onChange={(event) => onChange(event.target.value)} />
+      ) : (
+        <Input id={id} className={className} type={type} disabled={disabled} placeholder={placeholder} value={value} spellCheck={false} onBlur={onBlur} onChange={(event) => onChange(event.target.value)} />
+      )}
+      {hint ? <p className="mt-1 text-xs text-muted">{hint}</p> : null}
+    </div>
+  )
+}
+
+/** Icon plus a compact control, for a table cell. */
+export function CellInput({
+  info,
+  label,
+  className,
+  ...props
+}: ComponentProps<'input'> & { info: InfoTipContent; label: string }) {
+  return (
+    <div className="flex items-center gap-1">
+      <InfoTip {...info} />
+      <Input aria-label={label} className={cn('min-w-0', className)} {...props} />
+    </div>
+  )
+}
+
+export function CellSelect({
+  info,
+  label,
+  className,
+  children,
+  ...props
+}: ComponentProps<'select'> & { info: InfoTipContent; label: string }) {
+  return (
+    <div className="flex items-center gap-1">
+      <InfoTip {...info} />
+      <select aria-label={label} className={cn('h-9 min-w-0 flex-1 rounded-md border border-line bg-panel px-2 text-sm text-ink', className)} {...props}>
+        {children}
+      </select>
+    </div>
+  )
+}
+
+export function CheckField({
+  label,
+  info,
+  checked,
+  onChange,
+  disabled,
+}: {
+  label: string
+  info: InfoTipContent
+  checked: boolean
+  onChange: (on: boolean) => void
+  disabled?: boolean
+}) {
+  return (
+    <label className="flex items-center gap-2 text-sm">
+      <input type="checkbox" checked={checked} disabled={disabled} onChange={(event) => onChange(event.target.checked)} />
+      <span>{label}</span>
+      <InfoTip {...info} />
+    </label>
   )
 }

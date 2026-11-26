@@ -1,8 +1,10 @@
+import { fieldNote } from '@/data/fieldNotes'
 import { useMemo } from 'react'
 import { CalculatorShell } from '@/components/CalculatorShell'
 import { MaterialField } from '@/components/MaterialField'
 import { Callout, Quantity, SafetyBadge } from '@/components/Readout'
 import { SectionEditor } from '@/components/SectionEditor'
+import { KnownSwitch } from '@/components/InfoTip'
 import { SelectField, UnitField } from '@/components/UnitField'
 import { Button } from '@/components/ui'
 import { materialById, yieldPa, youngPa } from '@/data/materials'
@@ -34,7 +36,7 @@ export function BucklingCalc() {
         const section = sectionFromDraft(values)
         const material = materialById(values.materialId)
         if (!material) throw new Error('Pick a material.')
-        const modulus = values.modulus.trim() ? read(values, 'modulus', 'pressure', 'Modulus') : youngPa(material)
+        const modulus = values['use:modulus'] !== 'no' && values.modulus.trim() ? read(values, 'modulus', 'pressure', 'Modulus') : youngPa(material)
         const inertia =
           values.axis === 'x' ? section.ix : values.axis === 'y' ? section.iy : Math.min(section.ix, section.iy)
         const ends = END_CONDITIONS.find((entry) => entry.id === values.ends)
@@ -102,28 +104,31 @@ export function BucklingCalc() {
         <Button variant="ghost" size="sm" onClick={() => replace(EXAMPLE)}>Reset example</Button>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
-        <SelectField label="Solve for" value={values.solve ?? 'forward'} onChange={(value) => set('solve', value)}>
+        <SelectField info={fieldNote("bucklingcalc.0")} label="Solve for" value={values.solve ?? 'forward'} onChange={(value) => set('solve', value)}>
           <option value="forward">Critical load, from the length</option>
           <option value="length">Length, from the applied load</option>
         </SelectField>
-        <UnitField label="Length" symbol="L" dimension="length" value={values.length} onChange={(value) => set('length', value)} hint="Starting guess when solving for the length." />
-        <UnitField label="Applied load" symbol="P" dimension="force" value={values.load} onChange={(value) => set('load', value)} />
-        <SelectField label="Ends" value={values.ends} onChange={(value) => set('ends', value)}>
+        <UnitField info={fieldNote("bucklingcalc.1")} label="Length" symbol="L" dimension="length" value={values.length} onChange={(value) => set('length', value)} hint="Starting guess when solving for the length." />
+        <UnitField info={fieldNote("bucklingcalc.2")} label="Applied load" symbol="P" dimension="force" value={values.load} onChange={(value) => set('load', value)} />
+        <SelectField info={fieldNote("bucklingcalc.3")} label="Ends" value={values.ends} onChange={(value) => set('ends', value)}>
           {END_CONDITIONS.map((entry) => (
             <option key={entry.id} value={entry.id}>{entry.label} · K = {entry.k}</option>
           ))}
           <option value="custom">Custom K</option>
         </SelectField>
-        <UnitField label="K factor" dimension="dimensionless" value={values.k} onChange={(value) => set('k', value)} hint="Used when ends are custom. Otherwise the listed K is used." />
-        <SelectField label="Axis" value={values.axis} onChange={(value) => set('axis', value)}>
+        <UnitField info={fieldNote("bucklingcalc.4")} label="K factor" dimension="dimensionless" value={values.k} onChange={(value) => set('k', value)} hint="Used when ends are custom. Otherwise the listed K is used." />
+        <SelectField info={fieldNote("bucklingcalc.5")} label="Axis" value={values.axis} onChange={(value) => set('axis', value)}>
           <option value="weak">Weak axis, minimum I</option>
           <option value="x">Ix</option>
           <option value="y">Iy</option>
         </SelectField>
-        <UnitField label="Safety factor target" dimension="dimensionless" value={values.sf} onChange={(value) => set('sf', value)} hint="Columns are sensitive. 3 is a sane start." />
+        <UnitField info={fieldNote("bucklingcalc.6")} label="Safety factor target" dimension="dimensionless" value={values.sf} onChange={(value) => set('sf', value)} hint="Columns are sensitive. 3 is a sane start." />
       </div>
-      <MaterialField value={values.materialId} onChange={(id) => set('materialId', id)} />
-      <UnitField label="Modulus override" dimension="pressure" value={values.modulus} onChange={(value) => set('modulus', value)} hint="Blank uses the material." />
+      <MaterialField info={fieldNote("bucklingcalc.7")} value={values.materialId} onChange={(id) => set('materialId', id)} />
+      <KnownSwitch on={values['use:modulus'] !== 'no'} onChange={(on) => set('use:modulus', on ? 'yes' : 'no')}>
+        <UnitField info={fieldNote("bucklingcalc.8")} label="Modulus override" dimension="pressure" value={values.modulus} onChange={(value) => set('modulus', value)} optional disabled={values['use:modulus'] === 'no'} hint="Blank, or the switch off, uses the material." />
+        {values['use:modulus'] === 'no' ? <p className="text-xs text-muted">Modulus override: Not evaluated (input off).</p> : null}
+      </KnownSwitch>
       <SectionEditor values={values} set={set} />
       {result.ok ? <p className="text-xs text-muted">{END_CONDITIONS.find((entry) => entry.id === values.ends)?.note}</p> : null}
     </CalculatorShell>

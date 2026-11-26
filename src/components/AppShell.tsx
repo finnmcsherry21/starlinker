@@ -1,4 +1,6 @@
 import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react'
+import { InfoTip } from '@/components/InfoTip'
+import { fieldNote } from '@/data/fieldNotes'
 import {
   BookOpen,
   Calculator,
@@ -167,7 +169,8 @@ export function AppShell() {
         <NavList onNavigate={() => setMenu(false)} />
       </Modal>
       <Modal open={importer} onOpenChange={setImporter} title="Import a backup" description="A JSON notebook or a zip of the notebook plus the work library. Merge adds projects. Replace overwrites this browser.">
-        <div className="flex gap-2 text-sm">
+        <div className="flex items-center gap-2 text-sm">
+          <InfoTip {...fieldNote('import.mode')} />
           <label className="flex items-center gap-2">
             <input type="radio" name="import-mode" checked={mode === 'merge'} onChange={() => setMode('merge')} />
             Merge
@@ -177,8 +180,11 @@ export function AppShell() {
             Replace
           </label>
         </div>
+        <div className="mt-3 flex items-center gap-2">
+        <InfoTip {...fieldNote('import.file')} />
         <input
-          className="mt-3 block w-full text-sm"
+          className="block w-full text-sm"
+          aria-label="Backup file"
           type="file"
           accept="application/json,.json,.zip,application/zip"
           onChange={async (event) => {
@@ -190,6 +196,7 @@ export function AppShell() {
             else setImporter(false)
           }}
         />
+        </div>
         {importError ? <p className="mt-2 text-sm text-fail">{importError}</p> : null}
       </Modal>
     </div>

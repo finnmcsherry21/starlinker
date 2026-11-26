@@ -55,6 +55,8 @@ export type CpkStudy = {
   csv: string
   stackId: string
   minimumCpk: number
+  /** Absent means the target is used when it is filled in. */
+  evaluateTarget?: boolean
 }
 
 export type FaiRow = {
@@ -487,6 +489,7 @@ function asCpk(value: unknown): CpkStudy | null {
     csv: text(value.csv, 20000),
     stackId: text(value.stackId, 80),
     minimumCpk: typeof value.minimumCpk === 'number' && Number.isFinite(value.minimumCpk) ? value.minimumCpk : 1.33,
+    evaluateTarget: value.evaluateTarget === false ? false : undefined,
   }
 }
 

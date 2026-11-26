@@ -1,11 +1,23 @@
 import { useMemo, useState } from 'react'
 import { Empty, Page } from '@/components/Page'
 import { Callout, SafetyBadge } from '@/components/Readout'
-import { Input } from '@/components/ui'
+import { CellSelect, TextField } from '@/components/UnitField'
+import { fieldNote } from '@/data/fieldNotes'
 import { availableForTakt, demandForTakt, qualityForOee, taktAndOee } from '@/lib/oee'
 import type { TaktRecord } from '@/lib/storage'
 import { parseLooseNumber } from '@/lib/validate'
 import { useApp } from '@/state/useApp'
+
+const TAKT_NOTE: Record<keyof Omit<TaktRecord, 'projectId'>, string> = {
+  availableMinutes: 'takt.available',
+  demand: 'takt.demand',
+  plannedMinutes: 'takt.planned',
+  runMinutes: 'takt.run',
+  idealSeconds: 'takt.ideal',
+  measuredSeconds: 'takt.measured',
+  totalCount: 'takt.total',
+  goodCount: 'takt.good',
+}
 
 const FIELDS: { key: keyof Omit<TaktRecord, 'projectId'>; label: string; hint: string }[] = [
   { key: 'availableMinutes', label: 'Available minutes', hint: 'Time the line can actually make parts.' },
@@ -70,30 +82,20 @@ export function TaktTab() {
       actions={<button type="button" className="text-sm text-accent-2 underline-offset-2 hover:underline" onClick={() => save({ projectId: activeProjectId, ...EXAMPLE })}>Load example</button>}
     >
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="text-sm">Solve for
-          <select className="mt-1 w-full rounded-md border border-line bg-panel px-2 py-2" aria-label="Solve for" value={solve} onChange={(event) => setSolve(event.target.value)}>
+        <CellSelect info={fieldNote('takt.solve')} label="Solve for" value={solve} onChange={(event) => setSolve(event.target.value)}>
             <option value="takt">Takt and OEE</option>
             <option value="demand">Demand, from a target takt</option>
             <option value="available">Available minutes, from a target takt</option>
             <option value="quality">Quality, from a target OEE</option>
-          </select>
-        </label>
+        </CellSelect>
         {solve === 'demand' || solve === 'available' ? (
-          <label className="text-sm">Target takt, seconds
-            <Input className="mt-1" aria-label="Target takt" value={targetTakt} onChange={(event) => setTargetTakt(event.target.value)} />
-          </label>
+          <TextField label="Target takt, seconds" info={fieldNote('takt.target')} value={targetTakt} onChange={setTargetTakt} />
         ) : null}
         {solve === 'quality' ? (
-          <label className="text-sm">Target OEE
-            <Input className="mt-1" aria-label="Target OEE" value={targetOee} onChange={(event) => setTargetOee(event.target.value)} />
-          </label>
+          <TextField label="Target OEE" info={fieldNote('takt.oee')} value={targetOee} onChange={setTargetOee} />
         ) : null}
         {FIELDS.map((field) => (
-          <label key={field.key} className="text-sm">
-            {field.label}
-            <Input className="mt-1" aria-describedby={`${field.key}-hint`} value={record[field.key]} onChange={(event) => save({ ...record, [field.key]: event.target.value })} />
-            <span id={`${field.key}-hint`} className="mt-1 block text-xs text-muted">{field.hint}</span>
-          </label>
+          <TextField key={field.key} label={field.label} info={fieldNote(TAKT_NOTE[field.key])} hint={field.hint} value={record[field.key]} onChange={(value) => save({ ...record, [field.key]: value })} />
         ))}
       </div>
       {result.error ? <Callout tone="warn">{result.error}</Callout> : result.value ? (

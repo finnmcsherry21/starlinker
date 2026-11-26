@@ -1,3 +1,4 @@
+import { fieldNote } from '@/data/fieldNotes'
 import { useMemo } from 'react'
 import { CalculatorShell } from '@/components/CalculatorShell'
 import { Button } from '@/components/ui'
@@ -152,36 +153,36 @@ export function ShaftCalc() {
         <Button variant="secondary" size="sm" onClick={() => replace({ ...SHAFT, ...values, enduranceSource: 'marin', solve: 'diameter', criterion: 'goodman', marinLoad: 'combined', temperatureC: '20', kMisc: '1', momentAlt: '200 N m', momentMean: '0 N m', torqueAlt: '0 N m', torqueMean: '300 N m', ultimate: '630 MPa', yield: '530 MPa', surface: 'machined', reliability: '99', kf: '2.7', kfs: '2.2', target: '2', diameter: '40 mm' })}>Shigley 1045</Button>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
-        <SelectField label="Endurance" value={values.enduranceSource ?? 'marin'} onChange={(value) => set('enduranceSource', value)}>
+        <SelectField info={fieldNote("elementcalcs.0")} label="Endurance" value={values.enduranceSource ?? 'marin'} onChange={(value) => set('enduranceSource', value)}>
           <option value="marin">Marin factors from Sut</option>
           <option value="entered">Entered Se, preliminary DE-Goodman</option>
         </SelectField>
-        <SelectField label="Solve for" value={values.solve} onChange={(value) => set('solve', value)}>
+        <SelectField info={fieldNote("elementcalcs.1")} label="Solve for" value={values.solve} onChange={(value) => set('solve', value)}>
           <option value="check">Factor at this diameter</option>
           <option value="diameter">Diameter for the target</option>
         </SelectField>
-        <SelectField label="Criterion" value={values.criterion} onChange={(value) => set('criterion', value)}>
+        <SelectField info={fieldNote("elementcalcs.2")} label="Criterion" value={values.criterion} onChange={(value) => set('criterion', value)}>
           <option value="goodman">DE-Goodman</option>
           <option value="gerber">Gerber</option>
           <option value="asme">ASME-elliptic</option>
         </SelectField>
-        <UnitField label="Diameter" dimension="length" value={values.diameter} onChange={(value) => set('diameter', value)} />
-        <UnitField label="Target factor" dimension="dimensionless" value={values.target} onChange={(value) => set('target', value)} />
-        <UnitField label="Alternating moment" dimension="torque" value={values.momentAlt} onChange={(value) => set('momentAlt', value)} />
-        <UnitField label="Midrange moment" dimension="torque" value={values.momentMean} onChange={(value) => set('momentMean', value)} />
-        <UnitField label="Alternating torque" dimension="torque" value={values.torqueAlt} onChange={(value) => set('torqueAlt', value)} />
-        <UnitField label="Midrange torque" dimension="torque" value={values.torqueMean} onChange={(value) => set('torqueMean', value)} />
-        {(values.enduranceSource ?? 'marin') === 'entered' ? <UnitField label="Endurance Se" dimension="pressure" value={values.se ?? '210 MPa'} onChange={(value) => set('se', value)} /> : null}
-        <UnitField label="Ultimate" dimension="pressure" value={values.ultimate} onChange={(value) => set('ultimate', value)} />
-        <UnitField label="Yield" dimension="pressure" value={values.yield} onChange={(value) => set('yield', value)} />
-        <SelectField label="Surface" value={values.surface} onChange={(value) => set('surface', value)}>
+        <UnitField info={fieldNote("elementcalcs.3")} label="Diameter" dimension="length" value={values.diameter} onChange={(value) => set('diameter', value)} />
+        <UnitField info={fieldNote("elementcalcs.4")} label="Target factor" dimension="dimensionless" value={values.target} onChange={(value) => set('target', value)} />
+        <UnitField info={fieldNote("elementcalcs.5")} label="Alternating moment" dimension="torque" value={values.momentAlt} onChange={(value) => set('momentAlt', value)} />
+        <UnitField info={fieldNote("elementcalcs.6")} label="Midrange moment" dimension="torque" value={values.momentMean} onChange={(value) => set('momentMean', value)} />
+        <UnitField info={fieldNote("elementcalcs.7")} label="Alternating torque" dimension="torque" value={values.torqueAlt} onChange={(value) => set('torqueAlt', value)} />
+        <UnitField info={fieldNote("elementcalcs.8")} label="Midrange torque" dimension="torque" value={values.torqueMean} onChange={(value) => set('torqueMean', value)} />
+        {(values.enduranceSource ?? 'marin') === 'entered' ? <UnitField info={fieldNote("elementcalcs.9")} label="Endurance Se" dimension="pressure" value={values.se ?? '210 MPa'} onChange={(value) => set('se', value)} /> : null}
+        <UnitField info={fieldNote("elementcalcs.10")} label="Ultimate" dimension="pressure" value={values.ultimate} onChange={(value) => set('ultimate', value)} />
+        <UnitField info={fieldNote("elementcalcs.11")} label="Yield" dimension="pressure" value={values.yield} onChange={(value) => set('yield', value)} />
+        <SelectField info={fieldNote("elementcalcs.12")} label="Surface" value={values.surface} onChange={(value) => set('surface', value)}>
           <option value="ground">Ground</option>
           <option value="machined">Machined</option>
           <option value="cold-drawn">Cold-drawn</option>
           <option value="hot-rolled">Hot-rolled</option>
           <option value="as-forged">As-forged</option>
         </SelectField>
-        <SelectField label="Reliability" value={values.reliability} onChange={(value) => set('reliability', value)}>
+        <SelectField info={fieldNote("elementcalcs.13")} label="Reliability" value={values.reliability} onChange={(value) => set('reliability', value)}>
           <option value="50">50%</option>
           <option value="90">90%</option>
           <option value="95">95%</option>
@@ -191,21 +192,21 @@ export function ShaftCalc() {
         </SelectField>
         {(values.enduranceSource ?? 'marin') === 'marin' ? (
           <>
-            <SelectField label="Load factor kc" value={values.marinLoad ?? 'combined'} onChange={(value) => set('marinLoad', value)}>
+            <SelectField info={fieldNote("elementcalcs.14")} label="Load factor kc" value={values.marinLoad ?? 'combined'} onChange={(value) => set('marinLoad', value)}>
               <option value="combined">Combined bending and torsion, kc = 1</option>
               <option value="bending">Bending, kc = 1</option>
               <option value="axial">Axial, kc = 0.85 and kb = 1</option>
               <option value="torsion">Torsion, kc = 0.59</option>
             </SelectField>
-            <UnitField label="Temperature, °C" dimension="dimensionless" value={values.temperatureC ?? '20'} onChange={(value) => set('temperatureC', value)} hint="Room temperature keeps kd at 1. The Shigley polynomial is in °F." />
-            <UnitField label="Miscellaneous kf" dimension="dimensionless" value={values.kMisc ?? '1'} onChange={(value) => set('kMisc', value)} minimum={0} hint="Marin miscellaneous factor. 1 unless corrosion or plating is known." />
+            <UnitField info={fieldNote("elementcalcs.15")} label="Temperature, °C" dimension="dimensionless" value={values.temperatureC ?? '20'} onChange={(value) => set('temperatureC', value)} hint="Room temperature keeps kd at 1. The Shigley polynomial is in °F." />
+            <UnitField info={fieldNote("elementcalcs.16")} label="Miscellaneous kf" dimension="dimensionless" value={values.kMisc ?? '1'} onChange={(value) => set('kMisc', value)} minimum={0} hint="Marin miscellaneous factor. 1 unless corrosion or plating is known." />
           </>
         ) : null}
-        <UnitField label="Kf" dimension="dimensionless" value={values.kf} onChange={(value) => set('kf', value)} />
-        <UnitField label="Kfs" dimension="dimensionless" value={values.kfs} onChange={(value) => set('kfs', value)} />
-        <UnitField label="Key width" dimension="length" value={values.keyWidth} onChange={(value) => set('keyWidth', value)} />
-        <UnitField label="Key height" dimension="length" value={values.keyHeight} onChange={(value) => set('keyHeight', value)} />
-        <UnitField label="Key length" dimension="length" value={values.keyLength} onChange={(value) => set('keyLength', value)} />
+        <UnitField info={fieldNote("elementcalcs.17")} label="Kf" dimension="dimensionless" value={values.kf} onChange={(value) => set('kf', value)} />
+        <UnitField info={fieldNote("elementcalcs.18")} label="Kfs" dimension="dimensionless" value={values.kfs} onChange={(value) => set('kfs', value)} />
+        <UnitField info={fieldNote("elementcalcs.19")} label="Key width" dimension="length" value={values.keyWidth} onChange={(value) => set('keyWidth', value)} />
+        <UnitField info={fieldNote("elementcalcs.20")} label="Key height" dimension="length" value={values.keyHeight} onChange={(value) => set('keyHeight', value)} />
+        <UnitField info={fieldNote("elementcalcs.21")} label="Key length" dimension="length" value={values.keyLength} onChange={(value) => set('keyLength', value)} />
       </div>
     </CalculatorShell>
   )
@@ -276,7 +277,7 @@ export function KtCalc() {
       }
     >
       <div className="grid gap-3 sm:grid-cols-2">
-        <SelectField label="Geometry" value={values.geometry} onChange={(value) => set('geometry', value)}>
+        <SelectField info={fieldNote("elementcalcs.22")} label="Geometry" value={values.geometry} onChange={(value) => set('geometry', value)}>
           <option value="hole">Round hole in a plate</option>
           <option value="ellipse">Elliptical hole</option>
           <option value="shoulder-bending">Shaft shoulder, bending</option>
@@ -285,15 +286,15 @@ export function KtCalc() {
           <option value="key-end">End-milled keyseat, bending</option>
           <option value="key-sled">Sled-runner keyseat, bending</option>
         </SelectField>
-        <UnitField label="Major D" dimension="length" value={values.major} onChange={(value) => set('major', value)} />
-        <UnitField label="Minor d" dimension="length" value={values.minor} onChange={(value) => set('minor', value)} />
-        <UnitField label="Fillet or groove radius" dimension="length" value={values.radius} onChange={(value) => set('radius', value)} />
-        <UnitField label="Plate width" dimension="length" value={values.width} onChange={(value) => set('width', value)} />
-        <UnitField label="Hole diameter" dimension="length" value={values.hole} onChange={(value) => set('hole', value)} />
-        <UnitField label="Ellipse across the load" dimension="length" value={values.across} onChange={(value) => set('across', value)} />
-        <UnitField label="Ellipse along the load" dimension="length" value={values.along} onChange={(value) => set('along', value)} />
-        <UnitField label="Ultimate, for Kf" dimension="pressure" value={values.ultimate} onChange={(value) => set('ultimate', value)} />
-        <UnitField label="Kf limit" dimension="dimensionless" value={values.limit} onChange={(value) => set('limit', value)} />
+        <UnitField info={fieldNote("elementcalcs.23")} label="Major D" dimension="length" value={values.major} onChange={(value) => set('major', value)} />
+        <UnitField info={fieldNote("elementcalcs.24")} label="Minor d" dimension="length" value={values.minor} onChange={(value) => set('minor', value)} />
+        <UnitField info={fieldNote("elementcalcs.25")} label="Fillet or groove radius" dimension="length" value={values.radius} onChange={(value) => set('radius', value)} />
+        <UnitField info={fieldNote("elementcalcs.26")} label="Plate width" dimension="length" value={values.width} onChange={(value) => set('width', value)} />
+        <UnitField info={fieldNote("elementcalcs.27")} label="Hole diameter" dimension="length" value={values.hole} onChange={(value) => set('hole', value)} />
+        <UnitField info={fieldNote("elementcalcs.28")} label="Ellipse across the load" dimension="length" value={values.across} onChange={(value) => set('across', value)} />
+        <UnitField info={fieldNote("elementcalcs.29")} label="Ellipse along the load" dimension="length" value={values.along} onChange={(value) => set('along', value)} />
+        <UnitField info={fieldNote("elementcalcs.30")} label="Ultimate, for Kf" dimension="pressure" value={values.ultimate} onChange={(value) => set('ultimate', value)} />
+        <UnitField info={fieldNote("elementcalcs.31")} label="Kf limit" dimension="dimensionless" value={values.limit} onChange={(value) => set('limit', value)} />
       </div>
     </CalculatorShell>
   )
@@ -404,30 +405,30 @@ export function WeldCalc() {
       }
     >
       <div className="grid gap-3 sm:grid-cols-2">
-        <SelectField label="Solve for" value={values.solve ?? 'forward'} onChange={(value) => set('solve', value)}>
+        <SelectField info={fieldNote("elementcalcs.32")} label="Solve for" value={values.solve ?? 'forward'} onChange={(value) => set('solve', value)}>
           <option value="forward">Shear, from the load and the leg</option>
           <option value="leg">Leg size, from the allowable shear</option>
           <option value="force">Force, from the allowable shear</option>
         </SelectField>
-        <SelectField label="Weld model" value={values.mode} onChange={(value) => set('mode', value)}>
+        <SelectField info={fieldNote("elementcalcs.33")} label="Weld model" value={values.mode} onChange={(value) => set('mode', value)}>
           <option value="fillet">Single fillet line</option>
           <option value="bracket">Two vertical welds</option>
         </SelectField>
-        <UnitField label="Force" dimension="force" value={values.force} onChange={(value) => set('force', value)} />
-        <UnitField label="Leg size" dimension="length" value={values.leg} onChange={(value) => set('leg', value)} />
-        <UnitField label="Weld length" dimension="length" value={values.length} onChange={(value) => set('length', value)} />
-        <UnitField label="Spacing" dimension="length" value={values.spacing} onChange={(value) => set('spacing', value)} />
-        <UnitField label="Eccentricity" dimension="length" value={values.eccentricity} onChange={(value) => set('eccentricity', value)} />
-        <UnitField label="Weld shear allowable" dimension="pressure" value={values.allowable} onChange={(value) => set('allowable', value)} />
-        <UnitField label="Bond width" dimension="length" value={values.width} onChange={(value) => set('width', value)} />
-        <UnitField label="Overlap" dimension="length" value={values.overlap} onChange={(value) => set('overlap', value)} />
-        <UnitField label="Adhesive shear allowable" dimension="pressure" value={values.adhesiveAllow} onChange={(value) => set('adhesiveAllow', value)} />
-        <SelectField label="Electrode" value={values.electrode ?? 'E70'} onChange={(value) => set('electrode', value)}>
+        <UnitField info={fieldNote("elementcalcs.34")} label="Force" dimension="force" value={values.force} onChange={(value) => set('force', value)} />
+        <UnitField info={fieldNote("elementcalcs.35")} label="Leg size" dimension="length" value={values.leg} onChange={(value) => set('leg', value)} />
+        <UnitField info={fieldNote("elementcalcs.36")} label="Weld length" dimension="length" value={values.length} onChange={(value) => set('length', value)} />
+        <UnitField info={fieldNote("elementcalcs.37")} label="Spacing" dimension="length" value={values.spacing} onChange={(value) => set('spacing', value)} />
+        <UnitField info={fieldNote("elementcalcs.38")} label="Eccentricity" dimension="length" value={values.eccentricity} onChange={(value) => set('eccentricity', value)} />
+        <UnitField info={fieldNote("elementcalcs.39")} label="Weld shear allowable" dimension="pressure" value={values.allowable} onChange={(value) => set('allowable', value)} />
+        <UnitField info={fieldNote("elementcalcs.40")} label="Bond width" dimension="length" value={values.width} onChange={(value) => set('width', value)} />
+        <UnitField info={fieldNote("elementcalcs.41")} label="Overlap" dimension="length" value={values.overlap} onChange={(value) => set('overlap', value)} />
+        <UnitField info={fieldNote("elementcalcs.42")} label="Adhesive shear allowable" dimension="pressure" value={values.adhesiveAllow} onChange={(value) => set('adhesiveAllow', value)} />
+        <SelectField info={fieldNote("elementcalcs.43")} label="Electrode" value={values.electrode ?? 'E70'} onChange={(value) => set('electrode', value)}>
           <option value="E60">E60xx</option>
           <option value="E70">E70xx</option>
         </SelectField>
-        <UnitField label="Groove thickness" dimension="length" value={values.thickness ?? '8 mm'} onChange={(value) => set('thickness', value)} />
-        <UnitField label="Weld endurance" dimension="pressure" value={values.endurance ?? '65.4 MPa'} onChange={(value) => set('endurance', value)} hint="Table 9-5 divides this by Kfs = 2.7." />
+        <UnitField info={fieldNote("elementcalcs.44")} label="Groove thickness" dimension="length" value={values.thickness ?? '8 mm'} onChange={(value) => set('thickness', value)} />
+        <UnitField info={fieldNote("elementcalcs.45")} label="Weld endurance" dimension="pressure" value={values.endurance ?? '65.4 MPa'} onChange={(value) => set('endurance', value)} hint="Table 9-5 divides this by Kfs = 2.7." />
       </div>
     </CalculatorShell>
   )
@@ -515,14 +516,14 @@ export function PatternCalc() {
       }
     >
       <div className="grid gap-3 sm:grid-cols-2">
-        <UnitField label="Spacing X" dimension="length" value={values.spacingX} onChange={(value) => set('spacingX', value)} />
-        <UnitField label="Spacing Y" dimension="length" value={values.spacingY} onChange={(value) => set('spacingY', value)} />
-        <UnitField label="Force X" dimension="force" value={values.forceX} onChange={(value) => set('forceX', value)} />
-        <UnitField label="Force Y" dimension="force" value={values.forceY} onChange={(value) => set('forceY', value)} />
-        <UnitField label="Moment" dimension="torque" value={values.moment} onChange={(value) => set('moment', value)} />
-        <UnitField label="Allowable bolt force" dimension="force" value={values.allowable} onChange={(value) => set('allowable', value)} />
-        <UnitField label="Thread nominal" dimension="length" value={values.nominal} onChange={(value) => set('nominal', value)} />
-        <UnitField label="Pitch" dimension="length" value={values.pitch} onChange={(value) => set('pitch', value)} />
+        <UnitField info={fieldNote("elementcalcs.46")} label="Spacing X" dimension="length" value={values.spacingX} onChange={(value) => set('spacingX', value)} />
+        <UnitField info={fieldNote("elementcalcs.47")} label="Spacing Y" dimension="length" value={values.spacingY} onChange={(value) => set('spacingY', value)} />
+        <UnitField info={fieldNote("elementcalcs.48")} label="Force X" dimension="force" value={values.forceX} onChange={(value) => set('forceX', value)} />
+        <UnitField info={fieldNote("elementcalcs.49")} label="Force Y" dimension="force" value={values.forceY} onChange={(value) => set('forceY', value)} />
+        <UnitField info={fieldNote("elementcalcs.50")} label="Moment" dimension="torque" value={values.moment} onChange={(value) => set('moment', value)} />
+        <UnitField info={fieldNote("elementcalcs.51")} label="Allowable bolt force" dimension="force" value={values.allowable} onChange={(value) => set('allowable', value)} />
+        <UnitField info={fieldNote("elementcalcs.52")} label="Thread nominal" dimension="length" value={values.nominal} onChange={(value) => set('nominal', value)} />
+        <UnitField info={fieldNote("elementcalcs.53")} label="Pitch" dimension="length" value={values.pitch} onChange={(value) => set('pitch', value)} />
       </div>
     </CalculatorShell>
   )

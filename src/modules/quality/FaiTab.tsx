@@ -1,5 +1,7 @@
 import { Empty, Page } from '@/components/Page'
-import { Button, Input } from '@/components/ui'
+import { CellInput, CellSelect } from '@/components/UnitField'
+import { Button } from '@/components/ui'
+import { fieldNote } from '@/data/fieldNotes'
 import type { FaiRow } from '@/lib/storage'
 import { useApp } from '@/state/useApp'
 
@@ -21,16 +23,16 @@ export function FaiTab() {
         <div className="space-y-3">
           {rows.map((row) => (
             <article key={row.id} className="grid gap-2 rounded-lg border border-line bg-panel p-3 sm:grid-cols-5">
-              <Input aria-label="Characteristic" placeholder="Characteristic" value={row.characteristic} onChange={(event) => save(patch(rows, row.id, { characteristic: event.target.value }))} />
-              <Input aria-label="Spec" placeholder="Spec" value={row.spec} onChange={(event) => save(patch(rows, row.id, { spec: event.target.value }))} />
-              <Input aria-label="Actual" placeholder="Actual" value={row.actual} onChange={(event) => save(patch(rows, row.id, { actual: event.target.value }))} />
-              <Input aria-label="Gauge" placeholder="Gauge" value={row.gauge} onChange={(event) => save(patch(rows, row.id, { gauge: event.target.value }))} />
+              <CellInput info={fieldNote('fai.characteristic')} label="Characteristic" placeholder="Characteristic" value={row.characteristic} onChange={(event) => save(patch(rows, row.id, { characteristic: event.target.value }))} />
+              <CellInput info={fieldNote('fai.spec')} label="Spec" placeholder="Spec" value={row.spec} onChange={(event) => save(patch(rows, row.id, { spec: event.target.value }))} />
+              <CellInput info={fieldNote('fai.actual')} label="Actual" placeholder="Actual" value={row.actual} onChange={(event) => save(patch(rows, row.id, { actual: event.target.value }))} />
+              <CellInput info={fieldNote('fai.gauge')} label="Gauge" placeholder="Gauge" value={row.gauge} onChange={(event) => save(patch(rows, row.id, { gauge: event.target.value }))} />
               <div className="flex gap-2">
-                <select aria-label="Result" className="h-9 flex-1 rounded-md border border-line bg-panel px-2" value={row.result} onChange={(event) => save(patch(rows, row.id, { result: event.target.value as FaiRow['result'] }))}>
+                <CellSelect info={fieldNote('fai.result')} label="Result" value={row.result} onChange={(event) => save(patch(rows, row.id, { result: event.target.value as FaiRow['result'] }))}>
                   <option value="open">Open</option>
                   <option value="pass">Pass</option>
                   <option value="fail">Fail</option>
-                </select>
+                </CellSelect>
                 <button type="button" className="text-xs text-fail" onClick={() => save(rows.filter((entry) => entry.id !== row.id))}>Remove</button>
               </div>
             </article>

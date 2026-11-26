@@ -1,5 +1,7 @@
 import { useState } from 'react'
-import { Button, Input } from '@/components/ui'
+import { TextField } from '@/components/UnitField'
+import { Button } from '@/components/ui'
+import { fieldNote } from '@/data/fieldNotes'
 import { fastenerError, materialError, withoutId, type CustomFastener, type CustomMaterial } from '@/lib/customLibrary'
 import { useApp } from '@/state/useApp'
 
@@ -41,13 +43,13 @@ export function CustomLibrary() {
       <Editor
         title="Fastener"
         fields={[
-          ['name', 'Name', fastener.name],
-          ['nominal', 'Nominal', fastener.nominal],
-          ['pitch', 'Pitch', fastener.pitch],
-          ['tensileArea', 'Tensile area', fastener.tensileArea],
-          ['proof', 'Proof', fastener.proof],
-          ['yield', 'Yield', fastener.yield],
-          ['ultimate', 'Ultimate', fastener.ultimate],
+          ['name', 'Name', fastener.name, 'custom.fastenerName'],
+          ['nominal', 'Nominal', fastener.nominal, 'custom.nominal'],
+          ['pitch', 'Pitch', fastener.pitch, 'custom.pitch'],
+          ['tensileArea', 'Tensile area', fastener.tensileArea, 'custom.area'],
+          ['proof', 'Proof', fastener.proof, 'custom.proof'],
+          ['yield', 'Yield', fastener.yield, 'custom.fy'],
+          ['ultimate', 'Ultimate', fastener.ultimate, 'custom.fu'],
         ]}
         onChange={(key, value) => setFastener((current) => ({ ...current, [key]: value }))}
         error={fastener.name.trim() ? fastenerMessage : null}
@@ -75,12 +77,12 @@ export function CustomLibrary() {
       <Editor
         title="Material"
         fields={[
-          ['name', 'Name', material.name],
-          ['modulus', 'Modulus', material.modulus],
-          ['expansion', 'Expansion', material.expansion],
-          ['yield', 'Yield', material.yield],
-          ['ultimate', 'Ultimate', material.ultimate],
-          ['density', 'Density', material.density],
+          ['name', 'Name', material.name, 'custom.materialName'],
+          ['modulus', 'Modulus', material.modulus, 'custom.modulus'],
+          ['expansion', 'Expansion', material.expansion, 'custom.expansion'],
+          ['yield', 'Yield', material.yield, 'custom.yield'],
+          ['ultimate', 'Ultimate', material.ultimate, 'custom.ultimate'],
+          ['density', 'Density', material.density, 'custom.density'],
         ]}
         onChange={(key, value) => setMaterial((current) => ({ ...current, [key]: value }))}
         error={materialMessage}
@@ -117,7 +119,7 @@ function Editor({
   onSave,
 }: {
   title: string
-  fields: [string, string, string][]
+  fields: [string, string, string, string][]
   onChange: (key: string, value: string) => void
   error: string | null
   onSave: () => void
@@ -126,10 +128,8 @@ function Editor({
     <div>
       <h3 className="text-sm font-medium">{title}</h3>
       <div className="mt-2 grid gap-2 sm:grid-cols-2">
-        {fields.map(([key, label, value]) => (
-          <label key={key} className="text-xs text-muted">{label}
-            <Input className="mt-1" aria-label={`${title} ${label}`} value={value} onChange={(event) => onChange(key, event.target.value)} />
-          </label>
+        {fields.map(([key, label, value, note]) => (
+          <TextField key={key} label={label} info={fieldNote(note)} value={value} onChange={(next) => onChange(key, next)} />
         ))}
       </div>
       {error ? <p className="mt-1 text-xs text-fail">{error}</p> : null}

@@ -1,3 +1,4 @@
+import type { InfoTipContent } from '@/components/InfoTip'
 import { FAMILY_LABEL, MATERIALS, materialById, type MaterialFamily } from '@/data/materials'
 import { SelectField } from '@/components/UnitField'
 import { useApp } from '@/state/useApp'
@@ -9,12 +10,14 @@ export function MaterialField({
   value,
   onChange,
   syncGlobal = true,
+  info,
 }: {
   label?: string
   value: string
   onChange: (id: string) => void
   /** Keep the bench-wide material in step. Off for a joint with several layers. */
   syncGlobal?: boolean
+  info: InfoTipContent
 }) {
   const { materialId, setMaterialId } = useApp()
   const material = materialById(value)
@@ -22,6 +25,7 @@ export function MaterialField({
     <div>
       <SelectField
         label={label}
+        info={info}
         value={value}
         onChange={(id) => {
           onChange(id)

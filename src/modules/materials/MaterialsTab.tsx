@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react'
 import { CustomLibrary } from '@/components/CustomLibrary'
-import { Button, Input } from '@/components/ui'
+import { CheckField, TextField } from '@/components/UnitField'
+import { Button } from '@/components/ui'
+import { fieldNote } from '@/data/fieldNotes'
 import {
   FAMILY_LABEL,
   MATERIALS,
@@ -92,7 +94,7 @@ export function MaterialsTab() {
         Typical published room-temperature properties for production-equipment stock. Not allowables, and not a place to paste company data. G is E/2(1+ν) unless the material is anisotropic.
       </p>
       <div className="mt-4 flex flex-col gap-3 sm:flex-row">
-        <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search 6061, PEEK, H900…" aria-label="Search materials" />
+        <TextField label="Search" info={fieldNote('materials.search')} value={query} onChange={setQuery} placeholder="Search 6061, PEEK, H900…" />
       </div>
       <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
         {FAMILIES.map((entry) => (
@@ -132,12 +134,7 @@ export function MaterialsTab() {
               return (
                 <tr key={material.id} className={`border-t border-line ${active ? 'bg-accent/10' : 'bg-panel'}`}>
                   <td className="px-3 py-2">
-                    <input
-                      type="checkbox"
-                      checked={compare.includes(material.id)}
-                      onChange={() => toggleCompare(material.id)}
-                      aria-label={`Compare ${material.name}`}
-                    />
+                    <CheckField info={fieldNote('materials.compare')} label="" checked={compare.includes(material.id)} onChange={() => toggleCompare(material.id)} />
                   </td>
                   <td className="px-3 py-2">
                     <button type="button" className="text-left" onClick={() => setSelected(material.id)}>

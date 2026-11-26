@@ -1,3 +1,4 @@
+import { fieldNote } from '@/data/fieldNotes'
 import { useMemo } from 'react'
 import { CalculatorShell } from '@/components/CalculatorShell'
 import { MaterialField } from '@/components/MaterialField'
@@ -135,22 +136,22 @@ export function StressCalc() {
         <Button variant="ghost" size="sm" onClick={() => replace(EXAMPLE)}>Reset example</Button>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
-        <SelectField label="Solve for" value={values.solve ?? 'forward'} onChange={(value) => set('solve', value)}>
+        <SelectField info={fieldNote("stresscalc.0")} label="Solve for" value={values.solve ?? 'forward'} onChange={(value) => set('solve', value)}>
           <option value="forward">Stress, from the loads</option>
           <option value="axial">Axial force, from a target von Mises</option>
           <option value="moment">Moment about x, from a target von Mises</option>
         </SelectField>
         {(values.solve ?? 'forward') !== 'forward' ? (
-          <UnitField label="Target von Mises" dimension="pressure" value={values.targetStress ?? '100 MPa'} onChange={(value) => set('targetStress', value)} />
+          <UnitField info={fieldNote("stresscalc.1")} label="Target von Mises" dimension="pressure" value={values.targetStress ?? '100 MPa'} onChange={(value) => set('targetStress', value)} />
         ) : null}
-        <UnitField label="Axial force" symbol="P" dimension="force" value={values.axial} onChange={(value) => set('axial', value)} hint="Tension positive. The starting guess when solving for the force." />
-        <UnitField label="Moment about x" symbol="Mx" dimension="torque" value={values.momentX} onChange={(value) => set('momentX', value)} />
-        <UnitField label="Moment about y" symbol="My" dimension="torque" value={values.momentY} onChange={(value) => set('momentY', value)} />
-        <UnitField label="Torque" symbol="T" dimension="torque" value={values.torque} onChange={(value) => set('torque', value)} />
-        <UnitField label="Transverse shear" symbol="V" dimension="force" value={values.shear} onChange={(value) => set('shear', value)} />
-        <UnitField label="Safety factor target" dimension="dimensionless" value={values.sf} onChange={(value) => set('sf', value)} />
+        <UnitField info={fieldNote("stresscalc.2")} label="Axial force" symbol="P" dimension="force" value={values.axial} onChange={(value) => set('axial', value)} hint="Tension positive. The starting guess when solving for the force." />
+        <UnitField info={fieldNote("stresscalc.3")} label="Moment about x" symbol="Mx" dimension="torque" value={values.momentX} onChange={(value) => set('momentX', value)} />
+        <UnitField info={fieldNote("stresscalc.4")} label="Moment about y" symbol="My" dimension="torque" value={values.momentY} onChange={(value) => set('momentY', value)} />
+        <UnitField info={fieldNote("stresscalc.5")} label="Torque" symbol="T" dimension="torque" value={values.torque} onChange={(value) => set('torque', value)} />
+        <UnitField info={fieldNote("stresscalc.6")} label="Transverse shear" symbol="V" dimension="force" value={values.shear} onChange={(value) => set('shear', value)} />
+        <UnitField info={fieldNote("stresscalc.7")} label="Safety factor target" dimension="dimensionless" value={values.sf} onChange={(value) => set('sf', value)} />
       </div>
-      <MaterialField value={values.materialId} onChange={(id) => set('materialId', id)} />
+      <MaterialField info={fieldNote("stresscalc.8")} value={values.materialId} onChange={(id) => set('materialId', id)} />
       <SectionEditor values={values} set={set} />
       {result.ok ? <p className="text-xs text-muted">{result.value.shearNote}</p> : null}
     </CalculatorShell>

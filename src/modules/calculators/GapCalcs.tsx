@@ -1,8 +1,9 @@
+import { fieldNote } from '@/data/fieldNotes'
 import { useMemo } from 'react'
 import { CalculatorShell } from '@/components/CalculatorShell'
 import { Callout, LimitBadge, Quantity, limitTone } from '@/components/Readout'
 import { ListField } from '@/components/ListField'
-import { UnitField } from '@/components/UnitField'
+import { CheckField, TextField, UnitField } from '@/components/UnitField'
 import { numberListError, quantityLinesError } from '@/lib/listGuard'
 import { useDraft } from '@/hooks/useDraft'
 import { GRAVITY } from '@/lib/constants'
@@ -27,9 +28,9 @@ export function MohrCalc() {
   return (
     <CalculatorShell calculatorId="mohr" kicker="Structures" title="Mohr's circle" latex="\sigma_{1,2}=\sigma_{avg}\pm R" assumptions={['Plane stress. The circle is the transform of σx, σy, and τxy.', 'Principal stresses are the two ends of the horizontal diameter.']} summary={result.ok ? `Principal ${(result.value.major / 1e6).toFixed(2)} and ${(result.value.minor / 1e6).toFixed(2)} MPa.` : ''} inputs={values} results={result.ok ? (<><MohrSketch radius={result.value.radius} /><Quantity label="Major principal" value={result.value.major} dimension="pressure" /><Quantity label="Minor principal" value={result.value.minor} dimension="pressure" /><p className="text-xs text-muted">Center {(result.value.center / 1e6).toFixed(2)} MPa · radius {(result.value.radius / 1e6).toFixed(2)} MPa</p></>) : <Callout tone="warn">{result.error}</Callout>}>
       <div className="grid gap-3 sm:grid-cols-2">
-        <UnitField label="σx" dimension="pressure" value={values.sx} onChange={(value) => set('sx', value)} />
-        <UnitField label="σy" dimension="pressure" value={values.sy} onChange={(value) => set('sy', value)} />
-        <UnitField label="τxy" dimension="pressure" value={values.shear} onChange={(value) => set('shear', value)} />
+        <UnitField info={fieldNote("gapcalcs.0")} label="σx" dimension="pressure" value={values.sx} onChange={(value) => set('sx', value)} />
+        <UnitField info={fieldNote("gapcalcs.1")} label="σy" dimension="pressure" value={values.sy} onChange={(value) => set('sy', value)} />
+        <UnitField info={fieldNote("gapcalcs.2")} label="τxy" dimension="pressure" value={values.shear} onChange={(value) => set('shear', value)} />
       </div>
     </CalculatorShell>
   )
@@ -67,11 +68,11 @@ export function FrameCalc() {
   return (
     <CalculatorShell calculatorId="frame" kicker="Structures" title="Frame, first pass" latex="\delta=PL^3/3EI" assumptions={['One Euler beam element. The root is fixed. The load is vertical at the tip.', 'A portal or a weldment with more members is the same solver; this screen is the cantilever check.', 'It is not a shell model and it ignores shear deformation.']} summary={result.ok ? `Tip ${(result.value.tip * 1000).toFixed(3)} mm.` : ''} inputs={values} results={result.ok ? (<><Quantity label="Tip deflection" value={result.value.tip} dimension="length" /><p className="text-xs text-muted">Closed form PL³/3EI is {(result.value.closed * 1000).toFixed(3)} mm. The element matches it.</p></>) : <Callout tone="warn">{result.error}</Callout>}>
       <div className="grid gap-3 sm:grid-cols-2">
-        <UnitField label="Length" dimension="length" value={values.length} onChange={(value) => set('length', value)} />
-        <UnitField label="Modulus" dimension="pressure" value={values.modulus} onChange={(value) => set('modulus', value)} />
-        <UnitField label="Inertia" dimension="secondMoment" value={values.inertia} onChange={(value) => set('inertia', value)} />
-        <UnitField label="Area" dimension="area" value={values.area} onChange={(value) => set('area', value)} />
-        <UnitField label="Tip load, up positive" dimension="force" value={values.load} onChange={(value) => set('load', value)} />
+        <UnitField info={fieldNote("gapcalcs.3")} label="Length" dimension="length" value={values.length} onChange={(value) => set('length', value)} />
+        <UnitField info={fieldNote("gapcalcs.4")} label="Modulus" dimension="pressure" value={values.modulus} onChange={(value) => set('modulus', value)} />
+        <UnitField info={fieldNote("gapcalcs.5")} label="Inertia" dimension="secondMoment" value={values.inertia} onChange={(value) => set('inertia', value)} />
+        <UnitField info={fieldNote("gapcalcs.6")} label="Area" dimension="area" value={values.area} onChange={(value) => set('area', value)} />
+        <UnitField info={fieldNote("gapcalcs.7")} label="Tip load, up positive" dimension="force" value={values.load} onChange={(value) => set('load', value)} />
       </div>
     </CalculatorShell>
   )
@@ -98,12 +99,12 @@ export function FractureCalc() {
   return (
     <CalculatorShell calculatorId="fracture" kicker="Structures" title="Crack growth" latex="K_I=1.12\sigma\sqrt{\pi a}" assumptions={['Shallow edge crack in a wide plate. The 1.12 factor is the free-edge correction.', 'Paris C and m are yours. There is no default steel.', 'The integration uses a fixed cycle step and stops at 100000 steps.']} summary={result.ok ? `${result.value.grown.cycles.toFixed(0)} cycles.` : ''} inputs={values} results={result.ok ? (<><p className="text-sm">K_I <span className="num">{(result.value.intensity / 1e6).toFixed(2)} MPa√m</span></p><p className="text-sm">Cycles to the end depth <span className="num">{result.value.grown.cycles.toExponential(3)}</span></p><LimitBadge tone="na" word="Screening" detail="A failure-analysis estimate. It is not a damage-tolerance allowable." /></>) : <Callout tone="warn">{result.error}</Callout>}>
       <div className="grid gap-3 sm:grid-cols-2">
-        <UnitField label="Stress range" dimension="pressure" value={values.stress} onChange={(value) => set('stress', value)} />
-        <UnitField label="Start depth" dimension="length" value={values.depth} onChange={(value) => set('depth', value)} />
-        <UnitField label="End depth" dimension="length" value={values.end} onChange={(value) => set('end', value)} />
-        <UnitField label="Paris C" dimension="dimensionless" value={values.coefficient} onChange={(value) => set('coefficient', value)} hint="In metre-MPa units consistent with K in MPa√m if you scale C yourself." />
-        <UnitField label="Paris m" dimension="dimensionless" value={values.exponent} onChange={(value) => set('exponent', value)} />
-        <UnitField label="Cycles per step" dimension="dimensionless" value={values.step} onChange={(value) => set('step', value)} />
+        <UnitField info={fieldNote("gapcalcs.8")} label="Stress range" dimension="pressure" value={values.stress} onChange={(value) => set('stress', value)} />
+        <UnitField info={fieldNote("gapcalcs.9")} label="Start depth" dimension="length" value={values.depth} onChange={(value) => set('depth', value)} />
+        <UnitField info={fieldNote("gapcalcs.10")} label="End depth" dimension="length" value={values.end} onChange={(value) => set('end', value)} />
+        <UnitField info={fieldNote("gapcalcs.11")} label="Paris C" dimension="dimensionless" value={values.coefficient} onChange={(value) => set('coefficient', value)} hint="In metre-MPa units consistent with K in MPa√m if you scale C yourself." />
+        <UnitField info={fieldNote("gapcalcs.12")} label="Paris m" dimension="dimensionless" value={values.exponent} onChange={(value) => set('exponent', value)} />
+        <UnitField info={fieldNote("gapcalcs.13")} label="Cycles per step" dimension="dimensionless" value={values.step} onChange={(value) => set('step', value)} />
       </div>
     </CalculatorShell>
   )
@@ -123,16 +124,16 @@ export function WorksheetCalc() {
   return (
     <CalculatorShell calculatorId="worksheets" kicker="Motion" title="Mechanism worksheets" latex="T=mgL+I\alpha" assumptions={['The arm is a uniform rod, horizontal, so gravity takes the full length.', 'The index move is triangular: peak acceleration is 4θ/t².', 'Air versus electric compares two energies you enter. It is not a compressor or a drive quote.', 'The motor calculator still does RMS torque for a screw, belt, or rotary axis.']} summary={result.ok ? `Arm ${(result.value.arm.torque).toFixed(2)} N·m. Prefer ${result.value.choice}.` : ''} inputs={values} results={result.ok ? (<><Quantity label="Arm torque" value={result.value.arm.torque} dimension="torque" /><Quantity label="Index torque" value={result.value.index.torque} dimension="torque" /><Quantity label="Turntable torque" value={result.value.table} dimension="torque" /><LimitBadge tone={result.value.choice === 'tie' ? 'na' : 'pass'} word={result.value.choice === 'air' ? 'Air' : result.value.choice === 'electric' ? 'Electric' : 'Tie'} detail="Lower of the two energies you entered. Change the joules, not a hidden rate." /></>) : <Callout tone="warn">{result.error}</Callout>}>
       <div className="grid gap-3 sm:grid-cols-2">
-        <UnitField label="Mass" dimension="mass" value={values.mass} onChange={(value) => set('mass', value)} />
-        <UnitField label="Arm length" dimension="length" value={values.length} onChange={(value) => set('length', value)} />
-        <UnitField label="Arm angular acceleration" dimension="dimensionless" value={values.alpha} onChange={(value) => set('alpha', value)} hint="rad/s². Dimensionless here because the unit is named." />
-        <UnitField label="Spin inertia" dimension="massMoment" value={values.inertia} onChange={(value) => set('inertia', value)} />
-        <UnitField label="Index angle" dimension="angle" value={values.angle} onChange={(value) => set('angle', value)} />
-        <UnitField label="Index time" dimension="time" value={values.time} onChange={(value) => set('time', value)} />
-        <UnitField label="Turntable radius" dimension="length" value={values.radius} onChange={(value) => set('radius', value)} />
-        <UnitField label="Turntable friction" dimension="dimensionless" value={values.friction} onChange={(value) => set('friction', value)} />
-        <UnitField label="Pneumatic energy per cycle" dimension="dimensionless" value={values.air} onChange={(value) => set('air', value)} hint="Joules." />
-        <UnitField label="Electric energy per cycle" dimension="dimensionless" value={values.electric} onChange={(value) => set('electric', value)} hint="Joules." />
+        <UnitField info={fieldNote("gapcalcs.14")} label="Mass" dimension="mass" value={values.mass} onChange={(value) => set('mass', value)} />
+        <UnitField info={fieldNote("gapcalcs.15")} label="Arm length" dimension="length" value={values.length} onChange={(value) => set('length', value)} />
+        <UnitField info={fieldNote("gapcalcs.16")} label="Arm angular acceleration" dimension="dimensionless" value={values.alpha} onChange={(value) => set('alpha', value)} hint="rad/s². Dimensionless here because the unit is named." />
+        <UnitField info={fieldNote("gapcalcs.17")} label="Spin inertia" dimension="massMoment" value={values.inertia} onChange={(value) => set('inertia', value)} />
+        <UnitField info={fieldNote("gapcalcs.18")} label="Index angle" dimension="angle" value={values.angle} onChange={(value) => set('angle', value)} />
+        <UnitField info={fieldNote("gapcalcs.19")} label="Index time" dimension="time" value={values.time} onChange={(value) => set('time', value)} />
+        <UnitField info={fieldNote("gapcalcs.20")} label="Turntable radius" dimension="length" value={values.radius} onChange={(value) => set('radius', value)} />
+        <UnitField info={fieldNote("gapcalcs.21")} label="Turntable friction" dimension="dimensionless" value={values.friction} onChange={(value) => set('friction', value)} />
+        <UnitField info={fieldNote("gapcalcs.22")} label="Pneumatic energy per cycle" dimension="dimensionless" value={values.air} onChange={(value) => set('air', value)} hint="Joules." />
+        <UnitField info={fieldNote("gapcalcs.23")} label="Electric energy per cycle" dimension="dimensionless" value={values.electric} onChange={(value) => set('electric', value)} hint="Joules." />
       </div>
     </CalculatorShell>
   )
@@ -148,8 +149,8 @@ export function CarrierCalc() {
   }), [values])
   return (
     <CalculatorShell calculatorId="carrier" kicker="Hardware" title="Cable carrier" latex="fill=\sum A/A_{open}" assumptions={['Fill is cable area over the carrier opening.', 'Pass is 60% or under, a common screening limit. The carrier maker may want less.']} summary={result.ok ? `${(result.value.fill * 100).toFixed(0)}% full.` : ''} inputs={values} results={result.ok ? <LimitBadge tone={limitTone(result.value.limit, result.value.fill)} word="Fill" detail={`${(result.value.fill * 100).toFixed(1)}% against a 60% opening.`} /> : <Callout tone="warn">{result.error}</Callout>}>
-      <UnitField label="Opening area" dimension="area" value={values.opening} onChange={(value) => set('opening', value)} />
-      <ListField label="Cable areas, one per line" value={values.cables} onChange={(value) => set('cables', value)} error={quantityLinesError(values.cables, 'area', 'Cable area')} hint="Include the unit, such as 120 mm^2." />
+      <UnitField info={fieldNote("gapcalcs.24")} label="Opening area" dimension="area" value={values.opening} onChange={(value) => set('opening', value)} />
+      <ListField info={fieldNote("gapcalcs.25")} label="Cable areas, one per line" value={values.cables} onChange={(value) => set('cables', value)} error={quantityLinesError(values.cables, 'area', 'Cable area')} hint="Include the unit, such as 120 mm^2." />
     </CalculatorShell>
   )
 }
@@ -169,12 +170,12 @@ export function PipingCalc() {
   return (
     <CalculatorShell calculatorId="piping" kicker="Hardware" title="Air line drop" latex="\Delta P=f(L/D)\rho v^2/2" assumptions={['Darcy-Weisbach. Laminar friction is 64/Re. Turbulent friction is Swamee-Jain.', 'Viscosity is entered as Pa·s, which this field reads as a pressure number times seconds. Use 1.8e-5 Pa s for room air.', 'This is a straight-tube drop. Fittings are extra.']} summary={result.ok ? `${(result.value.drop / 1e3).toFixed(2)} kPa.` : ''} inputs={values} results={result.ok ? (<><Quantity label="Pressure drop" value={result.value.drop} dimension="pressure" /><p className="text-xs text-muted">Re {result.value.reynolds.toFixed(0)} · f {result.value.friction.toFixed(4)}</p></>) : <Callout tone="warn">{result.error}</Callout>}>
       <div className="grid gap-3 sm:grid-cols-2">
-        <UnitField label="Length" dimension="length" value={values.length} onChange={(value) => set('length', value)} />
-        <UnitField label="Inside diameter" dimension="length" value={values.diameter} onChange={(value) => set('diameter', value)} />
-        <UnitField label="Velocity" dimension="speed" value={values.velocity} onChange={(value) => set('velocity', value)} />
-        <UnitField label="Density" dimension="density" value={values.density} onChange={(value) => set('density', value)} />
-        <UnitField label="Viscosity, Pa·s" dimension="dimensionless" value={values.viscosity} onChange={(value) => set('viscosity', value)} hint="1.8e-5 is room air." />
-        <UnitField label="Roughness" dimension="length" value={values.roughness} onChange={(value) => set('roughness', value)} />
+        <UnitField info={fieldNote("gapcalcs.26")} label="Length" dimension="length" value={values.length} onChange={(value) => set('length', value)} />
+        <UnitField info={fieldNote("gapcalcs.27")} label="Inside diameter" dimension="length" value={values.diameter} onChange={(value) => set('diameter', value)} />
+        <UnitField info={fieldNote("gapcalcs.28")} label="Velocity" dimension="speed" value={values.velocity} onChange={(value) => set('velocity', value)} />
+        <UnitField info={fieldNote("gapcalcs.29")} label="Density" dimension="density" value={values.density} onChange={(value) => set('density', value)} />
+        <UnitField info={fieldNote("gapcalcs.30")} label="Viscosity, Pa·s" dimension="dimensionless" value={values.viscosity} onChange={(value) => set('viscosity', value)} hint="1.8e-5 is room air." />
+        <UnitField info={fieldNote("gapcalcs.31")} label="Roughness" dimension="length" value={values.roughness} onChange={(value) => set('roughness', value)} />
       </div>
     </CalculatorShell>
   )
@@ -192,10 +193,10 @@ export function CabinetCalc() {
   return (
     <CalculatorShell calculatorId="cabinet" kicker="Hardware" title="Cabinet heat" latex="\Delta T=P/(hA)" assumptions={['Steady natural convection. The film coefficient is yours; 5 to 10 W/m²K is a starting band for free air.', 'No fan, no solar load, no hot neighbor.']} summary={result.ok ? `${result.value.rise.toFixed(1)} K.` : ''} inputs={values} results={result.ok ? (<><p className="text-sm">Rise <span className="num text-lg">{result.value.rise.toFixed(1)} K</span></p><LimitBadge tone={limitTone(result.value.limit, result.value.rise)} word="Rise" detail={`${result.value.rise.toFixed(1)} K against ${values.limit}.`} /></>) : <Callout tone="warn">{result.error}</Callout>}>
       <div className="grid gap-3 sm:grid-cols-2">
-        <UnitField label="Heat in" dimension="power" value={values.power} onChange={(value) => set('power', value)} />
-        <UnitField label="Surface area" dimension="area" value={values.area} onChange={(value) => set('area', value)} />
-        <UnitField label="Film coefficient" dimension="dimensionless" value={values.film} onChange={(value) => set('film', value)} hint="W/m²K." />
-        <UnitField label="Allowed rise" dimension="deltaTemp" value={values.limit} onChange={(value) => set('limit', value)} />
+        <UnitField info={fieldNote("gapcalcs.32")} label="Heat in" dimension="power" value={values.power} onChange={(value) => set('power', value)} />
+        <UnitField info={fieldNote("gapcalcs.33")} label="Surface area" dimension="area" value={values.area} onChange={(value) => set('area', value)} />
+        <UnitField info={fieldNote("gapcalcs.34")} label="Film coefficient" dimension="dimensionless" value={values.film} onChange={(value) => set('film', value)} hint="W/m²K." />
+        <UnitField info={fieldNote("gapcalcs.35")} label="Allowed rise" dimension="deltaTemp" value={values.limit} onChange={(value) => set('limit', value)} />
       </div>
     </CalculatorShell>
   )
@@ -218,10 +219,10 @@ export function StockCalc() {
         <button type="button" className="rounded-md border border-line px-2 py-1" onClick={() => { set('width', '80 mm'); set('height', '40 mm'); set('wall', '4 mm') }}>80×40×4</button>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
-        <UnitField label="Outside width" dimension="length" value={values.width} onChange={(value) => set('width', value)} />
-        <UnitField label="Outside height" dimension="length" value={values.height} onChange={(value) => set('height', value)} />
-        <UnitField label="Wall" dimension="length" value={values.wall} onChange={(value) => set('wall', value)} />
-        <UnitField label="Density" dimension="density" value={values.density} onChange={(value) => set('density', value)} />
+        <UnitField info={fieldNote("gapcalcs.36")} label="Outside width" dimension="length" value={values.width} onChange={(value) => set('width', value)} />
+        <UnitField info={fieldNote("gapcalcs.37")} label="Outside height" dimension="length" value={values.height} onChange={(value) => set('height', value)} />
+        <UnitField info={fieldNote("gapcalcs.38")} label="Wall" dimension="length" value={values.wall} onChange={(value) => set('wall', value)} />
+        <UnitField info={fieldNote("gapcalcs.39")} label="Density" dimension="density" value={values.density} onChange={(value) => set('density', value)} />
       </div>
     </CalculatorShell>
   )
@@ -239,9 +240,9 @@ export function WeibullCalc() {
   return (
     <CalculatorShell calculatorId="weibull" kicker="Quality" title="Weibull life" latex="R=\exp(-(t/\eta)^\beta)" assumptions={['Two-parameter Weibull. No failure-free life.', 'B10 is the time at 90% reliability.']} summary={result.ok ? `R ${(result.value.reliability * 100).toFixed(1)}%.` : ''} inputs={values} results={result.ok ? (<><p className="text-sm">Reliability <span className="num text-lg">{(result.value.reliability * 100).toFixed(1)}%</span></p><Quantity label="B10" value={result.value.b10} dimension="time" /><LimitBadge tone={limitTone(result.value.reliability, 0.9)} word="B10" detail="Reliability against 90% at the time you entered." /></>) : <Callout tone="warn">{result.error}</Callout>}>
       <div className="grid gap-3 sm:grid-cols-2">
-        <UnitField label="Time" dimension="time" value={values.time} onChange={(value) => set('time', value)} />
-        <UnitField label="Scale η" dimension="time" value={values.scale} onChange={(value) => set('scale', value)} />
-        <UnitField label="Shape β" dimension="dimensionless" value={values.shape} onChange={(value) => set('shape', value)} />
+        <UnitField info={fieldNote("gapcalcs.40")} label="Time" dimension="time" value={values.time} onChange={(value) => set('time', value)} />
+        <UnitField info={fieldNote("gapcalcs.41")} label="Scale η" dimension="time" value={values.scale} onChange={(value) => set('scale', value)} />
+        <UnitField info={fieldNote("gapcalcs.42")} label="Shape β" dimension="dimensionless" value={values.shape} onChange={(value) => set('shape', value)} />
       </div>
     </CalculatorShell>
   )
@@ -254,8 +255,8 @@ export function DoeCalc() {
   const result = useMemo(() => attempt(() => twoLevelEffect(values.low.split(/[,\s]+/).filter(Boolean).map(Number), values.high.split(/[,\s]+/).filter(Boolean).map(Number))), [values])
   return (
     <CalculatorShell calculatorId="doe" kicker="Quality" title="Two-level effect" latex="E=\bar{y}_+-\bar{y}_-" assumptions={['One factor, two levels. The effect is the difference of the means.', 'This is not a full factorial designer and it does not pick a sample size.']} summary={result.ok ? `Effect ${result.value.toFixed(3)}.` : ''} inputs={values} results={result.ok ? <p className="text-sm">Effect <span className="num text-lg">{result.value.toFixed(3)}</span> in the units of the readings.</p> : <Callout tone="warn">{result.error}</Callout>}>
-      <ListField label="Low level readings" value={values.low} onChange={(value) => set('low', value)} error={numberListError(values.low, 'Low reading')} />
-      <ListField label="High level readings" value={values.high} onChange={(value) => set('high', value)} error={numberListError(values.high, 'High reading')} />
+      <ListField info={fieldNote("gapcalcs.43")} label="Low level readings" value={values.low} onChange={(value) => set('low', value)} error={numberListError(values.low, 'Low reading')} />
+      <ListField info={fieldNote("gapcalcs.44")} label="High level readings" value={values.high} onChange={(value) => set('high', value)} error={numberListError(values.high, 'High reading')} />
     </CalculatorShell>
   )
 }
@@ -271,9 +272,9 @@ export function SmedCalc() {
   )), [values])
   return (
     <CalculatorShell calculatorId="smed" kicker="Quality" title="Changeover" latex="saved = moved\ outside" assumptions={['Internal work stops the machine. External work can happen while it runs.', 'Moving minutes outside does not delete them. It takes them off the stopped clock.']} summary={result.ok ? `Save ${result.value.saved.toFixed(1)} min of stopped time.` : ''} inputs={values} results={result.ok ? (<><p className="text-sm">Stopped now <span className="num">{(result.value.current - result.value.saved).toFixed(1)} min</span> after the move, from an internal pile that was longer.</p><LimitBadge tone={result.value.saved > 0 ? 'pass' : 'na'} word="SMED" detail={`${result.value.saved.toFixed(1)} min leave the stopped clock. Current total ${result.value.current.toFixed(1)} min, proposed ${result.value.proposed.toFixed(1)} min.`} /></>) : <Callout tone="warn">{result.error}</Callout>}>
-      <ListField label="Internal minutes, one per step" value={values.internal} onChange={(value) => set('internal', value)} error={numberListError(values.internal, 'Internal minutes', { min: 0 })} />
-      <ListField label="External minutes" value={values.external} onChange={(value) => set('external', value)} error={numberListError(values.external, 'External minutes', { min: 0 })} />
-      <UnitField label="Minutes you can move outside" dimension="time" value={values.moved} onChange={(value) => set('moved', value)} />
+      <ListField info={fieldNote("gapcalcs.45")} label="Internal minutes, one per step" value={values.internal} onChange={(value) => set('internal', value)} error={numberListError(values.internal, 'Internal minutes', { min: 0 })} />
+      <ListField info={fieldNote("gapcalcs.46")} label="External minutes" value={values.external} onChange={(value) => set('external', value)} error={numberListError(values.external, 'External minutes', { min: 0 })} />
+      <UnitField info={fieldNote("gapcalcs.47")} label="Minutes you can move outside" dimension="time" value={values.moved} onChange={(value) => set('moved', value)} />
     </CalculatorShell>
   )
 }
@@ -286,10 +287,10 @@ export function RobotCalc() {
   return (
     <CalculatorShell calculatorId="robot" kicker="Motion" title="Robot payload" latex="m g r \le m_{rated} g r_{rated}" assumptions={['The rated payload is assumed to sit at the rated reach.', 'Wrist inertia, tool offset, and the maker’s payload curve are not in this number. Confirm the curve.']} summary={result.ok ? `Factor ${result.value.factor.toFixed(2)}.` : ''} inputs={values} results={result.ok ? (<><Quantity label="Demand moment" value={result.value.demand} dimension="torque" /><Quantity label="Rated moment" value={result.value.capacity} dimension="torque" /><LimitBadge tone={limitTone(result.value.factor, 1)} word="Payload" detail={`Rated moment / demand. Target 1. Factor ${result.value.factor.toFixed(2)}.`} /></>) : <Callout tone="warn">{result.error}</Callout>}>
       <div className="grid gap-3 sm:grid-cols-2">
-        <UnitField label="Tool and part mass" dimension="mass" value={values.mass} onChange={(value) => set('mass', value)} />
-        <UnitField label="Reach used" dimension="length" value={values.reach} onChange={(value) => set('reach', value)} />
-        <UnitField label="Rated payload" dimension="mass" value={values.rated} onChange={(value) => set('rated', value)} />
-        <UnitField label="Rated reach" dimension="length" value={values.ratedReach} onChange={(value) => set('ratedReach', value)} />
+        <UnitField info={fieldNote("gapcalcs.48")} label="Tool and part mass" dimension="mass" value={values.mass} onChange={(value) => set('mass', value)} />
+        <UnitField info={fieldNote("gapcalcs.49")} label="Reach used" dimension="length" value={values.reach} onChange={(value) => set('reach', value)} />
+        <UnitField info={fieldNote("gapcalcs.50")} label="Rated payload" dimension="mass" value={values.rated} onChange={(value) => set('rated', value)} />
+        <UnitField info={fieldNote("gapcalcs.51")} label="Rated reach" dimension="length" value={values.ratedReach} onChange={(value) => set('ratedReach', value)} />
       </div>
     </CalculatorShell>
   )
@@ -315,9 +316,7 @@ export function MechanismCalc() {
           </li>
         ))}
       </ul>
-      <label className="block text-sm">Why this one
-        <textarea className="mt-1 min-h-16 w-full rounded-md border border-line bg-panel px-2 py-1 text-sm" value={values.note} onChange={(event) => set('note', event.target.value)} />
-      </label>
+      <TextField label="Why this one" info={fieldNote('mech.why')} multiline value={values.note ?? ''} onChange={(value) => set('note', value)} />
     </CalculatorShell>
   )
 }
@@ -335,13 +334,9 @@ export function PokaCalc() {
   return (
     <CalculatorShell calculatorId="poka" kicker="Fixtures" title="Poka-yoke" latex="mechanical\ first" assumptions={['Write the mechanical block first. A sensor is the backup.', 'Pass means every mistake on the list has a mechanical answer.']} summary={`${filled} of ${MISTAKES.length} mistakes have a mechanical block.`} inputs={values} results={<LimitBadge tone={filled === MISTAKES.length ? 'pass' : 'fail'} word="Proofing" detail={`${filled} of ${MISTAKES.length} mistakes have a mechanical block. Target is all of them.`} />}>
       {MISTAKES.map((item) => (
-        <label key={item.id} className="block text-sm">{item.label}
-          <textarea className="mt-1 min-h-14 w-full rounded-md border border-line bg-panel px-2 py-1 text-sm" value={values[item.id] ?? ''} onChange={(event) => set(item.id, event.target.value)} />
-        </label>
+        <TextField key={item.id} label={item.label} info={fieldNote('poka.answer')} multiline value={values[item.id] ?? ''} onChange={(value) => set(item.id, value)} />
       ))}
-      <label className="block text-sm">Sensor, only as a backup
-        <textarea className="mt-1 min-h-14 w-full rounded-md border border-line bg-panel px-2 py-1 text-sm" value={values.sensor ?? ''} onChange={(event) => set('sensor', event.target.value)} />
-      </label>
+      <TextField label="Sensor, only as a backup" info={fieldNote('poka.sensor')} multiline value={values.sensor ?? ''} onChange={(value) => set('sensor', value)} />
     </CalculatorShell>
   )
 }
@@ -367,10 +362,7 @@ export function PpapCalc() {
       <ul className="space-y-2">
         {PPAP.map((item) => (
           <li key={item.id}>
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={values[item.id] === 'yes'} onChange={(event) => set(item.id, event.target.checked ? 'yes' : 'no')} />
-              {item.label}
-            </label>
+            <CheckField info={fieldNote('ppap.item')} label={item.label} checked={values[item.id] === 'yes'} onChange={(on) => set(item.id, on ? 'yes' : 'no')} />
           </li>
         ))}
       </ul>
@@ -391,10 +383,10 @@ export function CliCalc() {
   return (
     <CalculatorShell calculatorId="cli" kicker="Safety" title="Composite lift" latex="CLI=LI_1+LI_2\,f_2/(f_1+f_2)" assumptions={['Screening composite for two tasks. The larger LI is primary. The other is scaled by its share of the frequency.', 'It is not the full NIOSH multi-task worksheet. Use the lift calculator for a single task.']} summary={result.ok ? `CLI ${result.value.toFixed(2)}.` : ''} inputs={values} results={result.ok ? <LimitBadge tone={result.value <= 1 ? 'pass' : result.value <= 1.1 ? 'short' : 'fail'} word="CLI" detail={`${result.value.toFixed(2)} against 1.0.`} /> : <Callout tone="warn">{result.error}</Callout>}>
       <div className="grid gap-3 sm:grid-cols-2">
-        <UnitField label="Task 1 lifting index" dimension="dimensionless" value={values.li1} onChange={(value) => set('li1', value)} />
-        <UnitField label="Task 1 frequency" dimension="frequency" value={values.f1} onChange={(value) => set('f1', value)} />
-        <UnitField label="Task 2 lifting index" dimension="dimensionless" value={values.li2} onChange={(value) => set('li2', value)} />
-        <UnitField label="Task 2 frequency" dimension="frequency" value={values.f2} onChange={(value) => set('f2', value)} />
+        <UnitField info={fieldNote("gapcalcs.52")} label="Task 1 lifting index" dimension="dimensionless" value={values.li1} onChange={(value) => set('li1', value)} />
+        <UnitField info={fieldNote("gapcalcs.53")} label="Task 1 frequency" dimension="frequency" value={values.f1} onChange={(value) => set('f1', value)} />
+        <UnitField info={fieldNote("gapcalcs.54")} label="Task 2 lifting index" dimension="dimensionless" value={values.li2} onChange={(value) => set('li2', value)} />
+        <UnitField info={fieldNote("gapcalcs.55")} label="Task 2 frequency" dimension="frequency" value={values.f2} onChange={(value) => set('f2', value)} />
       </div>
     </CalculatorShell>
   )

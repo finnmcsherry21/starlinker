@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Empty, Page } from '@/components/Page'
+import { CheckField } from '@/components/UnitField'
 import { Button } from '@/components/ui'
+import { fieldNote } from '@/data/fieldNotes'
 import { downloadBlob } from '@/lib/backup'
 import { REPORT_FLAGS, buildReport, type ReportFlags } from '@/lib/buildReport'
 import { listRecords, type LibraryRecord } from '@/lib/libraryDb'
@@ -93,14 +95,7 @@ export function ReportTab() {
       <fieldset className="grid gap-2 sm:grid-cols-2">
         <legend className="sr-only">Report sections</legend>
         {REPORT_FLAGS.map((flag) => (
-          <label key={flag.id} className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={flags[flag.id]}
-              onChange={(event) => setFlags((current) => ({ ...current, [flag.id]: event.target.checked }))}
-            />
-            {flag.label}
-          </label>
+          <CheckField key={flag.id} info={fieldNote('report.section')} label={flag.label} checked={flags[flag.id]} onChange={(on) => setFlags((current) => ({ ...current, [flag.id]: on }))} />
         ))}
       </fieldset>
       {message ? <p className="text-sm text-fail">{message}</p> : null}

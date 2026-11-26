@@ -1,5 +1,7 @@
 import { useState } from 'react'
-import { Button, Input, TextArea } from '@/components/ui'
+import { TextField } from '@/components/UnitField'
+import { Button } from '@/components/ui'
+import { fieldNote } from '@/data/fieldNotes'
 import { calculatorMeta } from '@/data/catalog'
 import { useApp } from '@/state/useApp'
 
@@ -49,36 +51,21 @@ export function ProjectsTab() {
               setName('')
             }}
           >
-            <Input value={name} onChange={(event) => setName(event.target.value)} placeholder="New project" aria-label="New project name" />
+            <TextField label="New project" info={fieldNote('project.new')} value={name} onChange={setName} placeholder="New project" />
             <Button type="submit" variant="secondary">Add</Button>
           </form>
         </div>
         {activeProject ? (
           <div className="space-y-4">
             <div className="rounded-lg border border-line bg-panel p-4">
-              <label className="text-sm font-medium" htmlFor="project-name">Name</label>
-              <Input
-                id="project-name"
-                className="mt-1"
-                value={activeProject.name}
-                onChange={(event) => updateProject(activeProject.id, { name: event.target.value })}
-              />
+              <TextField id="project-name" label="Name" info={fieldNote('project.name')} value={activeProject.name} onChange={(value) => updateProject(activeProject.id, { name: value })} />
               <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                <label className="text-sm font-medium" htmlFor="project-author">Author
-                  <Input id="project-author" className="mt-1 font-normal" value={activeProject.author} onChange={(event) => updateProject(activeProject.id, { author: event.target.value })} />
-                </label>
-                <label className="text-sm font-medium" htmlFor="project-rev">Revision
-                  <Input id="project-rev" className="mt-1 font-normal" value={activeProject.revision} onChange={(event) => updateProject(activeProject.id, { revision: event.target.value })} />
-                </label>
+                <TextField id="project-author" label="Author" info={fieldNote('project.author')} value={activeProject.author} onChange={(value) => updateProject(activeProject.id, { author: value })} />
+                <TextField id="project-rev" label="Revision" info={fieldNote('project.revision')} value={activeProject.revision} onChange={(value) => updateProject(activeProject.id, { revision: value })} />
               </div>
-              <label className="mt-3 block text-sm font-medium" htmlFor="project-notes">Notes</label>
-              <TextArea
-                id="project-notes"
-                className="mt-1 font-sans"
-                value={activeProject.notes}
-                onChange={(event) => updateProject(activeProject.id, { notes: event.target.value })}
-                placeholder="What this station is for, what is still unknown."
-              />
+              <div className="mt-3">
+                <TextField id="project-notes" label="Notes" info={fieldNote('project.notes')} multiline value={activeProject.notes} onChange={(value) => updateProject(activeProject.id, { notes: value })} placeholder="What this station is for, what is still unknown." />
+              </div>
               <div className="mt-3 flex flex-wrap gap-2">
                 <Button variant="secondary" size="sm" onClick={() => cloneFrom(activeProject.id, `${activeProject.name} copy`)}>
                   Clone project

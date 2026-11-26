@@ -1,6 +1,8 @@
+import { fieldNote } from '@/data/fieldNotes'
 import { useMemo } from 'react'
 import { CalculatorShell } from '@/components/CalculatorShell'
 import { Callout, LimitBadge, Quantity, limitTone } from '@/components/Readout'
+import { KnownSwitch } from '@/components/InfoTip'
 import { SelectField, UnitField } from '@/components/UnitField'
 import { Button } from '@/components/ui'
 import { useDraft } from '@/hooks/useDraft'
@@ -92,34 +94,34 @@ export function FitsCalc() {
         ))}
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
-        <UnitField label="Nominal" dimension="length" value={values.nominal} onChange={(value) => set('nominal', value)} />
-        <SelectField label="Hole grade" value={values.hole} onChange={(value) => set('hole', value)}>
+        <UnitField info={fieldNote("fitcalcs.0")} label="Nominal" dimension="length" value={values.nominal} onChange={(value) => set('nominal', value)} />
+        <SelectField info={fieldNote("fitcalcs.1")} label="Hole grade" value={values.hole} onChange={(value) => set('hole', value)}>
           <option value="6">H6</option>
           <option value="7">H7</option>
           <option value="8">H8</option>
           <option value="9">H9</option>
         </SelectField>
-        <SelectField label="Shaft letter" value={values.letter} onChange={(value) => set('letter', value)}>
+        <SelectField info={fieldNote("fitcalcs.2")} label="Shaft letter" value={values.letter} onChange={(value) => set('letter', value)}>
           <option value="f">f</option>
           <option value="g">g</option>
           <option value="h">h</option>
           <option value="k">k</option>
           <option value="p">p</option>
         </SelectField>
-        <SelectField label="Shaft grade" value={values.shaft} onChange={(value) => set('shaft', value)}>
+        <SelectField info={fieldNote("fitcalcs.3")} label="Shaft grade" value={values.shaft} onChange={(value) => set('shaft', value)}>
           <option value="6">6</option>
           <option value="7">7</option>
           <option value="8">8</option>
           <option value="9">9</option>
         </SelectField>
-        <SelectField label="Required class" value={values.need} onChange={(value) => set('need', value)}>
+        <SelectField info={fieldNote("fitcalcs.4")} label="Required class" value={values.need} onChange={(value) => set('need', value)}>
           <option value="any">Report the class</option>
           <option value="clearance">Must be clearance</option>
           <option value="transition">Must be transition</option>
           <option value="interference">Must be interference</option>
         </SelectField>
-        <UnitField label="Length for ISO 2768" dimension="length" value={values.length} onChange={(value) => set('length', value)} />
-        <SelectField label="General class" value={values.klass} onChange={(value) => set('klass', value)}>
+        <UnitField info={fieldNote("fitcalcs.5")} label="Length for ISO 2768" dimension="length" value={values.length} onChange={(value) => set('length', value)} />
+        <SelectField info={fieldNote("fitcalcs.6")} label="General class" value={values.klass} onChange={(value) => set('klass', value)}>
           <option value="f">Fine</option>
           <option value="m">Medium</option>
           <option value="c">Coarse</option>
@@ -157,10 +159,10 @@ export function PressCalc() {
           diameter: read(values, 'diameter', 'length', 'Diameter'),
           hubOuter: read(values, 'hub', 'length', 'Hub outer'),
           shaftInner: read(values, 'bore', 'length', 'Shaft bore'),
-          modulusShaft: values.shaftModulus?.trim() ? read(values, 'shaftModulus', 'pressure', 'Shaft modulus') : modulus,
-          modulusHub: values.hubModulus?.trim() ? read(values, 'hubModulus', 'pressure', 'Hub modulus') : modulus,
-          poissonShaft: values.shaftPoisson?.trim() ? read(values, 'shaftPoisson', 'dimensionless', 'Shaft Poisson') : poisson,
-          poissonHub: values.hubPoisson?.trim() ? read(values, 'hubPoisson', 'dimensionless', 'Hub Poisson') : poisson,
+          modulusShaft: values['use:shaftModulus'] !== 'no' && values.shaftModulus?.trim() ? read(values, 'shaftModulus', 'pressure', 'Shaft modulus') : modulus,
+          modulusHub: values['use:hubModulus'] !== 'no' && values.hubModulus?.trim() ? read(values, 'hubModulus', 'pressure', 'Hub modulus') : modulus,
+          poissonShaft: values['use:shaftPoisson'] !== 'no' && values.shaftPoisson?.trim() ? read(values, 'shaftPoisson', 'dimensionless', 'Shaft Poisson') : poisson,
+          poissonHub: values['use:hubPoisson'] !== 'no' && values.hubPoisson?.trim() ? read(values, 'hubPoisson', 'dimensionless', 'Hub Poisson') : poisson,
         }
         const interference = values.solve === 'interference'
           ? interferenceForPressure({ ...shared, pressure: read(values, 'pressure', 'pressure', 'Pressure') })
@@ -176,7 +178,7 @@ export function PressCalc() {
           diameter: shared.diameter,
           interference,
           hubAlpha,
-          shaftAlpha: values.shaftAlpha?.trim() ? read(values, 'shaftAlpha', 'cte', 'Shaft expansion') : hubAlpha,
+          shaftAlpha: values['use:shaftAlpha'] !== 'no' && values.shaftAlpha?.trim() ? read(values, 'shaftAlpha', 'cte', 'Shaft expansion') : hubAlpha,
           clearance: read(values, 'clearance', 'length', 'Assembly clearance'),
         })
         const factor = read(values, 'yield', 'pressure', 'Hub yield') / fit.hubHoop
@@ -225,28 +227,38 @@ export function PressCalc() {
       }
     >
       <div className="grid gap-3 sm:grid-cols-2">
-        <SelectField label="Solve for" value={values.solve} onChange={(value) => set('solve', value)}>
+        <SelectField info={fieldNote("fitcalcs.7")} label="Solve for" value={values.solve} onChange={(value) => set('solve', value)}>
           <option value="pressure">Pressure from interference</option>
           <option value="interference">Interference from pressure</option>
         </SelectField>
-        <UnitField label="Interface diameter" dimension="length" value={values.diameter} onChange={(value) => set('diameter', value)} />
-        <UnitField label="Hub outer diameter" dimension="length" value={values.hub} onChange={(value) => set('hub', value)} />
-        <UnitField label="Shaft bore" dimension="length" value={values.bore} onChange={(value) => set('bore', value)} hint="0 for a solid shaft." />
-        <UnitField label="Diametral interference" dimension="length" value={values.interference} onChange={(value) => set('interference', value)} />
-        <UnitField label="Contact pressure" dimension="pressure" value={values.pressure} onChange={(value) => set('pressure', value)} />
-        <UnitField label="Engagement length" dimension="length" value={values.length} onChange={(value) => set('length', value)} />
-        <UnitField label="Modulus" dimension="pressure" value={values.modulus} onChange={(value) => set('modulus', value)} hint="Used for a blank hub or shaft modulus." />
-        <UnitField label="Poisson" dimension="dimensionless" value={values.poisson} onChange={(value) => set('poisson', value)} />
-        <UnitField label="Hub modulus" dimension="pressure" value={values.hubModulus ?? ''} onChange={(value) => set('hubModulus', value)} optional />
-        <UnitField label="Shaft modulus" dimension="pressure" value={values.shaftModulus ?? ''} onChange={(value) => set('shaftModulus', value)} optional />
-        <UnitField label="Hub Poisson" dimension="dimensionless" value={values.hubPoisson ?? ''} onChange={(value) => set('hubPoisson', value)} optional />
-        <UnitField label="Shaft Poisson" dimension="dimensionless" value={values.shaftPoisson ?? ''} onChange={(value) => set('shaftPoisson', value)} optional />
-        <UnitField label="Friction" dimension="dimensionless" value={values.friction} onChange={(value) => set('friction', value)} />
-        <UnitField label="Hub yield" dimension="pressure" value={values.yield} onChange={(value) => set('yield', value)} />
-        <UnitField label="Hoop factor target" dimension="dimensionless" value={values.factor} onChange={(value) => set('factor', value)} />
-        <UnitField label="Hub expansion" dimension="cte" value={values.alpha} onChange={(value) => set('alpha', value)} />
-        <UnitField label="Shaft expansion" dimension="cte" value={values.shaftAlpha ?? ''} onChange={(value) => set('shaftAlpha', value)} optional hint="Blank uses the hub expansion." />
-        <UnitField label="Assembly clearance" dimension="length" value={values.clearance} onChange={(value) => set('clearance', value)} />
+        <UnitField info={fieldNote("fitcalcs.8")} label="Interface diameter" dimension="length" value={values.diameter} onChange={(value) => set('diameter', value)} />
+        <UnitField info={fieldNote("fitcalcs.9")} label="Hub outer diameter" dimension="length" value={values.hub} onChange={(value) => set('hub', value)} />
+        <UnitField info={fieldNote("fitcalcs.10")} label="Shaft bore" dimension="length" value={values.bore} onChange={(value) => set('bore', value)} hint="0 for a solid shaft." />
+        <UnitField info={fieldNote("fitcalcs.11")} label="Diametral interference" dimension="length" value={values.interference} onChange={(value) => set('interference', value)} />
+        <UnitField info={fieldNote("fitcalcs.12")} label="Contact pressure" dimension="pressure" value={values.pressure} onChange={(value) => set('pressure', value)} />
+        <UnitField info={fieldNote("fitcalcs.13")} label="Engagement length" dimension="length" value={values.length} onChange={(value) => set('length', value)} />
+        <UnitField info={fieldNote("fitcalcs.14")} label="Modulus" dimension="pressure" value={values.modulus} onChange={(value) => set('modulus', value)} hint="Used for a blank hub or shaft modulus." />
+        <UnitField info={fieldNote("fitcalcs.15")} label="Poisson" dimension="dimensionless" value={values.poisson} onChange={(value) => set('poisson', value)} />
+        <KnownSwitch on={values['use:hubModulus'] !== 'no'} onChange={(on) => set('use:hubModulus', on ? 'yes' : 'no')}>
+          <UnitField info={fieldNote("fitcalcs.16")} label="Hub modulus" dimension="pressure" value={values.hubModulus ?? ''} onChange={(value) => set('hubModulus', value)} optional disabled={values['use:hubModulus'] === 'no'} />
+        </KnownSwitch>
+        <KnownSwitch on={values['use:shaftModulus'] !== 'no'} onChange={(on) => set('use:shaftModulus', on ? 'yes' : 'no')}>
+          <UnitField info={fieldNote("fitcalcs.17")} label="Shaft modulus" dimension="pressure" value={values.shaftModulus ?? ''} onChange={(value) => set('shaftModulus', value)} optional disabled={values['use:shaftModulus'] === 'no'} />
+        </KnownSwitch>
+        <KnownSwitch on={values['use:hubPoisson'] !== 'no'} onChange={(on) => set('use:hubPoisson', on ? 'yes' : 'no')}>
+          <UnitField info={fieldNote("fitcalcs.18")} label="Hub Poisson" dimension="dimensionless" value={values.hubPoisson ?? ''} onChange={(value) => set('hubPoisson', value)} optional disabled={values['use:hubPoisson'] === 'no'} />
+        </KnownSwitch>
+        <KnownSwitch on={values['use:shaftPoisson'] !== 'no'} onChange={(on) => set('use:shaftPoisson', on ? 'yes' : 'no')}>
+          <UnitField info={fieldNote("fitcalcs.19")} label="Shaft Poisson" dimension="dimensionless" value={values.shaftPoisson ?? ''} onChange={(value) => set('shaftPoisson', value)} optional disabled={values['use:shaftPoisson'] === 'no'} />
+        </KnownSwitch>
+        <UnitField info={fieldNote("fitcalcs.20")} label="Friction" dimension="dimensionless" value={values.friction} onChange={(value) => set('friction', value)} />
+        <UnitField info={fieldNote("fitcalcs.21")} label="Hub yield" dimension="pressure" value={values.yield} onChange={(value) => set('yield', value)} />
+        <UnitField info={fieldNote("fitcalcs.22")} label="Hoop factor target" dimension="dimensionless" value={values.factor} onChange={(value) => set('factor', value)} />
+        <UnitField info={fieldNote("fitcalcs.23")} label="Hub expansion" dimension="cte" value={values.alpha} onChange={(value) => set('alpha', value)} />
+        <KnownSwitch on={values['use:shaftAlpha'] !== 'no'} onChange={(on) => set('use:shaftAlpha', on ? 'yes' : 'no')}>
+          <UnitField info={fieldNote("fitcalcs.24")} label="Shaft expansion" dimension="cte" value={values.shaftAlpha ?? ''} onChange={(value) => set('shaftAlpha', value)} optional disabled={values['use:shaftAlpha'] === 'no'} hint="Blank, or the switch off, uses the hub expansion." />
+        </KnownSwitch>
+        <UnitField info={fieldNote("fitcalcs.25")} label="Assembly clearance" dimension="length" value={values.clearance} onChange={(value) => set('clearance', value)} />
       </div>
     </CalculatorShell>
   )

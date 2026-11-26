@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react'
 import { Formula } from '@/components/Formula'
-import { Button, Input } from '@/components/ui'
+import { TextField } from '@/components/UnitField'
+import { Button } from '@/components/ui'
+import { fieldNote } from '@/data/fieldNotes'
 import { describeVariable, EQUATIONS, TOPICS, filterEquations, type Equation } from '@/data/equations'
 import { calculatorMeta } from '@/data/catalog'
 import { useApp } from '@/state/useApp'
@@ -20,12 +22,7 @@ export function EquationsTab() {
         The relations behind the calculators. Search a symbol or a failure mode, then open the tool that evaluates it with units.
       </p>
       <div className="mt-4">
-        <Input
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder="Search stress, Euler, preload, rpm…"
-          aria-label="Search equations"
-        />
+        <TextField label="Search" info={fieldNote('equations.search')} value={query} onChange={setQuery} placeholder="Search stress, Euler, preload, rpm…" />
       </div>
       <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
         <TopicButton active={topic == null} onClick={() => setTopic(null)}>All</TopicButton>

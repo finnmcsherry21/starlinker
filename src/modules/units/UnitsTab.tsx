@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { Callout } from '@/components/Readout'
-import { Button, Input } from '@/components/ui'
+import { TextField } from '@/components/UnitField'
+import { Button } from '@/components/ui'
+import { fieldNote } from '@/data/fieldNotes'
 import { sig } from '@/lib/format'
 import { convertExpression, evaluateExpression } from '@/lib/units'
 import type { Unit } from 'mathjs'
@@ -61,16 +63,8 @@ export function UnitsTab() {
           setSubmitted({ expression, target })
         }}
       >
-        <label className="block text-sm font-medium" htmlFor="unit-expression">Expression</label>
-        <Input
-          id="unit-expression"
-          value={expression}
-          onChange={(event) => setExpression(event.target.value)}
-          className="num h-11"
-          spellCheck={false}
-        />
-        <label className="block text-sm font-medium" htmlFor="unit-target">Convert result to</label>
-        <Input id="unit-target" value={target} onChange={(event) => setTarget(event.target.value)} placeholder="mm, MPa, lbf, N m…" className="num" spellCheck={false} />
+        <TextField id="unit-expression" label="Expression" info={fieldNote('units.expression')} value={expression} onChange={setExpression} className="num h-11" />
+        <TextField id="unit-target" label="Convert result to" info={fieldNote('units.target')} value={target} onChange={setTarget} placeholder="mm, MPa, lbf, N m…" className="num" />
         <Button type="submit">Evaluate</Button>
       </form>
       <div className="mt-3 flex flex-wrap gap-2">

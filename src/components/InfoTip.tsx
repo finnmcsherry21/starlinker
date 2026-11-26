@@ -8,7 +8,7 @@ export type InfoTipContent = {
   figure: FigureKind
 }
 
-type FigureKind =
+export type FigureKind =
   | 'grip'
   | 'thread'
   | 'k'
@@ -29,6 +29,23 @@ type FigureKind =
   | 'round'
   | 'sheet'
   | 'wear'
+  | 'beam'
+  | 'shaft'
+  | 'spring'
+  | 'column'
+  | 'weld'
+  | 'bearing'
+  | 'air'
+  | 'stat'
+  | 'stack'
+  | 'gdt'
+  | 'motor'
+  | 'cost'
+  | 'time'
+  | 'material'
+  | 'force'
+  | 'area'
+  | 'fit'
 
 /** Hover, keyboard focus, and tap all open the same note. Tap pins it until Escape or a second tap. */
 export function InfoTip({ title, body, units, typical, figure }: InfoTipContent) {
@@ -215,8 +232,149 @@ function Sketch({ kind }: { kind: FigureKind }) {
           <path d="M40 48 L70 28 L100 40 L124 22" fill="none" stroke={stroke} />
         </>
       ) : null}
+      <Extra kind={kind} />
     </svg>
   )
+}
+
+export function Extra({ kind }: { kind: FigureKind }) {
+  const stroke = 'currentColor'
+  if (kind === 'beam') {
+    return (
+      <>
+        <path d="M18 50 H142" stroke={stroke} />
+        <path d="M30 50 V58 M130 50 V58" stroke={stroke} />
+        <path d="M80 18 V50" stroke={stroke} />
+        <text x="72" y="14" fontSize="9">P</text>
+        <text x="74" y="68" fontSize="8">L</text>
+      </>
+    )
+  }
+  if (kind === 'shaft') {
+    return (
+      <>
+        <rect x="28" y="24" width="104" height="24" fill="none" stroke={stroke} />
+        <path d="M80 24 V48" stroke={stroke} strokeDasharray="2 2" />
+        <text x="84" y="20" fontSize="8">d</text>
+      </>
+    )
+  }
+  if (kind === 'spring') {
+    return <path d="M30 36 H46 L54 20 L66 52 L78 20 L90 52 L102 20 L110 36 H130" fill="none" stroke={stroke} />
+  }
+  if (kind === 'column') {
+    return (
+      <>
+        <path d="M70 16 V56" stroke={stroke} />
+        <path d="M70 16 H90 M70 56 H50" stroke={stroke} />
+        <path d="M70 36 H98" stroke={stroke} />
+        <text x="102" y="40" fontSize="8">P</text>
+      </>
+    )
+  }
+  if (kind === 'weld') {
+    return (
+      <>
+        <path d="M24 48 H90 L120 24" fill="none" stroke={stroke} />
+        <path d="M90 48 L104 34" stroke={stroke} />
+        <text x="96" y="58" fontSize="8">leg</text>
+      </>
+    )
+  }
+  if (kind === 'bearing') {
+    return (
+      <>
+        <circle cx="80" cy="36" r="22" fill="none" stroke={stroke} />
+        <circle cx="80" cy="36" r="8" fill="none" stroke={stroke} />
+        <circle cx="80" cy="18" r="3" fill={stroke} />
+      </>
+    )
+  }
+  if (kind === 'air') {
+    return (
+      <>
+        <rect x="36" y="22" width="88" height="28" rx="14" fill="none" stroke={stroke} />
+        <path d="M36 36 H24 M124 36 H136" stroke={stroke} />
+        <text x="62" y="40" fontSize="8">bore</text>
+      </>
+    )
+  }
+  if (kind === 'stat') {
+    return <path d="M28 52 L48 40 L68 44 L88 24 L108 30 L132 16" fill="none" stroke={stroke} />
+  }
+  if (kind === 'stack') {
+    return (
+      <>
+        <rect x="40" y="12" width="80" height="12" fill="none" stroke={stroke} />
+        <rect x="40" y="28" width="80" height="12" fill="none" stroke={stroke} />
+        <rect x="40" y="44" width="80" height="12" fill="none" stroke={stroke} />
+      </>
+    )
+  }
+  if (kind === 'gdt') {
+    return (
+      <>
+        <rect x="20" y="24" width="120" height="24" fill="none" stroke={stroke} />
+        <path d="M52 24 V48 M88 24 V48" stroke={stroke} />
+        <text x="28" y="40" fontSize="8">⌖</text>
+      </>
+    )
+  }
+  if (kind === 'motor') {
+    return (
+      <>
+        <circle cx="58" cy="36" r="16" fill="none" stroke={stroke} />
+        <rect x="74" y="26" width="50" height="20" fill="none" stroke={stroke} />
+        <text x="86" y="40" fontSize="8">T</text>
+      </>
+    )
+  }
+  if (kind === 'cost') {
+    return <text x="48" y="44" fontSize="22">$</text>
+  }
+  if (kind === 'time') {
+    return (
+      <>
+        <circle cx="80" cy="36" r="20" fill="none" stroke={stroke} />
+        <path d="M80 36 V22 M80 36 H92" stroke={stroke} />
+      </>
+    )
+  }
+  if (kind === 'material') {
+    return (
+      <>
+        <rect x="36" y="16" width="88" height="40" fill="none" stroke={stroke} />
+        <text x="58" y="40" fontSize="9">E, Sy</text>
+      </>
+    )
+  }
+  if (kind === 'force') {
+    return (
+      <>
+        <path d="M28 36 H120" stroke={stroke} />
+        <path d="M108 28 L124 36 L108 44" fill="none" stroke={stroke} />
+        <text x="60" y="28" fontSize="9">F</text>
+      </>
+    )
+  }
+  if (kind === 'area') {
+    return (
+      <>
+        <rect x="36" y="16" width="88" height="40" fill="none" stroke={stroke} />
+        <text x="68" y="40" fontSize="9">A</text>
+      </>
+    )
+  }
+  if (kind === 'fit') {
+    return (
+      <>
+        <rect x="28" y="20" width="104" height="32" fill="none" stroke={stroke} />
+        <rect x="56" y="28" width="48" height="16" fill="none" stroke={stroke} />
+        <text x="64" y="18" fontSize="8">δ</text>
+      </>
+    )
+  }
+  return null
 }
 
 export function KnownSwitch({

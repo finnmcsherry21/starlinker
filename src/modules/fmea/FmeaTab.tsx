@@ -1,6 +1,8 @@
+import { fieldNote } from '@/data/fieldNotes'
 import { useState } from 'react'
 import { Empty, Page } from '@/components/Page'
-import { Button, Input, Segmented, SelectBox } from '@/components/ui'
+import { CellInput, CellSelect, TextField } from '@/components/UnitField'
+import { Button, Segmented } from '@/components/ui'
 import { actionPriority, compareFindings, rpn } from '@/lib/fmea'
 import { measuredCpk } from '@/lib/machine/studyLink'
 import { traceStack } from '@/lib/machine/trace'
@@ -31,7 +33,7 @@ export function FmeaTab() {
         )
       }
     >
-      <Segmented
+      <Segmented info={fieldNote("fmeatab.0")}
         label="Register"
         value={view}
         onChange={setView}
@@ -51,30 +53,30 @@ export function FmeaTab() {
                     <button type="button" className="text-xs text-fail" onClick={() => saveRows(rows.filter((entry) => entry.id !== row.id))}>Remove</button>
                   </div>
                   <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                    <Input aria-label="Item" placeholder="Item" value={row.item} onChange={(event) => saveRows(patch(rows, row.id, { item: event.target.value }))} />
-                    <Input aria-label="Failure mode" placeholder="Failure mode" value={row.failureMode} onChange={(event) => saveRows(patch(rows, row.id, { failureMode: event.target.value }))} />
-                    <Input aria-label="Effect" placeholder="Effect on the station" value={row.effect} onChange={(event) => saveRows(patch(rows, row.id, { effect: event.target.value }))} />
-                    <Input aria-label="Cause" placeholder="Cause" value={row.cause} onChange={(event) => saveRows(patch(rows, row.id, { cause: event.target.value }))} />
-                    <Input aria-label="Controls" placeholder="Current controls" value={row.controls} onChange={(event) => saveRows(patch(rows, row.id, { controls: event.target.value }))} />
-                    <Input aria-label="Action" placeholder="Action" value={row.action} onChange={(event) => saveRows(patch(rows, row.id, { action: event.target.value }))} />
-                    <Input aria-label="Owner" placeholder="Owner" value={row.owner} onChange={(event) => saveRows(patch(rows, row.id, { owner: event.target.value }))} />
-                    <Score label="Severity" value={row.severity} onChange={(severity) => saveRows(patch(rows, row.id, { severity }))} />
-                    <Score label="Occurrence" value={row.occurrence} onChange={(occurrence) => saveRows(patch(rows, row.id, { occurrence }))} />
-                    <Score label="Detection" value={row.detection} onChange={(detection) => saveRows(patch(rows, row.id, { detection }))} />
-                    <Input aria-label="Control plan" placeholder="Control plan" value={row.controlPlan} onChange={(event) => saveRows(patch(rows, row.id, { controlPlan: event.target.value }))} />
-                    <SelectBox aria-label="Linked stack" value={row.stackId} onChange={(event) => saveRows(patch(rows, row.id, { stackId: event.target.value }))}>
+                    <CellInput info={fieldNote('fmea.item')} label="Item" placeholder="Item" value={row.item} onChange={(event) => saveRows(patch(rows, row.id, { item: event.target.value }))} />
+                    <CellInput info={fieldNote('fmea.mode')} label="Failure mode" placeholder="Failure mode" value={row.failureMode} onChange={(event) => saveRows(patch(rows, row.id, { failureMode: event.target.value }))} />
+                    <CellInput info={fieldNote('fmea.effect')} label="Effect" placeholder="Effect on the station" value={row.effect} onChange={(event) => saveRows(patch(rows, row.id, { effect: event.target.value }))} />
+                    <CellInput info={fieldNote('fmea.cause')} label="Cause" placeholder="Cause" value={row.cause} onChange={(event) => saveRows(patch(rows, row.id, { cause: event.target.value }))} />
+                    <CellInput info={fieldNote('fmea.controls')} label="Controls" placeholder="Current controls" value={row.controls} onChange={(event) => saveRows(patch(rows, row.id, { controls: event.target.value }))} />
+                    <CellInput info={fieldNote('fmea.action')} label="Action" placeholder="Action" value={row.action} onChange={(event) => saveRows(patch(rows, row.id, { action: event.target.value }))} />
+                    <CellInput info={fieldNote('fmea.owner')} label="Owner" placeholder="Owner" value={row.owner} onChange={(event) => saveRows(patch(rows, row.id, { owner: event.target.value }))} />
+                    <Score note="fmea.severity" label="Severity" value={row.severity} onChange={(severity) => saveRows(patch(rows, row.id, { severity }))} />
+                    <Score note="fmea.occurrence" label="Occurrence" value={row.occurrence} onChange={(occurrence) => saveRows(patch(rows, row.id, { occurrence }))} />
+                    <Score note="fmea.detection" label="Detection" value={row.detection} onChange={(detection) => saveRows(patch(rows, row.id, { detection }))} />
+                    <CellInput info={fieldNote('fmea.plan')} label="Control plan" placeholder="Control plan" value={row.controlPlan} onChange={(event) => saveRows(patch(rows, row.id, { controlPlan: event.target.value }))} />
+                    <CellSelect info={fieldNote('fmea.stack')} label="Linked stack" value={row.stackId} onChange={(event) => saveRows(patch(rows, row.id, { stackId: event.target.value }))}>
                       <option value="">No stack</option>
                       {projectStacks.map((stack) => <option key={stack.id} value={stack.id}>{stack.name}</option>)}
-                    </SelectBox>
-                    <SelectBox aria-label="Linked Cpk" value={row.cpkStudyId} onChange={(event) => saveRows(patch(rows, row.id, { cpkStudyId: event.target.value }))}>
+                    </CellSelect>
+                    <CellSelect info={fieldNote('fmea.cpk')} label="Linked Cpk" value={row.cpkStudyId} onChange={(event) => saveRows(patch(rows, row.id, { cpkStudyId: event.target.value }))}>
                       <option value="">No Cpk study</option>
                       {projectCpk.map((study) => <option key={study.id} value={study.id}>{study.name}</option>)}
-                    </SelectBox>
-                    <SelectBox aria-label="Status" value={row.status} onChange={(event) => saveRows(patch(rows, row.id, { status: event.target.value as FmeaRow['status'] }))}>
+                    </CellSelect>
+                    <CellSelect info={fieldNote('fmea.status')} label="Status" value={row.status} onChange={(event) => saveRows(patch(rows, row.id, { status: event.target.value as FmeaRow['status'] }))}>
                       <option value="open">Open</option>
                       <option value="doing">Doing</option>
                       <option value="closed">Closed</option>
-                    </SelectBox>
+                    </CellSelect>
                   </div>
                   <StackNote rowStack={row.stackId} stacks={projectStacks} studies={projectCpk} />
                 </article>
@@ -87,22 +89,22 @@ export function FmeaTab() {
           {[...riskRows].sort((a, b) => IMPACT[b.impact] - IMPACT[a.impact]).map((risk) => (
             <article key={risk.id} className="rounded-lg border border-line bg-panel p-3">
               <div className="flex justify-between gap-2">
-                <Input aria-label="Risk title" value={risk.title} onChange={(event) => saveRisks(patch(riskRows, risk.id, { title: event.target.value }))} />
+                <CellInput info={fieldNote('risk.title')} label="Risk title" value={risk.title} onChange={(event) => saveRisks(patch(riskRows, risk.id, { title: event.target.value }))} />
                 <button type="button" className="text-xs text-fail" onClick={() => saveRisks(riskRows.filter((entry) => entry.id !== risk.id))}>Remove</button>
               </div>
-              <textarea aria-label="Risk detail" className="mt-2 min-h-16 w-full rounded-md border border-line bg-panel px-2 py-1 text-sm" value={risk.detail} onChange={(event) => saveRisks(patch(riskRows, risk.id, { detail: event.target.value }))} />
+              <TextField label="Detail" info={fieldNote('risk.detail')} multiline value={risk.detail} onChange={(value) => saveRisks(patch(riskRows, risk.id, { detail: value }))} />
               <div className="mt-2 grid gap-2 sm:grid-cols-3">
-                <SelectBox aria-label="Impact" value={risk.impact} onChange={(event) => saveRisks(patch(riskRows, risk.id, { impact: event.target.value as RiskItem['impact'] }))}>
+                <CellSelect info={fieldNote('risk.impact')} label="Impact" value={risk.impact} onChange={(event) => saveRisks(patch(riskRows, risk.id, { impact: event.target.value as RiskItem['impact'] }))}>
                   <option value="low">Low</option>
                   <option value="medium">Medium</option>
                   <option value="high">High</option>
-                </SelectBox>
-                <SelectBox aria-label="Risk status" value={risk.status} onChange={(event) => saveRisks(patch(riskRows, risk.id, { status: event.target.value as RiskItem['status'] }))}>
+                </CellSelect>
+                <CellSelect info={fieldNote('risk.status')} label="Risk status" value={risk.status} onChange={(event) => saveRisks(patch(riskRows, risk.id, { status: event.target.value as RiskItem['status'] }))}>
                   <option value="open">Open</option>
                   <option value="watching">Watching</option>
                   <option value="closed">Closed</option>
-                </SelectBox>
-                <Input aria-label="Risk owner" placeholder="Owner" value={risk.owner} onChange={(event) => saveRisks(patch(riskRows, risk.id, { owner: event.target.value }))} />
+                </CellSelect>
+                <CellInput info={fieldNote('risk.owner')} label="Owner" placeholder="Owner" value={risk.owner} onChange={(event) => saveRisks(patch(riskRows, risk.id, { owner: event.target.value }))} />
               </div>
             </article>
           ))}
@@ -112,14 +114,13 @@ export function FmeaTab() {
   )
 }
 
-function Score({ label, value, onChange }: { label: string; value: number; onChange: (value: number) => void }) {
+function Score({ label, note, value, onChange }: { label: string; note: string; value: number; onChange: (value: number) => void }) {
   return (
-    <label className="text-sm">
-      {label}
-      <SelectBox aria-label={label} className="mt-1" value={value} onChange={(event) => onChange(Number(event.target.value))}>
+    <div className="text-sm">
+      <CellSelect info={fieldNote(note)} label={label} value={String(value)} onChange={(event) => onChange(Number(event.target.value))}>
         {Array.from({ length: 10 }, (_, index) => index + 1).map((score) => <option key={score} value={score}>{score}</option>)}
-      </SelectBox>
-    </label>
+      </CellSelect>
+    </div>
   )
 }
 

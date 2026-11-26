@@ -1,6 +1,8 @@
+import { fieldNote } from '@/data/fieldNotes'
 import { useMemo } from 'react'
 import { CalculatorShell } from '@/components/CalculatorShell'
 import { Callout, Quantity, SafetyBadge } from '@/components/Readout'
+import { KnownSwitch } from '@/components/InfoTip'
 import { UnitField, SelectField } from '@/components/UnitField'
 import { Button, Segmented } from '@/components/ui'
 import { useDraft } from '@/hooks/useDraft'
@@ -119,7 +121,7 @@ export function MotorCalc() {
       }
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Segmented
+        <Segmented info={fieldNote("motorcalc.0")}
           label="Drive"
           value={values.drive}
           onChange={(drive) => set('drive', drive)}
@@ -136,47 +138,53 @@ export function MotorCalc() {
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         {values.drive === 'rotary' ? (
-          <UnitField label="Move angle" dimension="angle" value={values.angle} onChange={(value) => set('angle', value)} />
+          <UnitField info={fieldNote("motorcalc.1")} label="Move angle" dimension="angle" value={values.angle} onChange={(value) => set('angle', value)} />
         ) : (
-          <UnitField label="Move distance" dimension="length" value={values.distance} onChange={(value) => set('distance', value)} />
+          <UnitField info={fieldNote("motorcalc.2")} label="Move distance" dimension="length" value={values.distance} onChange={(value) => set('distance', value)} />
         )}
-        <UnitField label="Move time" dimension="time" value={values.move} onChange={(value) => set('move', value)} />
-        <UnitField label="Accel time" dimension="time" value={values.accel} onChange={(value) => set('accel', value)} hint="Decel uses the same time." />
-        <UnitField label="Cycle time" dimension="time" value={values.cycle} onChange={(value) => set('cycle', value)} hint="Includes the dwell after the move." />
-        <UnitField label="Efficiency" dimension="dimensionless" value={values.efficiency} onChange={(value) => set('efficiency', value)} hint="Ballscrew ~0.9. Acme often 0.3–0.5. Belt ~0.95." />
-        <UnitField label="Torque safety factor" dimension="dimensionless" value={values.sf} onChange={(value) => set('sf', value)} />
+        <UnitField info={fieldNote("motorcalc.3")} label="Move time" dimension="time" value={values.move} onChange={(value) => set('move', value)} />
+        <UnitField info={fieldNote("motorcalc.4")} label="Accel time" dimension="time" value={values.accel} onChange={(value) => set('accel', value)} hint="Decel uses the same time." />
+        <UnitField info={fieldNote("motorcalc.5")} label="Cycle time" dimension="time" value={values.cycle} onChange={(value) => set('cycle', value)} hint="Includes the dwell after the move." />
+        <UnitField info={fieldNote("motorcalc.6")} label="Efficiency" dimension="dimensionless" value={values.efficiency} onChange={(value) => set('efficiency', value)} hint="Ballscrew ~0.9. Acme often 0.3–0.5. Belt ~0.95." />
+        <UnitField info={fieldNote("motorcalc.7")} label="Torque safety factor" dimension="dimensionless" value={values.sf} onChange={(value) => set('sf', value)} />
         {values.drive !== 'rotary' ? (
           <>
-            <UnitField label="Moving mass" dimension="mass" value={values.mass} onChange={(value) => set('mass', value)} />
-            <UnitField label="Process plus friction force" dimension="force" value={values.force} onChange={(value) => set('force', value)} />
-            <SelectField label="Axis" value={values.vertical} onChange={(value) => set('vertical', value)}>
+            <UnitField info={fieldNote("motorcalc.8")} label="Moving mass" dimension="mass" value={values.mass} onChange={(value) => set('mass', value)} />
+            <UnitField info={fieldNote("motorcalc.9")} label="Process plus friction force" dimension="force" value={values.force} onChange={(value) => set('force', value)} />
+            <SelectField info={fieldNote("motorcalc.10")} label="Axis" value={values.vertical} onChange={(value) => set('vertical', value)}>
               <option value="no">Horizontal</option>
               <option value="yes">Vertical, gravity added</option>
             </SelectField>
           </>
         ) : (
           <>
-            <UnitField label="Load inertia" dimension="massMoment" value={values.rotaryInertia} onChange={(value) => set('rotaryInertia', value)} />
-            <UnitField label="Friction torque" dimension="torque" value={values.friction} onChange={(value) => set('friction', value)} />
+            <UnitField info={fieldNote("motorcalc.11")} label="Load inertia" dimension="massMoment" value={values.rotaryInertia} onChange={(value) => set('rotaryInertia', value)} />
+            <UnitField info={fieldNote("motorcalc.12")} label="Friction torque" dimension="torque" value={values.friction} onChange={(value) => set('friction', value)} />
           </>
         )}
         {values.drive === 'screw' ? (
           <>
-            <UnitField label="Lead" dimension="length" value={values.lead} onChange={(value) => set('lead', value)} hint="Advance per revolution." />
-            <UnitField label="Screw diameter" dimension="length" value={values.screwDiameter} onChange={(value) => set('screwDiameter', value)} hint="Solid round approximation. 0 skips it." />
-            <UnitField label="Screw length" dimension="length" value={values.screwLength} onChange={(value) => set('screwLength', value)} />
-            <UnitField label="Screw density" dimension="density" value={values.density} onChange={(value) => set('density', value)} />
+            <UnitField info={fieldNote("motorcalc.13")} label="Lead" dimension="length" value={values.lead} onChange={(value) => set('lead', value)} hint="Advance per revolution." />
+            <UnitField info={fieldNote("motorcalc.14")} label="Screw diameter" dimension="length" value={values.screwDiameter} onChange={(value) => set('screwDiameter', value)} hint="Solid round approximation. 0 skips it." />
+            <UnitField info={fieldNote("motorcalc.15")} label="Screw length" dimension="length" value={values.screwLength} onChange={(value) => set('screwLength', value)} />
+            <UnitField info={fieldNote("motorcalc.16")} label="Screw density" dimension="density" value={values.density} onChange={(value) => set('density', value)} />
           </>
         ) : null}
         {values.drive === 'belt' ? (
-          <UnitField label="Pulley pitch diameter" dimension="length" value={values.pulley} onChange={(value) => set('pulley', value)} />
+          <UnitField info={fieldNote("motorcalc.17")} label="Pulley pitch diameter" dimension="length" value={values.pulley} onChange={(value) => set('pulley', value)} />
         ) : null}
         {values.drive !== 'rotary' ? (
-          <UnitField label="Extra inertia at the motor" dimension="massMoment" value={values.extra} onChange={(value) => set('extra', value)} hint="Coupling, pulley, or gearbox reflected to the motor." />
+          <UnitField info={fieldNote("motorcalc.18")} label="Extra inertia at the motor" dimension="massMoment" value={values.extra} onChange={(value) => set('extra', value)} hint="Coupling, pulley, or gearbox reflected to the motor." />
         ) : null}
-        <UnitField label="Candidate continuous torque" dimension="torque" value={values.motorCont} onChange={(value) => set('motorCont', value)} hint="Blank skips the pass/fail." />
-        <UnitField label="Candidate peak torque" dimension="torque" value={values.motorPeak} onChange={(value) => set('motorPeak', value)} />
-        <UnitField label="Candidate rotor inertia" dimension="massMoment" value={values.motorJ} onChange={(value) => set('motorJ', value)} />
+        <KnownSwitch on={values['use:motorCont'] !== 'no'} onChange={(on) => set('use:motorCont', on ? 'yes' : 'no')}>
+          <UnitField info={fieldNote("motorcalc.19")} label="Candidate continuous torque" dimension="torque" value={values.motorCont} onChange={(value) => set('motorCont', value)} optional disabled={values['use:motorCont'] === 'no'} hint="Blank, or the switch off, skips the pass/fail." />
+        </KnownSwitch>
+        <KnownSwitch on={values['use:motorPeak'] !== 'no'} onChange={(on) => set('use:motorPeak', on ? 'yes' : 'no')}>
+          <UnitField info={fieldNote("motorcalc.20")} label="Candidate peak torque" dimension="torque" value={values.motorPeak} onChange={(value) => set('motorPeak', value)} optional disabled={values['use:motorPeak'] === 'no'} />
+        </KnownSwitch>
+        <KnownSwitch on={values['use:motorJ'] !== 'no'} onChange={(on) => set('use:motorJ', on ? 'yes' : 'no')}>
+          <UnitField info={fieldNote("motorcalc.21")} label="Candidate rotor inertia" dimension="massMoment" value={values.motorJ} onChange={(value) => set('motorJ', value)} optional disabled={values['use:motorJ'] === 'no'} />
+        </KnownSwitch>
       </div>
     </CalculatorShell>
   )
@@ -230,9 +238,9 @@ function compute(values: Record<string, string>) {
     sizing = sized
     travelSpeed = sized.profile.peakVelocity
   }
-  const motorPeak = values.motorPeak.trim() ? read(values, 'motorPeak', 'torque', 'Peak torque') : null
-  const motorCont = values.motorCont.trim() ? read(values, 'motorCont', 'torque', 'Continuous torque') : null
-  const motorJ = values.motorJ.trim() ? read(values, 'motorJ', 'massMoment', 'Motor inertia') : null
+  const motorPeak = values['use:motorPeak'] !== 'no' && values.motorPeak.trim() ? read(values, 'motorPeak', 'torque', 'Peak torque') : null
+  const motorCont = values['use:motorCont'] !== 'no' && values.motorCont.trim() ? read(values, 'motorCont', 'torque', 'Continuous torque') : null
+  const motorJ = values['use:motorJ'] !== 'no' && values.motorJ.trim() ? read(values, 'motorJ', 'massMoment', 'Motor inertia') : null
   const rpm = (Math.abs(sizing.shaftSpeed) * 60) / (2 * Math.PI)
   const moveTime = sizing.profile.accelTime + sizing.profile.coastTime + sizing.profile.decelTime
   const advice = recommendDrive({

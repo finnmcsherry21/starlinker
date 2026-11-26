@@ -1,6 +1,8 @@
+import { fieldNote } from '@/data/fieldNotes'
 import { useMemo } from 'react'
 import { CalculatorShell } from '@/components/CalculatorShell'
 import { Callout, Quantity, SafetyBadge } from '@/components/Readout'
+import { KnownSwitch } from '@/components/InfoTip'
 import { SelectField, UnitField } from '@/components/UnitField'
 import { Button } from '@/components/ui'
 import { useDraft } from '@/hooks/useDraft'
@@ -45,8 +47,8 @@ export function SpringCalc() {
           wire,
           meanDiameter: mean,
           activeCoils: coils,
-          force: values.force.trim() ? read(values, 'force', 'force', 'Force') : null,
-          allowableShear: values.allowable.trim() ? read(values, 'allowable', 'pressure', 'Allowable shear') : null,
+          force: values['use:force'] !== 'no' && values.force.trim() ? read(values, 'force', 'force', 'Force') : null,
+          allowableShear: values['use:allowable'] !== 'no' && values.allowable.trim() ? read(values, 'allowable', 'pressure', 'Allowable shear') : null,
         })
         return { spring, wire, coils, solve, target: read(values, 'sf', 'dimensionless', 'Safety factor') }
       }),
@@ -91,20 +93,23 @@ export function SpringCalc() {
         <Button variant="ghost" size="sm" onClick={() => replace(EXAMPLE)}>Reset example</Button>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
-        <SelectField label="Solve for" value={values.solve ?? 'forward'} onChange={(value) => set('solve', value)}>
+        <SelectField info={fieldNote("springcalc.0")} label="Solve for" value={values.solve ?? 'forward'} onChange={(value) => set('solve', value)}>
           <option value="forward">Rate, from the wire and the coils</option>
           <option value="coils">Active coils, from a target rate</option>
           <option value="wire">Wire diameter, from a target rate</option>
         </SelectField>
         {(values.solve ?? 'forward') !== 'forward' ? (
-          <UnitField label="Target rate" dimension="stiffness" value={values.targetRate ?? '5000 N/m'} onChange={(value) => set('targetRate', value)} />
+          <UnitField info={fieldNote("springcalc.1")} label="Target rate" dimension="stiffness" value={values.targetRate ?? '5000 N/m'} onChange={(value) => set('targetRate', value)} />
         ) : null}
-        <UnitField label="Wire diameter" symbol="d" dimension="length" value={values.wire} onChange={(value) => set('wire', value)} />
-        <UnitField label="Mean coil diameter" symbol="D" dimension="length" value={values.diameter} onChange={(value) => set('diameter', value)} hint="Centerline to centerline, not the outside diameter." />
-        <UnitField label="Active coils" symbol="Na" dimension="dimensionless" value={values.coils} onChange={(value) => set('coils', value)} />
-        <UnitField label="Shear modulus" symbol="G" dimension="pressure" value={values.modulus} onChange={(value) => set('modulus', value)} hint="About 79 GPa for steel wire. Not the part-material E." />
-        <UnitField label="Force" symbol="F" dimension="force" value={values.force} onChange={(value) => set('force', value)} hint="Blank skips the stress." />
-        <SelectField label="Allowable preset" value={values.preset} onChange={(preset) => {
+        <UnitField info={fieldNote("springcalc.2")} label="Wire diameter" symbol="d" dimension="length" value={values.wire} onChange={(value) => set('wire', value)} />
+        <UnitField info={fieldNote("springcalc.3")} label="Mean coil diameter" symbol="D" dimension="length" value={values.diameter} onChange={(value) => set('diameter', value)} hint="Centerline to centerline, not the outside diameter." />
+        <UnitField info={fieldNote("springcalc.4")} label="Active coils" symbol="Na" dimension="dimensionless" value={values.coils} onChange={(value) => set('coils', value)} />
+        <UnitField info={fieldNote("springcalc.5")} label="Shear modulus" symbol="G" dimension="pressure" value={values.modulus} onChange={(value) => set('modulus', value)} hint="About 79 GPa for steel wire. Not the part-material E." />
+        <KnownSwitch on={values['use:force'] !== 'no'} onChange={(on) => set('use:force', on ? 'yes' : 'no')}>
+          <UnitField info={fieldNote("springcalc.6")} label="Force" symbol="F" dimension="force" value={values.force} onChange={(value) => set('force', value)} optional disabled={values['use:force'] === 'no'} hint="Blank, or the switch off, skips the stress." />
+          {values['use:force'] === 'no' ? <p className="text-xs text-muted">Force: Not evaluated (input off).</p> : null}
+        </KnownSwitch>
+        <SelectField info={fieldNote("springcalc.7")} label="Allowable preset" value={values.preset} onChange={(preset) => {
           const match = ALLOWABLES.find((entry) => entry.id === preset)
           replace({ ...values, preset, allowable: match?.value || values.allowable })
         }}>
@@ -112,8 +117,11 @@ export function SpringCalc() {
             <option key={entry.id} value={entry.id}>{entry.label}</option>
           ))}
         </SelectField>
-        <UnitField label="Allowable shear" dimension="pressure" value={values.allowable} onChange={(value) => set('allowable', value)} />
-        <UnitField label="Safety factor target" dimension="dimensionless" value={values.sf} onChange={(value) => set('sf', value)} />
+        <KnownSwitch on={values['use:allowable'] !== 'no'} onChange={(on) => set('use:allowable', on ? 'yes' : 'no')}>
+          <UnitField info={fieldNote("springcalc.8")} label="Allowable shear" dimension="pressure" value={values.allowable} onChange={(value) => set('allowable', value)} optional disabled={values['use:allowable'] === 'no'} />
+          {values['use:allowable'] === 'no' ? <p className="text-xs text-muted">Allowable shear: Not evaluated (input off).</p> : null}
+        </KnownSwitch>
+        <UnitField info={fieldNote("springcalc.9")} label="Safety factor target" dimension="dimensionless" value={values.sf} onChange={(value) => set('sf', value)} />
       </div>
     </CalculatorShell>
   )

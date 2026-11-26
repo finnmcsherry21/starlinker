@@ -1,7 +1,9 @@
+import { fieldNote } from '@/data/fieldNotes'
 import { useState } from 'react'
 import { Empty, Page } from '@/components/Page'
 import { Callout } from '@/components/Readout'
-import { Button, Input, Segmented, SelectBox } from '@/components/ui'
+import { CellInput, CellSelect, CheckField, TextField } from '@/components/UnitField'
+import { Button, Segmented } from '@/components/ui'
 import { checklistProgress, completionRollup } from '@/lib/checklistProgress'
 import { CHECKLISTS } from '@/data/checklists'
 import { actionPriority } from '@/lib/fmea'
@@ -46,7 +48,7 @@ export function TrackerTab() {
         <p className="text-sm text-muted">{progress.done} of {progress.total} to-dos done. Checklist {lists.closed} of {lists.total}. Rollup {rolled.toFixed(0)}%.</p>
         {progress.reason ? <div className="mt-2"><Callout tone="warn">{progress.reason}</Callout></div> : null}
       </div>
-      <Segmented
+      <Segmented info={fieldNote("trackertab.0")}
         label="Tracker view"
         value={view}
         onChange={setView}
@@ -67,13 +69,10 @@ export function TrackerTab() {
           <ul className="space-y-2">
             {shown.map((todo) => (
               <li key={todo.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-panel px-3 py-2">
-                <input aria-label={`Done: ${todo.title || 'to-do'}`} type="checkbox" checked={todo.done} onChange={(event) => saveTodos(items.map((entry) => entry.id === todo.id ? { ...entry, done: event.target.checked } : entry))} />
-                <Input aria-label="To-do" className="min-w-40 flex-1" value={todo.title} onChange={(event) => saveTodos(items.map((entry) => entry.id === todo.id ? { ...entry, title: event.target.value } : entry))} />
-                <Input aria-label="Group" className="w-28" value={todo.group} onChange={(event) => saveTodos(items.map((entry) => entry.id === todo.id ? { ...entry, group: event.target.value } : entry))} />
-                <label className="flex items-center gap-1 text-xs text-muted">
-                  <input type="checkbox" checked={todo.revisit} onChange={(event) => saveTodos(items.map((entry) => entry.id === todo.id ? { ...entry, revisit: event.target.checked } : entry))} />
-                  Revisit
-                </label>
+                <CheckField info={fieldNote('todo.done')} label="Done" checked={todo.done} onChange={(on) => saveTodos(items.map((entry) => entry.id === todo.id ? { ...entry, done: on } : entry))} />
+                <CellInput info={fieldNote('todo.title')} label="To-do" className="min-w-40 flex-1" value={todo.title} onChange={(event) => saveTodos(items.map((entry) => entry.id === todo.id ? { ...entry, title: event.target.value } : entry))} />
+                <CellInput info={fieldNote('todo.group')} label="Group" className="w-28" value={todo.group} onChange={(event) => saveTodos(items.map((entry) => entry.id === todo.id ? { ...entry, group: event.target.value } : entry))} />
+                <CheckField info={fieldNote('todo.revisit')} label="Revisit" checked={todo.revisit} onChange={(on) => saveTodos(items.map((entry) => entry.id === todo.id ? { ...entry, revisit: on } : entry))} />
                 <button type="button" className="text-xs text-fail" onClick={() => saveTodos(items.filter((entry) => entry.id !== todo.id))}>Remove</button>
               </li>
             ))}
@@ -122,12 +121,8 @@ function Gantt({
   return (
     <div className="space-y-3">
       <div className="grid gap-3 sm:grid-cols-[12rem_minmax(0,1fr)]">
-        <label className="text-sm">Schedule start
-          <Input className="mt-1" aria-label="Schedule start" type="date" value={anchor} onChange={(event) => onAnchor(event.target.value)} />
-        </label>
-        <label className="text-sm">Holidays, one YYYY-MM-DD per line
-          <textarea className="mt-1 min-h-16 w-full rounded-md border border-line bg-panel px-2 py-1 font-mono text-sm outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-2" aria-label="Holidays" value={holidays} onChange={(event) => onHolidays(event.target.value)} />
-        </label>
+        <TextField label="Schedule start" info={fieldNote('gantt.start')} type="date" value={anchor} onChange={onAnchor} />
+        <TextField label="Holidays, one YYYY-MM-DD per line" info={fieldNote('gantt.holidays')} multiline value={holidays} onChange={onHolidays} />
       </div>
       <p className="text-xs text-muted">Durations are working days. Saturday and Sunday are skipped, and so is each holiday. A milestone has no duration.</p>
       {pathError ? <Callout tone="warn">{pathError}</Callout> : null}
@@ -143,33 +138,28 @@ function Gantt({
         return (
           <div key={task.id} className="rounded-lg border border-line bg-panel p-3">
             <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_8rem_auto]">
-              <Input aria-label="Task name" value={task.name} onChange={(event) => patchTask(tasks, task.id, { name: event.target.value }, onChange)} />
-              <label className="text-xs text-muted">Working days
-                <Input aria-label={`Duration for ${task.name || 'task'}`} className="mt-1" inputMode="numeric" disabled={task.milestone} value={task.milestone ? '0' : String(task.duration)} onChange={(event) => {
-                  const duration = Number(event.target.value)
+              <CellInput info={fieldNote('gantt.name')} label="Task name" value={task.name} onChange={(event) => patchTask(tasks, task.id, { name: event.target.value }, onChange)} />
+              <TextField label="Working days" info={fieldNote('gantt.duration')} disabled={task.milestone} value={task.milestone ? '0' : String(task.duration)} onChange={(value) => {
+                  const duration = Number(value)
                   if (!Number.isFinite(duration) || duration < 1) return
                   patchTask(tasks, task.id, { duration }, onChange)
                 }} />
-              </label>
-              <label className="flex items-center gap-2 text-sm">
-                <input type="checkbox" checked={task.milestone} onChange={(event) => patchTask(tasks, task.id, { milestone: event.target.checked, duration: event.target.checked ? 0 : Math.max(1, task.duration) }, onChange)} />
-                Milestone
-              </label>
+              <CheckField info={fieldNote('gantt.milestone')} label="Milestone" checked={task.milestone} onChange={(on) => patchTask(tasks, task.id, { milestone: on, duration: on ? 0 : Math.max(1, task.duration) }, onChange)} />
             </div>
             <ul className="mt-2 space-y-2">
               {task.predecessors.map((link, index) => (
                 <li key={`${link.predecessorId}-${index}`} className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_6rem_6rem_auto]">
-                  <SelectBox aria-label={`Predecessor ${index + 1} for ${task.name || 'task'}`} value={link.predecessorId} onChange={(event) => replaceLink(tasks, task, index, { ...link, predecessorId: event.target.value }, onChange)}>
+                  <CellSelect info={fieldNote('gantt.predecessor')} label={`Predecessor ${index + 1}`} value={link.predecessorId} onChange={(event) => replaceLink(tasks, task, index, { ...link, predecessorId: event.target.value }, onChange)}>
                     <option value="">Choose a task</option>
                     {tasks.filter((entry) => entry.id !== task.id).map((entry) => <option key={entry.id} value={entry.id}>{entry.name || 'Untitled'}</option>)}
-                  </SelectBox>
-                  <SelectBox aria-label={`Dependency type ${index + 1}`} value={link.type} onChange={(event) => replaceLink(tasks, task, index, { ...link, type: event.target.value as DependencyType }, onChange)}>
+                  </CellSelect>
+                  <CellSelect info={fieldNote('gantt.type')} label={`Dependency type ${index + 1}`} value={link.type} onChange={(event) => replaceLink(tasks, task, index, { ...link, type: event.target.value as DependencyType }, onChange)}>
                     <option value="FS">FS</option>
                     <option value="SS">SS</option>
                     <option value="FF">FF</option>
                     <option value="SF">SF</option>
-                  </SelectBox>
-                  <Input aria-label={`Lag days ${index + 1}`} inputMode="numeric" value={String(link.lag)} onChange={(event) => {
+                  </CellSelect>
+                  <CellInput info={fieldNote('gantt.lag')} label={`Lag days ${index + 1}`} inputMode="numeric" value={String(link.lag)} onChange={(event) => {
                     const lag = Number(event.target.value)
                     if (!Number.isFinite(lag)) return
                     replaceLink(tasks, task, index, { ...link, lag }, onChange)
