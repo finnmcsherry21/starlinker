@@ -50,6 +50,11 @@ const SYNONYMS: Record<string, string[]> = {
   fmea: ['pfmea'],
   gantt: ['tracker schedule'],
   oee: ['takt'],
+  dowel: ['locating pin', 'diamond pin'],
+  'locating pin': ['diamond pin', 'dowel'],
+  'diamond pin': ['relieved pin', 'locating pin'],
+  'relieved pin': ['diamond pin'],
+  '2 pin locating': ['locating pin', 'diamond pin'],
 }
 
 const CALCULATOR_KEYWORDS: Record<CalculatorId, string[]> = {
@@ -79,6 +84,7 @@ const CALCULATOR_KEYWORDS: Record<CalculatorId, string[]> = {
   vacuum: ['cup', 'suction', 'vacuum', 'grip'],
   budget: ['abbe', 'error budget', 'rss'],
   fixture: ['3-2-1', 'clamp', 'locator', 'diamond pin', 'nest'],
+  locating: ['dowel', 'locating pin', 'diamond pin', 'relieved pin', '2-pin locating', 'land width', 'float'],
   safety: ['iso 13849', 'plr', 'lug', 'hazard'],
   niosh: ['lift', 'lifting index', 'ergonomics', 'niosh'],
   balance: ['line balance', 'takt', 'station'],

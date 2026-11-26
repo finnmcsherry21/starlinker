@@ -37,6 +37,7 @@ const FIELD: Record<CalculatorId, Dimension> = {
   vacuum: 'length',
   budget: 'length',
   fixture: 'length',
+  locating: 'length',
   safety: 'force',
   niosh: 'length',
   balance: 'time',

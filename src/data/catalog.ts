@@ -182,6 +182,13 @@ export const CALCULATORS = [
     hidden: false,
   },
   {
+    id: 'locating',
+    group: 'Fixtures',
+    title: 'Locating pins',
+    summary: 'One round pin and one diamond pin. Clearance, float, land width, and whether the part still goes on.',
+    hidden: false,
+  },
+  {
     id: 'safety',
     group: 'Safety',
     title: 'Safety triage',

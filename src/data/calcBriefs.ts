@@ -236,6 +236,19 @@ export const CALC_BRIEFS: Record<string, CalcBrief> = {
     ],
     validation: 'An angle of 0.001 rad at 100 mm of offset contributes 0.1 mm. Shares match t² / Σt².',
   },
+  locating: {
+    instructions: [
+      'Enter each hole and each pin as a nominal with a plus and a minus. Both amounts are positive.',
+      'The ± on the part center distance and the ± on the fixture add. That sum is the mismatch the diamond pin has to swallow.',
+      'Float uses the loosest clearance. The land check uses the tightest diamond clearance and the largest diamond pin.',
+    ],
+    reference: [
+      { source: 'Carr Lane diamond-pin relief: maximum land w = C d / V.' },
+      { source: 'SME Fundamentals of Tool Design and Machinery’s Handbook locating-pin practice, for the round pin and the two-pin arrangement.' },
+      { source: 'Shigley press and shrink fits (Lamé) when the pin is pressed into the plate.' },
+    ],
+    validation: 'An 8 mm hole +0.015/0 on a 7.990 mm pin +0/−0.009 leaves 0.010 mm tight and 0.034 mm loose. Diamond land follows w = C d / V.',
+  },
   fixture: {
     instructions: [
       '3-2-1 is three primary, two secondary, one tertiary locator.',

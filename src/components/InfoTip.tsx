@@ -46,6 +46,7 @@ export type FigureKind =
   | 'force'
   | 'area'
   | 'fit'
+  | 'diamond'
 
 /** Hover, keyboard focus, and tap all open the same note. Tap pins it until Escape or a second tap. */
 export function InfoTip({ title, body, units, typical, figure }: InfoTipContent) {
@@ -371,6 +372,16 @@ export function Extra({ kind }: { kind: FigureKind }) {
         <rect x="28" y="20" width="104" height="32" fill="none" stroke={stroke} />
         <rect x="56" y="28" width="48" height="16" fill="none" stroke={stroke} />
         <text x="64" y="18" fontSize="8">δ</text>
+      </>
+    )
+  }
+  if (kind === 'diamond') {
+    return (
+      <>
+        <circle cx="42" cy="36" r="12" fill="none" stroke={stroke} />
+        <path d="M78 20 L108 36 L78 52 L68 36 Z" fill="none" stroke={stroke} />
+        <path d="M54 36 H68" stroke={stroke} />
+        <text x="86" y="18" fontSize="8">w</text>
       </>
     )
   }

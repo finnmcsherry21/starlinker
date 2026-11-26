@@ -961,6 +961,27 @@ export const EQUATIONS: Equation[] = [
       solve: (v) => ({ hertz: cantileverBeamFrequency(v.modulus, v.inertia, v.mu, v.length).hertz }),
     },
   },
+  {
+    id: 'locating-pins',
+    topic: 'Fixtures',
+    title: 'Round and diamond locating pins',
+    keywords: ['dowel', 'locating pin', 'diamond pin', 'relieved pin', '2-pin locating', 'land', 'float'],
+    latex: String.raw`w=\dfrac{Cd}{V},\quad \delta=\dfrac{C}{2},\quad \theta=\arctan\dfrac{C}{2L}`,
+    variables: [
+      { symbol: 'C', name: 'Diametral clearance', meaning: 'Hole diameter minus pin diameter. Tight uses the smallest hole and the largest pin.', unit: 'mm' },
+      { symbol: 'd', name: 'Diamond pin diameter', meaning: 'Largest diamond pin, used in the land formula.', unit: 'mm' },
+      { symbol: 'V', name: 'Center mismatch', meaning: 'Part center-distance tolerance plus the fixture tolerance.', unit: 'mm' },
+      { symbol: 'w', name: 'Land width', meaning: 'Maximum diamond land that still assembles. w = C d / V.', unit: 'mm' },
+      { symbol: 'δ', name: 'Radial float', meaning: 'Half the loosest round-pin clearance.', unit: 'mm' },
+      { symbol: 'L', name: 'Center distance', meaning: 'Nominal distance between the two pins.', unit: 'mm' },
+      { symbol: 'θ', name: 'Angular float', meaning: 'Rotation about the round pin from the diamond-pin clearance.', unit: 'degrees' },
+    ],
+    assumptions: [
+      'Carr Lane diamond-pin relief and the same small-clearance relation used in fixture design. C in the land formula is the tight clearance.',
+      'Float uses the loose clearance. This is not a GD&T true-position stack. You enter the center tolerances.',
+    ],
+    rich: { id: 'locating' },
+  },
 ]
 
 export const TOPICS = [...new Set(EQUATIONS.map((equation) => equation.topic))]

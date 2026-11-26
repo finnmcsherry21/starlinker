@@ -33,6 +33,7 @@ export const CALCULATOR_VIEWS: Record<CalculatorId, LazyExoticComponent<Componen
   vacuum: view(() => import('@/modules/calculators/PlantCalcs'), 'VacuumCalc'),
   budget: view(() => import('@/modules/calculators/PlantCalcs'), 'BudgetCalc'),
   fixture: view(() => import('@/modules/calculators/PlantCalcs'), 'FixtureCalc'),
+  locating: view(() => import('@/modules/calculators/LocatingCalc'), 'LocatingCalc'),
   safety: view(() => import('@/modules/calculators/PlantCalcs'), 'SafetyCalc'),
   niosh: view(() => import('@/modules/calculators/QualityCalcs'), 'NioshCalc'),
   balance: view(() => import('@/modules/calculators/QualityCalcs'), 'BalanceCalc'),
