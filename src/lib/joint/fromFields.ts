@@ -2,6 +2,7 @@ import { materialById, ultimatePa, yieldPa } from '@/data/materials'
 import { nominalMeters, tensileStressArea, type BoltGrade } from '@/lib/bolts'
 import { fastenerElastic, gradeById, gripSplit, isoWasher, JOINT_THREADS, standardThreadLength } from '@/lib/joint/catalog'
 import { analyzeJoint, type JointLayer, type JointResult } from '@/lib/joint/analyze'
+import { jointDfm, type EngagementFamily } from '@/lib/joint/dfm'
 import { circularPattern, linearPattern, parseCoordinates, rectangularPattern } from '@/lib/joint/pattern'
 import { read } from '@/modules/calculators/read'
 
@@ -217,6 +218,19 @@ export function jointFromFields(values: Record<string, string>): JointResult {
   if (split.thread <= 0) notes.push('The standard thread length does not reach the grip. Shear is on the shank.')
   if (values.kBand === 'yes') notes.push('Nut-factor range sets the preload band. α_A is not applied on top of it.')
   if (result.governing) notes.push('Margins use the worst preload on the temperature range. The single temperature change is not added as well.')
+  const plateWidth = (values.plateW ?? '').trim() ? read(values, 'plateW', 'length', 'Plate width') : null
+  const plateHeight = (values.plateH ?? '').trim() ? read(values, 'plateH', 'length', 'Plate height') : null
+  const tapped = values.joint === 'tapped' ? materialById(values[`l${count - 1}`] ?? '') : null
+  const family: EngagementFamily = tapped?.family === 'aluminum' ? 'aluminum' : tapped?.family === 'polymer' || tapped?.family === 'composite' ? 'other' : 'steel'
+  notes.push(...jointDfm({
+    bolts,
+    diameter,
+    threadId: thread?.id ?? values.size ?? '',
+    engagement: read(values, 'engagement', 'length', 'Thread engagement'),
+    family,
+    plateWidth,
+    plateHeight,
+  }))
   result.warnings.unshift(...notes)
   return result
 }

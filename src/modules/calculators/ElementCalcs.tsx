@@ -14,7 +14,7 @@ import {
   shoulderTorsionKts,
 } from '@/lib/machine/concentration'
 import { UNC_TAP_DRILLS, boltPattern, metricTapDrill } from '@/lib/machine/pattern'
-import { deGoodmanDiameter, deGoodmanFactor, keyStress, shaftFatigue, solveShaftDiameter, type FatigueCriterion, type Reliability, type SurfaceFinish } from '@/lib/machine/shaft'
+import { deGoodmanDiameter, deGoodmanFactor, iterateDeGoodmanDiameter, keyStress, shaftFatigue, solveShaftDiameter, type FatigueCriterion, type MarinLoad, type Reliability, type SurfaceFinish } from '@/lib/machine/shaft'
 import { adhesiveShear, bracketWeld, electrodeAllowable, filletCapacity, filletForceForShear, filletLegForShear, filletShear, filletVolume, grooveStress, weldFatigueShear } from '@/lib/machine/weld'
 import { attempt, read } from '@/modules/calculators/read'
 
@@ -55,6 +55,9 @@ export function ShaftCalc() {
           reliability: values.reliability as Reliability,
           kf: read(values, 'kf', 'dimensionless', 'Kf'),
           kfs: read(values, 'kfs', 'dimensionless', 'Kfs'),
+          load: (values.marinLoad ?? 'combined') as MarinLoad,
+          temperatureC: Number(values.temperatureC?.trim() ? values.temperatureC : '20'),
+          kMisc: read({ ...values, kMisc: values.kMisc?.trim() ? values.kMisc : '1' }, 'kMisc', 'dimensionless', 'Miscellaneous factor'),
         }
         const target = read(values, 'target', 'dimensionless', 'Target')
         const entered = { ...values, se: values.se?.trim() ? values.se : '210 MPa' }
@@ -68,13 +71,17 @@ export function ShaftCalc() {
           endurance: preliminary ? read(entered, 'se', 'pressure', 'Endurance') : 0,
           ultimate: common.ultimate,
         }
+        const marinIterate = !preliminary && values.solve === 'diameter' && (values.criterion ?? 'goodman') === 'goodman'
+        const iterated = marinIterate ? iterateDeGoodmanDiameter({ ...common, factor: target }, read(values, 'diameter', 'length', 'Diameter')) : null
         const diameter = preliminary
           ? values.solve === 'diameter'
             ? deGoodmanDiameter({ ...loads, factor: target })
             : read(values, 'diameter', 'length', 'Diameter')
-          : values.solve === 'diameter'
-            ? solveShaftDiameter(common, values.criterion as FatigueCriterion, target)
-            : read(values, 'diameter', 'length', 'Diameter')
+          : iterated
+            ? iterated.diameter
+            : values.solve === 'diameter'
+              ? solveShaftDiameter(common, values.criterion as FatigueCriterion, target)
+              : read(values, 'diameter', 'length', 'Diameter')
         const fatigue = preliminary ? null : shaftFatigue({ ...common, diameter })
         const chosen = preliminary
           ? deGoodmanFactor({ ...loads, diameter })
@@ -88,7 +95,7 @@ export function ShaftCalc() {
           read(values, 'keyLength', 'length', 'Key length'),
         )
         const keyFactor = Math.min((0.5 * common.yield) / key.shear, common.yield / key.bearing)
-        return { fatigue, chosen, diameter, target, key, keyFactor, preliminary, endurance: loads.endurance }
+        return { fatigue, chosen, diameter, target, key, keyFactor, preliminary, endurance: loads.endurance, iterations: iterated?.iterations ?? [] }
       }),
     [values],
   )
@@ -101,7 +108,7 @@ export function ShaftCalc() {
       latex="\sigma'_a=\sqrt{\sigma_a^2+3\tau_a^2}"
       assumptions={[
         'Steel rotating-bending endurance, Se′ = 0.5 Sut up to 1400 MPa, then 700 MPa. Not for aluminum.',
-        'kc = 1 because the von Mises stress already combines bending and torsion.',
+        'Se = ka kb kc kd ke kf Se′. Table 6-2 sets ka. kb is 1 for axial and depends on diameter for bending, so a DE-Goodman diameter is iterated. kc is 1 for combined distortion-energy, 0.85 axial, 0.59 torsion. The notch factors Kf and Kfs are not the Marin kf.',
         'Kf and Kfs multiply alternating and midrange components.',
         'Preliminary DE-Goodman uses the Se you enter. It does not iterate the Marin size factor. Shigley Eq. (7-8).',
         'Key shear is compared with 0.5 Sy. Key bearing is compared with Sy.',
@@ -117,12 +124,19 @@ export function ShaftCalc() {
                 <Quantity label="Alternating von Mises" value={result.value.fatigue.sigmaAlt} dimension="pressure" />
                 <Quantity label="Midrange von Mises" value={result.value.fatigue.sigmaMean} dimension="pressure" />
                 <Quantity label="Corrected endurance" value={result.value.fatigue.se} dimension="pressure" />
-                <p className="text-xs text-muted">ka {result.value.fatigue.ka.toFixed(3)} · kb {result.value.fatigue.kb.toFixed(3)} · ke {result.value.fatigue.ke.toFixed(3)}</p>
+                <p className="text-xs text-muted">ka {result.value.fatigue.ka.toFixed(3)} · kb {result.value.fatigue.kb.toFixed(3)} · kc {result.value.fatigue.kc.toFixed(2)} · kd {result.value.fatigue.kd.toFixed(3)} · ke {result.value.fatigue.ke.toFixed(3)} · kf {result.value.fatigue.kMisc.toFixed(2)}</p>
               </>
             ) : (
               <Quantity label="Entered endurance Se" value={result.value.endurance} dimension="pressure" note="Preliminary DE-Goodman. Se is not recomputed from the diameter." />
             )}
             <LimitBadge tone={limitTone(result.value.chosen, result.value.target)} word={result.value.preliminary ? 'DE-Goodman' : values.criterion} detail={`${result.value.preliminary ? 'DE-Goodman' : values.criterion} ${result.value.chosen.toFixed(2)} against ${values.target}. Target ${values.target}.`} />
+            {result.value.iterations.length ? (
+              <ol className="list-decimal space-y-1 pl-5 text-xs text-muted">
+                {result.value.iterations.map((step, index) => (
+                  <li key={`${step.nextM}-${index}`}>Pass {index + 1}: guess {(step.guessM * 1000).toFixed(2)} mm, kb {step.kb.toFixed(3)}, Se {(step.se / 1e6).toFixed(1)} MPa, next {(step.nextM * 1000).toFixed(2)} mm.</li>
+                ))}
+              </ol>
+            ) : null}
             {result.value.fatigue ? <LimitBadge tone={limitTone(result.value.fatigue.yieldFactor, result.value.target)} word="First-cycle yield" detail="Sy / (σ′a + σ′m). Same target as the fatigue factor." /> : null}
             <Quantity label="Key shear" value={result.value.key.shear} dimension="pressure" />
             <Quantity label="Key bearing" value={result.value.key.bearing} dimension="pressure" />
@@ -135,6 +149,7 @@ export function ShaftCalc() {
     >
       <div className="flex flex-wrap gap-2">
         <Button variant="secondary" size="sm" onClick={() => replace({ ...SHAFT, ...values, enduranceSource: 'entered', solve: 'diameter', criterion: 'goodman', momentAlt: '70 N m', momentMean: '55 N m', torqueAlt: '45 N m', torqueMean: '35 N m', ultimate: '700 MPa', yield: '560 MPa', se: '210 MPa', kf: '2.2', kfs: '1.8', target: '2' })}>Shigley 7-1</Button>
+        <Button variant="secondary" size="sm" onClick={() => replace({ ...SHAFT, ...values, enduranceSource: 'marin', solve: 'diameter', criterion: 'goodman', marinLoad: 'combined', temperatureC: '20', kMisc: '1', momentAlt: '200 N m', momentMean: '0 N m', torqueAlt: '0 N m', torqueMean: '300 N m', ultimate: '630 MPa', yield: '530 MPa', surface: 'machined', reliability: '99', kf: '2.7', kfs: '2.2', target: '2', diameter: '40 mm' })}>Shigley 1045</Button>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <SelectField label="Endurance" value={values.enduranceSource ?? 'marin'} onChange={(value) => set('enduranceSource', value)}>
@@ -174,6 +189,18 @@ export function ShaftCalc() {
           <option value="99.9">99.9%</option>
           <option value="99.99">99.99%</option>
         </SelectField>
+        {(values.enduranceSource ?? 'marin') === 'marin' ? (
+          <>
+            <SelectField label="Load factor kc" value={values.marinLoad ?? 'combined'} onChange={(value) => set('marinLoad', value)}>
+              <option value="combined">Combined bending and torsion, kc = 1</option>
+              <option value="bending">Bending, kc = 1</option>
+              <option value="axial">Axial, kc = 0.85 and kb = 1</option>
+              <option value="torsion">Torsion, kc = 0.59</option>
+            </SelectField>
+            <UnitField label="Temperature, °C" dimension="dimensionless" value={values.temperatureC ?? '20'} onChange={(value) => set('temperatureC', value)} hint="Room temperature keeps kd at 1. The Shigley polynomial is in °F." />
+            <UnitField label="Miscellaneous kf" dimension="dimensionless" value={values.kMisc ?? '1'} onChange={(value) => set('kMisc', value)} minimum={0} hint="Marin miscellaneous factor. 1 unless corrosion or plating is known." />
+          </>
+        ) : null}
         <UnitField label="Kf" dimension="dimensionless" value={values.kf} onChange={(value) => set('kf', value)} />
         <UnitField label="Kfs" dimension="dimensionless" value={values.kfs} onChange={(value) => set('kfs', value)} />
         <UnitField label="Key width" dimension="length" value={values.keyWidth} onChange={(value) => set('keyWidth', value)} />

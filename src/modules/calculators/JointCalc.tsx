@@ -278,6 +278,8 @@ export function JointCalc() {
           </>
         ) : null}
         <UnitField label="Hole diameter" dimension="length" value={values.hole} onChange={(value) => set('hole', value)} />
+        <UnitField label="Plate width" dimension="length" value={values.plateW ?? ''} onChange={(value) => set('plateW', value)} optional hint="Blank skips the edge-distance check. The pattern origin is the plate center." />
+        <UnitField label="Plate height" dimension="length" value={values.plateH ?? ''} onChange={(value) => set('plateH', value)} optional hint="Used with the width for center-to-edge distance." />
         <UnitField label="Cone half-angle" dimension="angle" value={values.cone} onChange={(value) => set('cone', value)} minimum={0} hint="30° is the Shigley frustum." />
         <SelectField label="Thread length" value={values.threadMode} onChange={(threadMode) => set('threadMode', threadMode)}>
           <option value="standard">Standard 2d + 6 mm, or 2d + 1/4 in</option>
@@ -502,8 +504,10 @@ export function JointCalc() {
 
 function Summary({ result }: { result: JointResult }) {
   const bolt = result.bolts.find((entry) => entry.critical)
+  const dfm = result.warnings.filter((warning) => warning.startsWith('DFM'))
   return (
     <>
+      {dfm.map((warning) => <Callout key={warning} tone="warn">{warning}</Callout>)}
       <Quantity label="Bolt stiffness kb" value={result.kb} dimension="stiffness" />
       <Quantity label="Member stiffness km" value={result.km} dimension="stiffness" />
       <Quantity label="Joint factor C" value={result.c} dimension="dimensionless" />

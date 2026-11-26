@@ -4,13 +4,18 @@ export type SurfaceFinish = 'ground' | 'machined' | 'cold-drawn' | 'hot-rolled' 
 export type Reliability = '50' | '90' | '95' | '99' | '99.9' | '99.99'
 export type FatigueCriterion = 'goodman' | 'gerber' | 'asme-elliptic'
 
+/** Shigley Table 6-2, SI. Sut is in MPa. Machined and cold-drawn share one row. */
 const SURFACE: Record<SurfaceFinish, { a: number; b: number }> = {
   ground: { a: 1.58, b: -0.085 },
   machined: { a: 4.51, b: -0.265 },
-  'cold-drawn': { a: 57.7, b: -0.718 },
+  'cold-drawn': { a: 4.51, b: -0.265 },
   'hot-rolled': { a: 57.7, b: -0.718 },
   'as-forged': { a: 272, b: -0.995 },
 }
+
+/** Shigley load factor kc. Combined distortion-energy uses 1. */
+const LOAD_FACTOR = { bending: 1, axial: 0.85, torsion: 0.59, combined: 1 } as const
+export type MarinLoad = keyof typeof LOAD_FACTOR
 
 const RELIABILITY: Record<Reliability, number> = {
   '50': 1,
@@ -33,6 +38,12 @@ export type ShaftInput = {
   reliability: Reliability
   kf: number
   kfs: number
+  /** Bending, axial, torsion, or combined von Mises. Combined keeps kc = 1. */
+  load?: MarinLoad
+  /** Metal temperature, °C. Room temperature keeps kd = 1. */
+  temperatureC?: number
+  /** Marin miscellaneous factor. Notch Kf and Kfs are separate. */
+  kMisc?: number
 }
 
 export type ShaftResult = {
@@ -40,7 +51,10 @@ export type ShaftResult = {
   sePrime: number
   ka: number
   kb: number
+  kc: number
+  kd: number
   ke: number
+  kMisc: number
   sigmaAlt: number
   sigmaMean: number
   goodman: number
@@ -53,12 +67,32 @@ function nonNegative(name: string, value: number) {
   return requireFinite(name, value, { min: 0 })
 }
 
-/** Marin size factor, d in mm. Shigley SI, bending of a round shaft. */
-export function sizeFactor(diameterM: number): number {
+/**
+ * Marin size factor. Axial loading uses kb = 1.
+ * Rotating bending and torsion: kb = 1 below 2.79 mm, 1.24 d^−0.107 from 2.79 to 51 mm,
+ * and 1.51 d^−0.157 from 51 to 254 mm. d is in millimetres inside the powers. Shigley Table 6-2 ranges.
+ */
+export function sizeFactor(diameterM: number, load: MarinLoad = 'bending'): number {
+  if (load === 'axial') return 1
   const dMm = requireFinite('Diameter', diameterM) * 1000
-  if (dMm >= 2.79 && dMm <= 51) return 1.24 * dMm ** -0.107
-  if (dMm > 51 && dMm <= 254) return 1.51 * dMm ** -0.157
-  throw new Error('Diameter is outside the Marin size-factor range of 2.79 mm to 254 mm.')
+  if (!(dMm > 0)) throw new Error('Diameter must be positive.')
+  if (dMm < 2.79) return 1
+  if (dMm <= 51) return 1.24 * dMm ** -0.107
+  if (dMm <= 254) return 1.51 * dMm ** -0.157
+  throw new Error('Diameter is above the Marin size-factor range of 254 mm.')
+}
+
+/** Shigley temperature factor. The polynomial is in °F and is about 1 at room temperature. */
+export function temperatureFactor(celsius = 20): number {
+  const c = requireFinite('Temperature', celsius)
+  const fahrenheit = (c * 9) / 5 + 32
+  if (fahrenheit <= 70) return 1
+  const t = fahrenheit
+  return 0.975 + 0.432e-3 * t - 0.115e-5 * t ** 2 + 0.104e-8 * t ** 3 - 0.595e-12 * t ** 4
+}
+
+export function loadFactor(load: MarinLoad = 'combined'): number {
+  return LOAD_FACTOR[load]
 }
 
 export function endurancePrime(ultimate: number): number {
@@ -97,11 +131,16 @@ export function shaftFatigue(input: ShaftInput): ShaftResult {
   const kfs = factor('Kfs', input.kfs)
   const sutMpa = sut / 1e6
   const surface = SURFACE[input.surface]
+  const load = input.load ?? 'combined'
   const ka = surface.a * sutMpa ** surface.b
-  const kb = sizeFactor(d)
+  const kb = sizeFactor(d, load === 'combined' ? 'bending' : load)
+  const kc = loadFactor(load)
+  const kd = temperatureFactor(input.temperatureC ?? 20)
   const ke = RELIABILITY[input.reliability]
+  const kMisc = input.kMisc == null ? 1 : requireFinite('Miscellaneous factor', input.kMisc)
+  if (!(kMisc > 0)) throw new Error('The miscellaneous factor must be positive.')
   const sePrime = endurancePrime(sut)
-  const se = ka * kb * ke * sePrime
+  const se = ka * kb * kc * kd * ke * kMisc * sePrime
   const section = Math.PI * d ** 3
   const sigmaA = kf * ((32 * ma) / section)
   const sigmaM = kf * ((32 * mm) / section)
@@ -114,7 +153,10 @@ export function shaftFatigue(input: ShaftInput): ShaftResult {
     sePrime,
     ka,
     kb,
+    kc,
+    kd,
     ke,
+    kMisc,
     sigmaAlt,
     sigmaMean,
     goodman: intercept(sigmaAlt, sigmaMean, se, sut),
@@ -168,6 +210,41 @@ export function solveShaftDiameter(
     else lo = mid
   }
   return hi
+}
+
+export type MarinIteration = { guessM: number; kb: number; se: number; nextM: number }
+
+/**
+ * DE-Goodman diameter with Marin Se. kb depends on the diameter, so each pass
+ * recomputes Se and Eq. (7-8) until the diameter stops moving.
+ */
+export function iterateDeGoodmanDiameter(
+  input: Omit<ShaftInput, 'diameter'> & { factor: number },
+  guessM = 0.025,
+): { diameter: number; iterations: MarinIteration[] } {
+  const factorOfSafety = requireFinite('Target factor', input.factor)
+  if (!(factorOfSafety > 0)) throw new Error('Target factor must be positive.')
+  let guess = requireFinite('Guess', guessM)
+  if (!(guess > 0)) throw new Error('The diameter guess must be positive.')
+  const iterations: MarinIteration[] = []
+  for (let step = 0; step < 12; step += 1) {
+    const fatigue = shaftFatigue({ ...input, diameter: guess })
+    const next = deGoodmanDiameter({
+      momentAlt: input.momentAlt,
+      momentMean: input.momentMean,
+      torqueAlt: input.torqueAlt,
+      torqueMean: input.torqueMean,
+      kf: input.kf,
+      kfs: input.kfs,
+      endurance: fatigue.se,
+      ultimate: input.ultimate,
+      factor: factorOfSafety,
+    })
+    iterations.push({ guessM: guess, kb: fatigue.kb, se: fatigue.se, nextM: next })
+    if (Math.abs(next - guess) < 1e-5) return { diameter: next, iterations }
+    guess = next
+  }
+  return { diameter: guess, iterations }
 }
 
 export type DeGoodmanInput = {
