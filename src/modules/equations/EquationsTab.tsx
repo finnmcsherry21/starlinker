@@ -1,18 +1,37 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Formula } from '@/components/Formula'
+import { Highlight } from '@/components/SearchPalette'
 import { TextField } from '@/components/UnitField'
 import { Button } from '@/components/ui'
 import { fieldNote } from '@/data/fieldNotes'
-import { describeVariable, EQUATIONS, TOPICS, filterEquations, type Equation } from '@/data/equations'
+import { describeVariable, EQUATIONS, TOPICS, type Equation } from '@/data/equations'
 import { calculatorMeta } from '@/data/catalog'
+import { searchBench } from '@/lib/search'
 import { useApp } from '@/state/useApp'
 
 export function EquationsTab() {
-  const { go } = useApp()
+  const { go, route } = useApp()
+  const focusId = route.name === 'equations' ? route.equationId : undefined
   const [query, setQuery] = useState('')
   const [topic, setTopic] = useState<string | null>(null)
-  const [openId, setOpenId] = useState<string | null>(EQUATIONS[0]?.id ?? null)
-  const matches = useMemo(() => filterEquations(query, topic), [query, topic])
+  const [openId, setOpenId] = useState<string | null>(focusId ?? EQUATIONS[0]?.id ?? null)
+  const matches = useMemo(() => {
+    const pool = topic ? EQUATIONS.filter((equation) => equation.topic === topic) : EQUATIONS
+    const needle = query.trim()
+    if (!needle) return pool
+    const order = new Map(searchBench(needle).filter((hit) => hit.group === 'Equations').map((hit, index) => [hit.id, index]))
+    return pool.filter((equation) => order.has(equation.id)).sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0))
+  }, [query, topic])
+
+  useEffect(() => {
+    if (!focusId || !EQUATIONS.some((equation) => equation.id === focusId)) return
+    setOpenId(focusId)
+    setTopic(null)
+    const frame = requestAnimationFrame(() => {
+      document.getElementById(`equation-${focusId}`)?.scrollIntoView({ block: 'center' })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [focusId])
 
   return (
     <section>
@@ -22,7 +41,7 @@ export function EquationsTab() {
         The relations behind the calculators. Search a symbol or a failure mode, then open the tool that evaluates it with units.
       </p>
       <div className="mt-4">
-        <TextField label="Search" info={fieldNote('equations.search')} value={query} onChange={setQuery} placeholder="Search stress, Euler, preload, rpm…" />
+        <TextField label="Search" info={fieldNote('equations.search')} value={query} onChange={setQuery} placeholder="Name, symbol, or keyword. A typo still matches." />
       </div>
       <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
         <TopicButton active={topic == null} onClick={() => setTopic(null)}>All</TopicButton>
@@ -37,7 +56,7 @@ export function EquationsTab() {
       </p>
       <div className="mt-3 space-y-2">
         {matches.map((equation) => (
-          <article key={equation.id} className="rounded-lg border border-line bg-panel">
+          <article id={`equation-${equation.id}`} key={equation.id} className={`scroll-mt-24 rounded-lg border bg-panel ${focusId === equation.id ? 'border-accent ring-2 ring-accent' : 'border-line'}`}>
             <button
               type="button"
               className="flex w-full items-start justify-between gap-3 px-4 py-3 text-left"
@@ -46,7 +65,7 @@ export function EquationsTab() {
             >
               <span>
                 <span className="block text-[11px] tracking-wide text-muted uppercase">{equation.topic}</span>
-                <span className="mt-0.5 block font-medium">{equation.title}</span>
+                <span className="mt-0.5 block font-medium"><Highlight text={equation.title} query={query} /></span>
               </span>
               <span className="num text-xs text-muted">{openId === equation.id ? 'Hide' : 'Open'}</span>
             </button>

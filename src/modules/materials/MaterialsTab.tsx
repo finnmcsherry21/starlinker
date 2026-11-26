@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { CustomLibrary } from '@/components/CustomLibrary'
 import { CheckField, TextField } from '@/components/UnitField'
 import { Button } from '@/components/ui'
@@ -19,14 +19,26 @@ type SortKey = 'name' | 'youngGPa' | 'shear' | 'poisson' | 'yieldMPa' | 'ultimat
 const FAMILIES: Array<MaterialFamily | 'all'> = ['all', 'aluminum', 'steel', 'stainless', 'titanium', 'polymer', 'composite']
 
 export function MaterialsTab() {
-  const { materialId, setMaterialId } = useApp()
+  const { materialId, setMaterialId, route } = useApp()
+  const focusId = route.name === 'materials' ? route.materialId : undefined
   const [query, setQuery] = useState('')
   const [family, setFamily] = useState<MaterialFamily | 'all'>('all')
   const [sortKey, setSortKey] = useState<SortKey>('name')
   const [direction, setDirection] = useState<1 | -1>(1)
   const [compare, setCompare] = useState<string[]>([])
-  const [selected, setSelected] = useState<string>(materialId)
+  const [selected, setSelected] = useState<string>(focusId ?? materialId)
   const [notice, setNotice] = useState('')
+
+  useEffect(() => {
+    if (!focusId) return
+    setSelected(focusId)
+    setQuery('')
+    setFamily('all')
+    const frame = requestAnimationFrame(() => {
+      document.getElementById(`material-${focusId}`)?.scrollIntoView({ block: 'center' })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [focusId])
 
   const rows = useMemo(() => {
     const needle = query.trim().toLowerCase()
@@ -132,7 +144,7 @@ export function MaterialsTab() {
               const active = material.id === materialId
               const shear = shearPa(material)
               return (
-                <tr key={material.id} className={`border-t border-line ${active ? 'bg-accent/10' : 'bg-panel'}`}>
+                <tr id={`material-${material.id}`} key={material.id} className={`scroll-mt-24 border-t border-line ${focusId === material.id ? 'bg-accent/20 ring-2 ring-inset ring-accent' : active ? 'bg-accent/10' : 'bg-panel'}`}>
                   <td className="px-3 py-2">
                     <CheckField info={fieldNote('materials.compare')} label="" checked={compare.includes(material.id)} onChange={() => toggleCompare(material.id)} />
                   </td>

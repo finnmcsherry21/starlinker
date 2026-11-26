@@ -95,7 +95,7 @@ const PROJECT_LABELS = [
   'takt.solve', 'takt.target', 'takt.oee', 'takt.available', 'takt.demand', 'takt.planned', 'takt.run', 'takt.ideal', 'takt.measured', 'takt.total', 'takt.good',
   'section.shape',
   'joint.coordinates', 'joint.savedMaterial', 'joint.library', 'joint.preset', 'joint.compare', 'joint.name',
-  'gdt.datum', 'fixture.point', 'equations.search', 'materials.search',
+  'gdt.datum', 'fixture.point', 'equations.search', 'calculators.search', 'materials.search',
   'mech.why', 'poka.answer', 'poka.sensor',   'ppap.item', 'safety.note', 'import.mode', 'import.file',
 ] as const
 
@@ -226,6 +226,7 @@ const PROJECT_NOTE: Record<(typeof PROJECT_LABELS)[number], string> = {
   'gdt.datum': 'Datum',
   'fixture.point': 'Locator point',
   'equations.search': 'Search equations',
+  'calculators.search': 'Calculator filter',
   'materials.search': 'Search materials',
   'mech.why': 'Why this mechanism',
   'poka.answer': 'Poka-yoke answer',

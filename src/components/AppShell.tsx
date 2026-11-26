@@ -21,6 +21,7 @@ import {
   Upload,
 } from 'lucide-react'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
+import { SearchPalette } from '@/components/SearchPalette'
 import { Button, Modal } from '@/components/ui'
 import { materialById } from '@/data/materials'
 import { href, type Route } from '@/lib/router'
@@ -122,6 +123,7 @@ export function AppShell() {
               </div>
             </div>
             <div className="flex items-center gap-1">
+              {app.activeProject ? <SearchPalette /> : null}
               <Button variant="ghost" size="icon" aria-label="Export zip backup" onClick={() => { void app.exportBackup() }}>
                 <Download size={16} />
               </Button>

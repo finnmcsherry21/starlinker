@@ -18,7 +18,9 @@ export type RouteName =
   | 'library'
 
 export type Route =
-  | { name: RouteName }
+  | { name: Exclude<RouteName, 'equations' | 'materials'> }
+  | { name: 'equations'; equationId?: string }
+  | { name: 'materials'; materialId?: string }
   | { name: 'calculators'; calc: CalculatorId | null; params: Record<string, string> }
 
 const PAGES = new Set<RouteName>([
@@ -45,7 +47,9 @@ export function parseHash(hash: string): Route {
   const parts = path.split('/').filter(Boolean)
   const params = Object.fromEntries(new URLSearchParams(query))
   const head = parts[0]
-  if (head && PAGES.has(head as RouteName)) return { name: head as RouteName }
+  if (head === 'equations') return { name: 'equations', equationId: params.eq || undefined }
+  if (head === 'materials') return { name: 'materials', materialId: params.id || undefined }
+  if (head && PAGES.has(head as RouteName)) return { name: head as Exclude<RouteName, 'equations' | 'materials'> }
   if (head === 'calculators') {
     return { name: 'calculators', calc: (parts[1] as CalculatorId | undefined) ?? null, params }
   }
@@ -64,5 +68,7 @@ export function href(route: Route): string {
     const base = route.calc ? `#/calculators/${route.calc}` : '#/calculators'
     return query ? `${base}?${query}` : base
   }
+  if (route.name === 'equations' && route.equationId) return `#/equations?eq=${encodeURIComponent(route.equationId)}`
+  if (route.name === 'materials' && route.materialId) return `#/materials?id=${encodeURIComponent(route.materialId)}`
   return `#/${route.name}`
 }
