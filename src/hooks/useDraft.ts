@@ -7,8 +7,8 @@ export function useDraft(id: string, defaults: Record<string, string>) {
 
   useEffect(() => {
     if (drafts[id]) return
-    updateDraft(id, defaults)
-  }, [defaults, drafts, id, updateDraft])
+    updateDraft(id, prefill?.calcId === id ? { ...defaults, ...prefill.inputs } : defaults)
+  }, [defaults, drafts, id, prefill, updateDraft])
 
   const applied = useRef<number | null>(null)
   useEffect(() => {

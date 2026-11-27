@@ -60,6 +60,11 @@ const SYNONYMS: Record<string, string[]> = {
   pitting: ['contact stress', 'hertz'],
   'tooth bending': ['lewis', 'spur gear'],
   'contact stress': ['hertz', 'pitting'],
+  'gear train': ['gearbox', 'reduction', 'idler', 'compound'],
+  gearbox: ['gear train', 'reduction'],
+  reduction: ['gear train', 'gearbox'],
+  idler: ['gear train'],
+  compound: ['gear train'],
 }
 
 const CALCULATOR_KEYWORDS: Record<CalculatorId, string[]> = {
@@ -77,6 +82,7 @@ const CALCULATOR_KEYWORDS: Record<CalculatorId, string[]> = {
   ballscrew: ['life', 'l10', 'lead', 'critical speed', 'dn', 'screw'],
   drive: ['belt', 'gear', 'ratio', 'pulley'],
   spur: ['gear', 'spur gear', 'lewis', 'hertz', 'contact stress', 'pitting', 'tooth bending', 'module', 'velocity factor'],
+  train: ['gear train', 'gearbox', 'reduction', 'ratio', 'idler', 'compound', 'mesh', 'center distance'],
   frequency: ['natural frequency', 'resonance', 'hz', 'mode'],
   fits: ['iso 286', 'clearance', 'h7', 'tolerance', 'fit'],
   press: ['interference', 'press fit', 'shrink fit', 'hoop', 'assembly'],

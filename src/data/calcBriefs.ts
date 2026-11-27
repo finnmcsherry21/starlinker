@@ -236,6 +236,18 @@ export const CALC_BRIEFS: Record<string, CalcBrief> = {
     ],
     validation: 'An angle of 0.001 rad at 100 mm of offset contributes 0.1 mm. Shares match t² / Σt².',
   },
+  train: {
+    instructions: [
+      'Build the train from the input gear. Mesh adds an external pair. Compound puts a second gear on the shaft you just created. Idler is a mesh whose teeth cancel in the ratio and still reverse the direction.',
+      'Enter input speed and either torque or power. Leave mesh efficiency off for a perfect train. About 0.98 per spur mesh is a typical first loss when you turn it on.',
+      'Solve the last meshing gear’s tooth count for a target output speed, or read the output speed for a target ratio. Check this mesh opens the spur-gear stress page with that pair filled in.',
+    ],
+    reference: [
+      { source: 'Shigley gear-train ratio: external mesh speed ratio is the inverse tooth ratio, and an idler cancels. Compound gears share a shaft.' },
+      { source: 'Center distance for a matching module is m (N1 + N2) / 2. Pitch-line velocity is π d n.' },
+    ],
+    validation: '20 teeth driving 60, then a compound 15 driving 45, at 1500 rpm and 10 N·m, gives 166.7 rpm and 90 N·m when every mesh is ideal. Two meshes at 0.98 keep 0.9604 of the torque ratio.',
+  },
   spur: {
     instructions: [
       'Enter the pinion, the module, the face, and the speed. Power or pinion torque sets the transmitted load.',

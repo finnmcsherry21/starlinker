@@ -1007,6 +1007,28 @@ export const EQUATIONS: Equation[] = [
     ],
     rich: { id: 'spur' },
   },
+  {
+    id: 'gear-train',
+    topic: 'Gears',
+    title: 'Gear train speed and torque',
+    keywords: ['gear train', 'gearbox', 'reduction', 'ratio', 'idler', 'compound', 'center distance'],
+    latex: String.raw`\dfrac{n_{in}}{n_{out}}=\prod\dfrac{N_{driven}}{N_{driver}},\quad T_{out}=T_{in}\prod\dfrac{N_{driven}}{N_{driver}}\eta,\quad a=\dfrac{m}{2}(N_1+N_2)`,
+    variables: [
+      { symbol: 'n', name: 'Shaft speed', meaning: 'Revolutions per minute. An external mesh multiplies speed by the driver teeth over the driven teeth.', unit: 'rpm' },
+      { symbol: 'N', name: 'Teeth', meaning: 'Tooth count of one gear. An idler appears twice and cancels in the product.', unit: '1' },
+      { symbol: 'T', name: 'Torque', meaning: 'Shaft torque. It grows with the tooth ratio and with each mesh efficiency.', unit: 'N·m' },
+      { symbol: 'η', name: 'Mesh efficiency', meaning: 'Power kept at one external mesh. A compound shaft does not apply it again.', unit: '1' },
+      { symbol: 'a', name: 'Center distance', meaning: 'Half the sum of the pitch diameters when the modules match.', unit: 'mm' },
+      { symbol: 'm', name: 'Module', meaning: 'Pitch diameter divided by tooth count. Meshing gears share it.', unit: 'mm' },
+      { symbol: 'd', name: 'Pitch diameter', meaning: 'Module times tooth count.', unit: 'mm' },
+      { symbol: 'V', name: 'Pitch-line velocity', meaning: 'π d n, with diameter in metres and speed in revolutions per second.', unit: 'm/s' },
+    ],
+    assumptions: [
+      'External spur meshes. Each mesh reverses rotation. Compound gears share speed, direction, and shaft torque.',
+      'An idler changes direction and drops out of the ratio. Efficiency compounds across meshes and does not change the speed ratio.',
+    ],
+    rich: { id: 'train' },
+  },
 ]
 
 export const TOPICS = [...new Set(EQUATIONS.map((equation) => equation.topic))]

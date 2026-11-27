@@ -25,6 +25,7 @@ const FIELD: Record<CalculatorId, Dimension> = {
   ballscrew: 'length',
   drive: 'length',
   spur: 'length',
+  train: 'angularVelocity',
   frequency: 'stiffness',
   fits: 'length',
   press: 'length',

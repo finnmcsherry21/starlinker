@@ -98,6 +98,13 @@ export const CALCULATORS = [
     hidden: false,
   },
   {
+    id: 'train',
+    group: 'Motion',
+    title: 'Gear train',
+    summary: 'A sketch of meshes, compound stages, and idlers, with speed, torque, center distance, and pitch-line velocity.',
+    hidden: false,
+  },
+  {
     id: 'frequency',
     group: 'Motion',
     title: 'Natural frequency',

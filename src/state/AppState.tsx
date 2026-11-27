@@ -38,6 +38,7 @@ type AppContextValue = {
   saveCalc: (input: { calculatorId: string; title: string; inputs: Record<string, string>; summary: string }) => void
   deleteCalc: (id: string) => void
   openCalc: (calc: SavedCalc) => void
+  prefillCalc: (calcId: CalculatorId, inputs: Record<string, string>) => void
   bom: Persisted['bom']
   stacks: Persisted['stacks']
   cpk: Persisted['cpk']
@@ -120,6 +121,12 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     setState((current) => ({ ...current, drafts: { ...current.drafts, [id]: values } }))
   }, [])
 
+  const prefillCalc = useCallback((calcId: CalculatorId, inputs: Record<string, string>) => {
+    const next = { calcId, inputs, nonce: Date.now() }
+    setPrefill(next)
+    go({ name: 'calculators', calc: calcId, params: {} })
+  }, [go])
+
   const mutate = useCallback((recipe: (current: Persisted) => Persisted) => {
     setState((current) => recipe(current))
   }, [])
@@ -193,6 +200,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         setPrefill({ calcId: calc.calculatorId, inputs: calc.inputs, nonce: Date.now() })
         go({ name: 'calculators', calc: calc.calculatorId as CalculatorId, params: {} })
       },
+      prefillCalc,
       drafts: state.drafts,
       updateDraft,
       bom: state.bom,
@@ -235,7 +243,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         }
       },
     }
-  }, [go, mutate, prefill, route, state, updateDraft])
+  }, [go, mutate, prefill, prefillCalc, route, state, updateDraft])
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>
 }

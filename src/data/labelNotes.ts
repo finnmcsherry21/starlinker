@@ -538,6 +538,18 @@ put('Gear modulus', 'Young’s modulus of the mating gear.', 'GPa', '14.5 Mpsi i
 put('Gear Poisson', 'Poisson’s ratio of the mating gear.', '1', '0.211 is the cast-iron value in Example 14-3.', 'material')
 put('Contact allowable', 'The contact stress you will allow. The load factor is the square of allowable over the Hertz stress.', 'MPa', '83.8 kpsi is about 578 MPa, the cast-iron surface estimate in Example 14-3.', 'force')
 
+put('Input speed', 'How fast the first gear turns. Every later speed is this times the tooth ratios along the train.', 'rpm', '1500 rpm is a common motor speed for a small reducer. Enter rpm or rad/s.', 'motor')
+put('Train load from', 'Whether the input is a shaft torque or a shaft power. Power is torque times angular speed, so either one sets the other.', 'n/a', 'Torque makes the ratio easy to see. Power is what a motor nameplate gives you.', 'gear')
+put('Input power', 'Power into the first shaft. The output power is this times the efficiency of every external mesh.', 'W', '1.57 kW is 10 N·m at 1500 rpm. A small gearmotor is often near that.', 'motor')
+put('Input torque', 'Torque on the first shaft. Each reduction multiplies it by the tooth ratio and by the mesh efficiency.', 'N·m', '10 N·m at 1500 rpm is about 1.6 kW. The motor curve is the source.', 'gear')
+put('Mesh efficiency', 'Fraction of power that one external mesh delivers. Off means a perfect mesh. A shared shaft is not another mesh.', '1', 'Leave it off for the ideal ratio. About 0.98 per spur mesh is a typical first loss when you know it.', 'gear')
+put('Train solve', 'Forward reports the train you drew. Teeth solves the last mesh for a target output speed. Ratio reports the output speed for a target reduction.', 'n/a', 'Leave it on speeds and torques until you are backing out a tooth count.', 'gear')
+put('Target output speed', 'The output rpm you want. The solver returns the tooth count on the last meshing gear that hits it. A compound gear does not set the speed.', 'rpm', '166.7 rpm is 1500 rpm reduced by 9. Enter rpm or rad/s.', 'motor')
+put('Target speed ratio', 'Input speed divided by output speed. 9 means the output turns nine times slower. The page also suggests the last tooth count.', '1', '3 is a single 20-to-60 mesh. 9 is that mesh followed by a 15-to-45 compound stage.', 'gear')
+put('Teeth', 'How many teeth this gear has. The speed ratio of a mesh is the driven count over the driver count. An idler’s count cancels.', '1', '20 driving 60 is a ratio of 3. The compound example then uses 15 driving 45.', 'gear')
+put('Module', 'Pitch diameter divided by tooth count, in millimetres. Gears that mesh have to use the same module. A compound mate on the same shaft does not.', 'mm', '2 mm is a common small spur module. The pitch diameter is this times the tooth count.', 'gear')
+put('Connection', 'How this gear joins the previous one. Mesh is a new shaft. Compound shares the shaft. Idler is a mesh that reverses direction and cancels in the ratio.', 'n/a', 'A two-stage reducer is a mesh, then a compound gear, then another mesh. The first gear is always the input.', 'gear')
+
 export function labelNote(label: string): InfoTipContent {
   const row = ROWS[label]
   if (!row) throw new Error(`No info note for “${label}”`)
