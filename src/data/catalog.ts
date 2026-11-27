@@ -91,6 +91,13 @@ export const CALCULATORS = [
     hidden: false,
   },
   {
+    id: 'spur',
+    group: 'Motion',
+    title: 'Spur gear',
+    summary: 'Lewis bending and pitch-point Hertz stress for a 20° full-depth spur pair, with the Barth velocity factor.',
+    hidden: false,
+  },
+  {
     id: 'frequency',
     group: 'Motion',
     title: 'Natural frequency',

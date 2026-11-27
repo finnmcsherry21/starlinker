@@ -982,6 +982,31 @@ export const EQUATIONS: Equation[] = [
     ],
     rich: { id: 'locating' },
   },
+  {
+    id: 'spur-lewis',
+    topic: 'Gears',
+    title: 'Lewis bending and pitch-point contact',
+    keywords: ['spur gear', 'lewis', 'hertz', 'contact stress', 'pitting', 'tooth bending', 'module', 'velocity factor'],
+    latex: String.raw`\sigma=\dfrac{K_v W_t}{F m Y},\quad \sigma_C=-C_p\sqrt{\dfrac{K_v W_t}{F\cos\phi}\left(\dfrac{1}{r_1}+\dfrac{1}{r_2}\right)}`,
+    variables: [
+      { symbol: 'σ', name: 'Bending stress', meaning: 'Lewis bending stress at the tooth root, with the Barth velocity factor on the load.', unit: 'MPa' },
+      { symbol: 'Kv', name: 'Velocity factor', meaning: 'Barth multiplier. Cast is largest. Shaved or ground is closest to 1.', unit: '1' },
+      { symbol: 'Wt', name: 'Transmitted load', meaning: 'Tangential force at the pitch circle.', unit: 'N' },
+      { symbol: 'F', name: 'Face width', meaning: 'Width of the narrower member.', unit: 'mm' },
+      { symbol: 'm', name: 'Module', meaning: 'Pitch diameter divided by the number of teeth.', unit: 'mm' },
+      { symbol: 'Y', name: 'Lewis form factor', meaning: 'Shigley Table 14-2 for 20° full-depth teeth. Used with the module.', unit: '1' },
+      { symbol: 'σC', name: 'Contact stress', meaning: 'Compressive Hertz stress at the pitch point. The sign is negative.', unit: 'MPa' },
+      { symbol: 'Cp', name: 'Elastic coefficient', meaning: 'From the two Young moduli and Poisson ratios.', unit: 'MPa^0.5' },
+      { symbol: 'φ', name: 'Pressure angle', meaning: '20° for the Lewis table used here.', unit: 'degrees' },
+      { symbol: 'r1', name: 'Pinion radius of curvature', meaning: 'Pitch radius times sin of the pressure angle.', unit: 'mm' },
+      { symbol: 'r2', name: 'Gear radius of curvature', meaning: 'Gear pitch radius times sin of the pressure angle.', unit: 'mm' },
+    ],
+    assumptions: [
+      'Shigley Eqs. 14-8 and 14-14. Kv is the Barth load multiplier, Eqs. 14-6a to 14-6d, not the later AGMA reciprocal.',
+      'Y is Table 14-2. It is not the AGMA J factor. Contact stress is reported at the pitch point only.',
+    ],
+    rich: { id: 'spur' },
+  },
 ]
 
 export const TOPICS = [...new Set(EQUATIONS.map((equation) => equation.topic))]

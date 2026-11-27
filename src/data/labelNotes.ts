@@ -521,6 +521,23 @@ put('Press modulus', 'Young’s modulus of the pin and the plate when they are t
 put('Press Poisson', 'Poisson’s ratio for the press. Off uses 0.29.', '1', '0.29 is a typical steel. Shigley uses this in the press-fit terms.', 'material')
 put('Press friction', 'Friction on the press interface. It turns contact pressure into installation force.', '1', '0.12 is a light steel press. A dry press can be higher. You measure a critical one.', 'friction')
 
+put('Pinion teeth', 'How many teeth are on the driving gear. The Lewis factor and the pinion pitch diameter both use this count.', '1', '16 teeth is Shigley Example 14-1. The table used here starts at 12.', 'gear')
+put('Gear module', 'Pitch diameter divided by the number of teeth. A 8 diametral-pitch gear is a 3.175 mm module.', 'mm', '3.175 mm is the metric module of Shigley’s 8-pitch example.', 'gear')
+put('Pressure angle', 'The angle of the tooth force off the tangent. Lewis Y in this tool is the 20° full-depth table.', 'degrees', '20° is the usual full-depth spur tooth. Shigley Table 14-2.', 'gear')
+put('Face width', 'The width of the tooth along the axis. A usual face is 3 to 5 circular pitches.', 'mm', '38.1 mm is 1.5 in, the face in Shigley Example 14-1.', 'gear')
+put('Pinion speed', 'How fast the pinion turns. Pitch-line speed is this times the pitch radius.', 'rad/s', '1200 rpm is the speed in Example 14-1. Enter rpm or rad/s.', 'motor')
+put('Load from', 'Whether the tangential load comes from power and speed, or from the pinion torque.', 'n/a', 'Power is the usual rating. Torque is what a motor curve gives you.', 'gear')
+put('Gear power', 'The power transmitted through the mesh. Divided by pitch-line speed it is the tangential load.', 'W', 'Example 14-1 rates about 6.95 hp, near 5.2 kW, at a 10 kpsi bending stress.', 'motor')
+put('Pinion torque', 'The torque on the pinion shaft. The tangential load is twice this torque divided by the pitch diameter.', 'N·m', 'A few tens of newton-metres is a small gearset. The motor curve is the source.', 'motor')
+put('Tooth finish', 'Which Barth velocity factor to use. Cast adds the most. Shaved or ground adds the least.', 'n/a', 'Cut or milled is Example 14-1. Shigley Eqs. 14-6a to 14-6d.', 'gear')
+put('Pinion modulus', 'Young’s modulus of the pinion, used in the elastic coefficient for contact stress.', 'GPa', '30 Mpsi is about 207 GPa, the steel pinion in Example 14-3.', 'material')
+put('Pinion Poisson', 'Poisson’s ratio of the pinion.', '1', '0.292 is the steel value used in Example 14-3.', 'material')
+put('Bending allowable', 'The bending stress you will allow. The factor is this divided by the Lewis stress.', 'MPa', '10 kpsi is 68.95 MPa, the allowable in Example 14-1 after a design factor of 3 on yield.', 'shaft')
+put('Gear teeth', 'Teeth on the mating gear. Needed for the pitch-point radii in the Hertz stress.', '1', '50 teeth is the cast-iron gear in Example 14-3.', 'gear')
+put('Gear modulus', 'Young’s modulus of the mating gear.', 'GPa', '14.5 Mpsi is about 100 GPa, ASTM No. 50 cast iron in Example 14-3.', 'material')
+put('Gear Poisson', 'Poisson’s ratio of the mating gear.', '1', '0.211 is the cast-iron value in Example 14-3.', 'material')
+put('Contact allowable', 'The contact stress you will allow. The load factor is the square of allowable over the Hertz stress.', 'MPa', '83.8 kpsi is about 578 MPa, the cast-iron surface estimate in Example 14-3.', 'force')
+
 export function labelNote(label: string): InfoTipContent {
   const row = ROWS[label]
   if (!row) throw new Error(`No info note for “${label}”`)

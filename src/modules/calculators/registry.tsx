@@ -20,6 +20,7 @@ export const CALCULATOR_VIEWS: Record<CalculatorId, LazyExoticComponent<Componen
   bearing: view(() => import('@/modules/calculators/LifeCalcs'), 'BearingCalc'),
   ballscrew: view(() => import('@/modules/calculators/LifeCalcs'), 'BallscrewCalc'),
   drive: view(() => import('@/modules/calculators/QualityCalcs'), 'DriveCalc'),
+  spur: view(() => import('@/modules/calculators/GearCalc'), 'SpurCalc'),
   frequency: view(() => import('@/modules/calculators/QualityCalcs'), 'FrequencyCalc'),
   fits: view(() => import('@/modules/calculators/FitCalcs'), 'FitsCalc'),
   press: view(() => import('@/modules/calculators/FitCalcs'), 'PressCalc'),

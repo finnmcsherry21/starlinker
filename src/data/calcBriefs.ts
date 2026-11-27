@@ -236,6 +236,18 @@ export const CALC_BRIEFS: Record<string, CalcBrief> = {
     ],
     validation: 'An angle of 0.001 rad at 100 mm of offset contributes 0.1 mm. Shares match t² / Σt².',
   },
+  spur: {
+    instructions: [
+      'Enter the pinion, the module, the face, and the speed. Power or pinion torque sets the transmitted load.',
+      'Lewis bending uses Y from the 20° full-depth table and the Barth velocity factor for the tooth finish you pick.',
+      'Turn on the mating gear for the pitch-point Hertz stress. The contact factor of safety is the stress ratio squared.',
+    ],
+    reference: [
+      { source: 'Budynas and Nisbett, Shigley’s Mechanical Engineering Design, Eqs. 14-6 through 14-8 and 14-14, and Table 14-2.' },
+      { source: 'Face width is usually 3 to 5 circular pitches.' },
+    ],
+    validation: 'Example 14-1: 16 teeth, diametral pitch 8, 1.5 in face, 1200 rpm, cut teeth, rates about 365 lbf and 6.95 hp at 10 kpsi. Example 14-3 contact stress is about −72.4 kpsi.',
+  },
   locating: {
     instructions: [
       'Enter each hole and each pin as a nominal with a plus and a minus. Both amounts are positive.',
