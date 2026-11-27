@@ -92,15 +92,16 @@ export const CALC_BRIEFS: Record<string, CalcBrief> = {
   },
   motor: {
     instructions: [
-      'Pick a screw, a belt, or a rotary axis and enter the move.',
-      'Read peak torque, RMS torque, and the inertia ratio before you pick a motor.',
-      'The stepper-versus-servo line is a heuristic. Confirm the curve with the maker.',
+      'Pick the profile and the mechanism. Leave a constraint off when you want it solved from the others.',
+      'Read peak torque, RMS torque over the dwell, and the inertia ratio. The margin is applied before a catalog motor can pass.',
+      'Best value prefers a motor whose RMS torque sits near 50–90% of continuous, close to its efficient speed, at a low price including the drive.',
     ],
     reference: [
-      { source: 'Reflected inertia and trapezoidal move torque.' },
+      { source: 'Reflected inertia J = m (lead / 2π)² and trapezoidal RMS torque, including dwell.' },
       { source: 'Oriental Motor sizing guides, for the mechanism-first check.', href: 'https://www.orientalmotor.com/motor-sizing/index.html' },
+      { source: 'Vendor list prices captured 27 Nov 2026 from AutomationDirect, StepperOnline, Teknic, and ODrive.' },
     ],
-    validation: 'Checked against reflected screw inertia and a trapezoidal RMS torque.',
+    validation: 'A one-third profile peaks at 1.5 s/t. RMS includes dwell. A 10 kg mass on a 5 mm lead reflects as m (lead / 2π)². An undersized catalog motor is excluded, and a failing motor never ranks first.',
   },
   equation: {
     instructions: ['The inputs and the formula come from the equation card you opened.'],

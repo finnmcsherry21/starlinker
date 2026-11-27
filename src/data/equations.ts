@@ -610,6 +610,28 @@ export const EQUATIONS: Equation[] = [
     },
   },
   {
+    id: 'motor-rms',
+    topic: 'Motion',
+    title: 'Motor RMS torque and reflected inertia',
+    keywords: ['motor', 'servo', 'stepper', 'rms torque', 'inertia ratio', 'motion profile', 'sizing'],
+    latex: String.raw`J=m\left(\dfrac{\ell}{2\pi}\right)^{2},\quad T_{rms}=\sqrt{\dfrac{\sum T^{2}t}{t_{cycle}}},\quad v=\dfrac{1.5\,s}{t}`,
+    variables: [
+      { symbol: 'J', name: 'Reflected inertia', meaning: 'Load mass seen at the screw. A gearbox divides the result by the ratio squared.', unit: 'kg·m²' },
+      { symbol: 'm', name: 'Moving mass', meaning: 'Carriage, payload, and belt mass when you include it.', unit: 'kg' },
+      { symbol: 'ℓ', name: 'Lead', meaning: 'Screw advance in one revolution. A belt or rack uses the pitch radius instead.', unit: 'm' },
+      { symbol: 'T', name: 'Torque', meaning: 'Shaft torque in one piece of the cycle: accel, coast, decel, or dwell.', unit: 'N·m' },
+      { symbol: 't', name: 'Segment time', meaning: 'Duration of that piece. The dwell is included.', unit: 's' },
+      { symbol: 'v', name: 'Peak speed', meaning: '1.5 s/t when accel, coast, and decel each take a third of the move.', unit: 'm/s' },
+      { symbol: 's', name: 'Move distance', meaning: 'Rest-to-rest travel.', unit: 'm' },
+      { symbol: 'η', name: 'Efficiency', meaning: 'Mechanism or gearbox efficiency. It divides the load torque, not the inertia.', unit: '1' },
+    ],
+    assumptions: [
+      'Symmetric trapezoid. RMS is over the full cycle, so a long dwell at holding torque still heats the motor.',
+      'Reflected screw inertia ignores the screw’s own spin until you add diameter, length, and density.',
+    ],
+    rich: { id: 'motor' },
+  },
+  {
     id: 'pneumatic-extend',
     topic: 'Pneumatics',
     title: 'Cylinder extend force',
