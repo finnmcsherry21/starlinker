@@ -16,11 +16,13 @@ export type RouteName =
   | 'checks'
   | 'report'
   | 'library'
+  | 'suppliers'
 
 export type Route =
-  | { name: Exclude<RouteName, 'equations' | 'materials'> }
+  | { name: Exclude<RouteName, 'equations' | 'materials' | 'suppliers'> }
   | { name: 'equations'; equationId?: string }
   | { name: 'materials'; materialId?: string }
+  | { name: 'suppliers'; category?: string }
   | { name: 'calculators'; calc: CalculatorId | null; params: Record<string, string> }
 
 const PAGES = new Set<RouteName>([
@@ -39,6 +41,7 @@ const PAGES = new Set<RouteName>([
   'checks',
   'report',
   'library',
+  'suppliers',
 ])
 
 export function parseHash(hash: string): Route {
@@ -49,6 +52,7 @@ export function parseHash(hash: string): Route {
   const head = parts[0]
   if (head === 'equations') return { name: 'equations', equationId: params.eq || undefined }
   if (head === 'materials') return { name: 'materials', materialId: params.id || undefined }
+  if (head === 'suppliers') return { name: 'suppliers', category: params.category }
   if (head && PAGES.has(head as RouteName)) return { name: head as Exclude<RouteName, 'equations' | 'materials'> }
   if (head === 'calculators') {
     return { name: 'calculators', calc: (parts[1] as CalculatorId | undefined) ?? null, params }
@@ -68,6 +72,7 @@ export function href(route: Route): string {
     const base = route.calc ? `#/calculators/${route.calc}` : '#/calculators'
     return query ? `${base}?${query}` : base
   }
+  if (route.name === 'suppliers' && route.category) return `#/suppliers?category=${encodeURIComponent(route.category)}`
   if (route.name === 'equations' && route.equationId) return `#/equations?eq=${encodeURIComponent(route.equationId)}`
   if (route.name === 'materials' && route.materialId) return `#/materials?id=${encodeURIComponent(route.materialId)}`
   return `#/${route.name}`

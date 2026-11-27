@@ -1052,6 +1052,29 @@ export const EQUATIONS: Equation[] = [
     ],
     rich: { id: 'train' },
   },
+  {
+    id: 'belt-chain',
+    topic: 'Gears',
+    title: 'Belt and chain length, wrap, and tension',
+    keywords: ['belt', 'chain', 'timing belt', 'v belt', 'roller chain', 'htd', 'sprocket', 'center distance'],
+    latex: String.raw`L=2C+\dfrac{\pi}{2}(D+d)+\dfrac{(D-d)^{2}}{4C},\quad \dfrac{F_1}{F_2}=e^{f\varphi},\quad \dfrac{\Delta v}{v}=1-\cos\dfrac{\pi}{N}`,
+    variables: [
+      { symbol: 'L', name: 'Length', meaning: 'Open belt length, or chain length in pitches.', unit: 'm' },
+      { symbol: 'C', name: 'Center distance', meaning: 'Distance between the two shafts.', unit: 'm' },
+      { symbol: 'D', name: 'Large diameter', meaning: 'Pitch diameter of the larger pulley or sprocket.', unit: 'm' },
+      { symbol: 'd', name: 'Small diameter', meaning: 'Pitch diameter of the smaller pulley or sprocket. For a timing belt it is pitch times teeth over π.', unit: 'm' },
+      { symbol: 'F1', name: 'Tight tension', meaning: 'The loaded side of the belt.', unit: 'N' },
+      { symbol: 'F2', name: 'Slack tension', meaning: 'The return side. Their ratio is e to the friction times the wrap.', unit: 'N' },
+      { symbol: 'f', name: 'Friction', meaning: 'Effective friction. A V-groove is already included when you type the groove value.', unit: '1' },
+      { symbol: 'φ', name: 'Wrap', meaning: 'Contact angle on the pulley, in radians in the exponent.', unit: 'rad' },
+      { symbol: 'N', name: 'Sprocket teeth', meaning: 'Tooth count used for the chordal ripple.', unit: '1' },
+    ],
+    assumptions: [
+      'Open belt between two pulleys. Chain length uses the standard pitch formula and rounds up to an even count.',
+      'Shigley Example 17-4: 10 hp times a 1.3 service factor is 13 hp, and 4.87 hp per belt needs 3 belts. Example 17-5: 90 hp times 1.3 times 1.5 is 175.5 hp.',
+    ],
+    rich: { id: 'beltdrive' },
+  },
 ]
 
 export const TOPICS = [...new Set(EQUATIONS.map((equation) => equation.topic))]

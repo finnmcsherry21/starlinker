@@ -1,8 +1,10 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { FieldGate } from '@/components/FieldGate'
 import { Formula } from '@/components/Formula'
+import { WorkedReportView } from '@/components/WorkedReportView'
 import { Button, FieldLabel, Input, Modal } from '@/components/ui'
 import { CALC_BRIEFS } from '@/data/calcBriefs'
+import { buildWorkedReport } from '@/lib/worked/builders'
 import { useApp } from '@/state/useApp'
 
 export function CalculatorShell({
@@ -32,7 +34,22 @@ export function CalculatorShell({
   const [open, setOpen] = useState(false)
   const [name, setName] = useState(title)
   const [saved, setSaved] = useState(false)
+  const [revision, setRevision] = useState(inputs.reportRev ?? '')
+  const [initials, setInitials] = useState(inputs.reportInitials ?? '')
+  const [notes, setNotes] = useState(inputs.reportNotes ?? '')
   const brief = CALC_BRIEFS[calculatorId]
+  useEffect(() => {
+    setRevision(inputs.reportRev ?? '')
+    setInitials(inputs.reportInitials ?? '')
+    setNotes(inputs.reportNotes ?? '')
+  }, [calculatorId, inputs.reportRev, inputs.reportInitials, inputs.reportNotes])
+  const worked = useMemo(() => {
+    try {
+      return { report: buildWorkedReport(calculatorId, inputs, { project: activeProject?.name, revision, initials, notes }), error: null as string | null }
+    } catch (error) {
+      return { report: null, error: error instanceof Error ? error.message : 'The report could not be built from these inputs.' }
+    }
+  }, [activeProject?.name, calculatorId, initials, inputs, notes, revision])
 
   return (
     <section>
@@ -95,6 +112,16 @@ export function CalculatorShell({
           </>
         )}
       </FieldGate>
+      <WorkedReportView
+        report={worked.report}
+        error={worked.error}
+        revision={revision}
+        initials={initials}
+        notes={notes}
+        onRevision={setRevision}
+        onInitials={setInitials}
+        onNotes={setNotes}
+      />
       <Modal
         open={open}
         onOpenChange={setOpen}
@@ -114,7 +141,12 @@ export function CalculatorShell({
                 setOpen(false)
                 return
               }
-              saveCalc({ calculatorId, title: name.trim() || title, inputs, summary })
+              saveCalc({
+                calculatorId,
+                title: name.trim() || title,
+                inputs: { ...inputs, reportRev: revision, reportInitials: initials, reportNotes: notes },
+                summary,
+              })
               setSaved(true)
             }}
             disabled={!activeProject}

@@ -64,6 +64,11 @@ const SYNONYMS: Record<string, string[]> = {
   'rms torque': ['motor sizing', 'motion profile'],
   'inertia ratio': ['motor sizing'],
   sizing: ['motor sizing'],
+  'timing belt': ['belt', 'htd', 'gt2'],
+  'roller chain': ['chain', 'sprocket'],
+  'v belt': ['vbelt', 'belt'],
+  htd: ['timing belt'],
+  gt2: ['timing belt'],
   'gear train': ['gearbox', 'reduction', 'idler', 'compound'],
   gearbox: ['gear train', 'reduction'],
   reduction: ['gear train', 'gearbox'],
@@ -87,6 +92,7 @@ const CALCULATOR_KEYWORDS: Record<CalculatorId, string[]> = {
   drive: ['belt', 'gear', 'ratio', 'pulley'],
   spur: ['gear', 'spur gear', 'lewis', 'hertz', 'contact stress', 'pitting', 'tooth bending', 'module', 'velocity factor'],
   train: ['gear train', 'gearbox', 'reduction', 'ratio', 'idler', 'compound', 'mesh', 'center distance'],
+  beltdrive: ['belt', 'chain', 'timing belt', 'v belt', 'vbelt', 'roller chain', 'htd', 'gt2', 'sprocket', 'pulley'],
   frequency: ['natural frequency', 'resonance', 'hz', 'mode'],
   fits: ['iso 286', 'clearance', 'h7', 'tolerance', 'fit'],
   press: ['interference', 'press fit', 'shrink fit', 'hoop', 'assembly'],
@@ -144,6 +150,7 @@ const PAGES: Array<{ id: string; title: string; description: string; route: Rout
   { id: 'page-report', title: 'Report', description: 'The project packet as HTML, Markdown, PDF, or Excel.', route: 'report', terms: ['report', 'pdf', 'packet'] },
   { id: 'page-library', title: 'Work library', description: 'Notes, machines, and templates stored in this browser.', route: 'library', terms: ['library', 'template', 'note'] },
   { id: 'page-projects', title: 'Projects', description: 'Choose or create the machine this notebook belongs to.', route: 'projects', terms: ['project', 'switch project'] },
+  { id: 'page-suppliers', title: 'Supplier guide', description: 'Public catalogs for springs, motors, cylinders, extrusion, bearings, belts, and fixture parts, with an editorial quality and price read.', route: 'suppliers', terms: ['supplier', 'vendor', 'source', 'buy', 'mcmaster', 'misumi', 'catalog'] },
 ]
 
 export function normalizeSearch(value: string): string {
@@ -161,6 +168,7 @@ function pageRoute(name: RouteName | 'calculators'): Route {
   if (name === 'calculators') return { name: 'calculators', calc: null, params: {} }
   if (name === 'equations') return { name: 'equations' }
   if (name === 'materials') return { name: 'materials' }
+  if (name === 'suppliers') return { name: 'suppliers' }
   return { name }
 }
 

@@ -105,6 +105,13 @@ export const CALCULATORS = [
     hidden: false,
   },
   {
+    id: 'beltdrive',
+    group: 'Motion',
+    title: 'Belt and chain',
+    summary: 'Timing belts, classical V-belts, and roller chain: stock length, center distance, width or chain size, tensions, and shaft load.',
+    hidden: false,
+  },
+  {
     id: 'frequency',
     group: 'Motion',
     title: 'Natural frequency',

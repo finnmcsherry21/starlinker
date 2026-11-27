@@ -22,6 +22,7 @@ export const CALCULATOR_VIEWS: Record<CalculatorId, LazyExoticComponent<Componen
   drive: view(() => import('@/modules/calculators/QualityCalcs'), 'DriveCalc'),
   spur: view(() => import('@/modules/calculators/GearCalc'), 'SpurCalc'),
   train: view(() => import('@/modules/calculators/TrainCalc'), 'TrainCalc'),
+  beltdrive: view(() => import('@/modules/calculators/BeltChainCalc'), 'BeltChainCalc'),
   frequency: view(() => import('@/modules/calculators/QualityCalcs'), 'FrequencyCalc'),
   fits: view(() => import('@/modules/calculators/FitCalcs'), 'FitsCalc'),
   press: view(() => import('@/modules/calculators/FitCalcs'), 'PressCalc'),

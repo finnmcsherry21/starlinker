@@ -12,6 +12,7 @@ import {
   Layers,
   Library,
   ListChecks,
+  Store,
   Menu,
   Moon,
   Ruler,
@@ -45,6 +46,7 @@ const TaktTab = page(() => import('@/modules/takt/TaktTab'), 'TaktTab')
 const ChecksTab = page(() => import('@/modules/checks/ChecksTab'), 'ChecksTab')
 const ReportTab = page(() => import('@/modules/report/ReportTab'), 'ReportTab')
 const LibraryTab = page(() => import('@/modules/library/LibraryTab'), 'LibraryTab')
+const SuppliersTab = page(() => import('@/modules/suppliers/SuppliersTab'), 'SuppliersTab')
 
 const GROUPS: Array<{ label: string; items: Array<{ route: Route; label: string; icon: typeof Calculator }> }> = [
   {
@@ -60,6 +62,7 @@ const GROUPS: Array<{ label: string; items: Array<{ route: Route; label: string;
   {
     label: 'This project',
     items: [
+      { route: { name: 'suppliers' }, label: 'Suppliers', icon: Store },
       { route: { name: 'bom' }, label: 'BOM', icon: Table },
       { route: { name: 'stack' }, label: 'Stack-up', icon: Ruler },
       { route: { name: 'cpk' }, label: 'Cpk', icon: Gauge },
@@ -158,6 +161,7 @@ export function AppShell() {
               {app.route.name === 'checks' ? <ChecksTab /> : null}
               {app.route.name === 'report' ? <ReportTab /> : null}
               {app.route.name === 'library' ? <LibraryTab /> : null}
+              {app.route.name === 'suppliers' ? <SuppliersTab /> : null}
               {app.route.name === 'calculators' ? <CalculatorsTab /> : null}
               </Suspense>
             </ErrorBoundary>

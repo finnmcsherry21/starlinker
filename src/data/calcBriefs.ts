@@ -238,6 +238,19 @@ export const CALC_BRIEFS: Record<string, CalcBrief> = {
     ],
     validation: 'An angle of 0.001 rad at 100 mm of offset contributes 0.1 mm. Shares match t² / Σt².',
   },
+  beltdrive: {
+    instructions: [
+      'Pick a timing belt, a V-belt, or a roller chain. Enter the two tooth counts, the driver speed, and the power or the driver torque.',
+      'Leave the stock length off and the page snaps the center you typed to a length you can buy, then reports the center that length actually gives.',
+      'Read the tight and slack tensions and the shaft load before you size the bearings. Send the driver torque to the motor page, or the ratio to the gear train.',
+    ],
+    reference: [
+      { source: 'Open-belt length and F1/F2 = e^(f φ). Shigley Chapter 17 design-power arithmetic: Example 17-4 is 10 hp × 1.3 and 4.87 hp per belt, so 3 belts.' },
+      { source: 'Roller-chain pitch length and strand factors. Example 17-5 is 90 hp × 1.3 × 1.5 = 175.5 hp. A 17/34 pair at 25 pitches of center buys as 76 pitches.' },
+      { source: 'ANSI minimum tensile strengths as published by Tsubaki G8 and DID for sizes 25 through 80. Working load is that tensile divided by 6.' },
+    ],
+    validation: 'Belt length and center distance invert. Chain length at 25 pitches of center on 17 and 34 teeth is 75.8 pitches and rounds to 76. Chordal ripple on 17 teeth is 1 − cos(π/17).',
+  },
   train: {
     instructions: [
       'Build the train from the input gear. Mesh adds an external pair. Compound puts a second gear on the shaft you just created. Idler is a mesh whose teeth cancel in the ratio and still reverse the direction.',

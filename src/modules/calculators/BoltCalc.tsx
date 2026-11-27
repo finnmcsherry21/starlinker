@@ -21,6 +21,7 @@ import {
 import { formatSf } from '@/lib/format'
 import { safetyFactor } from '@/lib/stress'
 import { attempt, read } from '@/modules/calculators/read'
+import { useApp } from '@/state/useApp'
 
 const EXAMPLE: Record<string, string> = {
   thread: 'm8',
@@ -36,6 +37,7 @@ const EXAMPLE: Record<string, string> = {
 
 export function BoltCalc() {
   const { values, set, replace } = useDraft('bolts', EXAMPLE)
+  const { go } = useApp()
   const result = useMemo(
     () =>
       attempt(() => {
@@ -132,6 +134,7 @@ export function BoltCalc() {
     >
       <div className="flex justify-end">
         <Button variant="ghost" size="sm" onClick={() => replace(EXAMPLE)}>Reset example</Button>
+        <Button variant="secondary" size="sm" onClick={() => go({ name: 'suppliers', category: 'fasteners' })}>Fastener suppliers</Button>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <SelectField info={fieldNote("boltcalc.0")} label="Thread" value={values.thread} onChange={(thread) => {

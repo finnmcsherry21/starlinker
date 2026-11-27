@@ -182,6 +182,12 @@ export function TrainCalc() {
             <Quantity label="Output torque" value={train.value.outputTorqueNm} dimension="torque" />
             <Quantity label="Output power" value={train.value.outputPowerW} dimension="power" />
             <p className="text-sm text-ink">Output direction: {train.value.outputDirection === 1 ? 'same as the input' : 'opposite the input'}.</p>
+            <Button size="sm" variant="secondary" onClick={() => prefillCalc('beltdrive', {
+              loadFrom: 'torque',
+              torque: `${train.value.outputTorqueNm.toFixed(3)} N m`,
+              speed: `${train.value.outputRpm.toFixed(2)} rpm`,
+              power: `${(train.value.outputPowerW / 1000).toFixed(3)} kW`,
+            })}>Drive this output with a belt or chain</Button>
             {solved?.ok ? (
               <div className="mt-2 rounded-md border border-line bg-panel-2 p-3 text-sm">
                 <p>

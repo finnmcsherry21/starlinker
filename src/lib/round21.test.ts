@@ -9,6 +9,7 @@ const pages = [
   { file: 'src/modules/calculators/GearCalc.tsx', id: 'spur', queries: ['spur gear', 'lewis', 'tooth bending'] },
   { file: 'src/modules/calculators/TrainCalc.tsx', id: 'train', queries: ['gear train', 'gearbox', 'idler'] },
   { file: 'src/modules/calculators/MotorCalc.tsx', id: 'motor', queries: ['motor', 'servo', 'stepper', 'motion profile', 'rms torque', 'inertia ratio'] },
+  { file: 'src/modules/calculators/BeltChainCalc.tsx', id: 'beltdrive', queries: ['timing belt', 'roller chain', 'v-belt', 'htd', 'gt2'] },
 ]
 
 describe('newest calculator pages', () => {

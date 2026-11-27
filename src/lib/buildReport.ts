@@ -11,6 +11,8 @@ import { traceStack } from '@/lib/machine/trace'
 import { toleranceStack } from '@/lib/stack'
 import type { Persisted } from '@/lib/storage'
 import { parseLooseNumber } from '@/lib/validate'
+import { buildWorkedReport } from '@/lib/worked/builders'
+import { workedReportLines } from '@/lib/worked/report'
 
 export type ReportFlags = {
   notes: boolean
@@ -53,7 +55,21 @@ export function buildReport(state: Persisted, projectId: string, flags: ReportFl
     sections.push({
       id: 'calcs',
       title: 'Saved calculations',
-      body: of(state.calcs).map((calc) => `${calc.title} (${calc.calculatorId}): ${calc.summary || 'inputs saved'}`),
+      body: of(state.calcs).flatMap((calc) => {
+        const headline = `${calc.title} (${calc.calculatorId}): ${calc.summary || 'inputs saved'}`
+        try {
+          const worked = buildWorkedReport(calc.calculatorId, calc.inputs, {
+            project: project?.name,
+            notes: calc.inputs.reportNotes,
+            revision: calc.inputs.reportRev || project?.revision,
+            initials: calc.inputs.reportInitials || project?.author,
+            when: calc.updatedAt,
+          })
+          return [headline, ...workedReportLines(worked), '']
+        } catch (error) {
+          return [`${headline} ${error instanceof Error ? error.message : ''}`.trim()]
+        }
+      }),
     })
   }
   if (flags.bom) {

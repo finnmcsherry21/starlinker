@@ -6,6 +6,7 @@ import { KnownSwitch } from '@/components/InfoTip'
 import { UnitField, SelectField } from '@/components/UnitField'
 import { Button, Segmented } from '@/components/ui'
 import { useDraft } from '@/hooks/useDraft'
+import { useApp } from '@/state/useApp'
 import { formatQuantity } from '@/lib/format'
 import { MOTOR_CATALOG, MOTOR_PRICE_AS_OF, MOTOR_VENDORS } from '@/lib/motorCatalog'
 import { pickBadges, rankMotors, type MotorSort } from '@/lib/motorRank'
@@ -15,6 +16,7 @@ import {
   sizeBelt,
   sizeRotary,
   sizeScrew,
+  sizeShaft,
   solveProfile,
   speedRms,
   summarizeSamples,
@@ -26,7 +28,6 @@ import {
 } from '@/lib/motors'
 import { safetyFactor } from '@/lib/stress'
 import { attempt, read } from '@/modules/calculators/read'
-import { useApp } from '@/state/useApp'
 
 const EXAMPLE: Record<string, string> = {
   drive: 'screw',
@@ -198,6 +199,7 @@ export function MotorCalc() {
           options={[
             { value: 'screw', label: 'Screw' },
             { value: 'belt', label: 'Belt' },
+            { value: 'reduction', label: 'Reduction' },
             { value: 'rack', label: 'Rack' },
             { value: 'rotary', label: 'Direct' },
           ]}
@@ -223,7 +225,7 @@ export function MotorCalc() {
           <option value="triangle">Triangle</option>
           <option value="scurve">S-curve</option>
         </SelectField>
-        {values.drive === 'rotary' ? (
+        {values.drive === 'rotary' || values.drive === 'reduction' ? (
           <KnownSwitch on={!distanceOff} onChange={(on) => set('use:distance', on ? 'yes' : 'no')}>
             <UnitField info={fieldNote("motorcalc.1")} label="Move angle" dimension="angle" value={values.angle ?? ''} onChange={(value) => set('angle', value)} disabled={distanceOff} />
           </KnownSwitch>
@@ -248,7 +250,7 @@ export function MotorCalc() {
           <UnitField info={fieldNote("motorcalc.27")} label="Dwell time" dimension="time" value={values.dwell ?? ''} onChange={(value) => set('dwell', value)} disabled={values['use:dwell'] !== 'yes'} />
           {values['use:dwell'] === 'yes' ? null : <p className="text-xs text-muted">Dwell time: Not evaluated (input off). Cycle time sets the dwell.</p>}
         </KnownSwitch>
-        {values.drive === 'rotary' ? (
+        {values.drive === 'rotary' || values.drive === 'reduction' ? (
           <KnownSwitch on={values['use:shaftSpeed'] === 'yes'} onChange={(on) => set('use:shaftSpeed', on ? 'yes' : 'no')}>
             <UnitField info={fieldNote("motorcalc.23")} label="Maximum speed" dimension="angularVelocity" value={values.shaftSpeed ?? ''} onChange={(value) => set('shaftSpeed', value)} disabled={values['use:shaftSpeed'] !== 'yes'} />
           </KnownSwitch>
@@ -257,7 +259,7 @@ export function MotorCalc() {
             <UnitField info={fieldNote("motorcalc.23")} label="Maximum speed" dimension="speed" value={values.maxSpeed ?? ''} onChange={(value) => set('maxSpeed', value)} disabled={values['use:maxSpeed'] !== 'yes'} />
           </KnownSwitch>
         )}
-        {values.drive === 'rotary' ? null : (
+        {values.drive === 'rotary' || values.drive === 'reduction' ? null : (
           <KnownSwitch on={values['use:peakAccel'] === 'yes'} onChange={(on) => set('use:peakAccel', on ? 'yes' : 'no')}>
             <UnitField info={fieldNote("motorcalc.25")} label="Peak acceleration" dimension="acceleration" value={values.peakAccel ?? ''} onChange={(value) => set('peakAccel', value)} disabled={values['use:peakAccel'] !== 'yes'} />
           </KnownSwitch>
@@ -265,7 +267,7 @@ export function MotorCalc() {
         <UnitField info={fieldNote("motorcalc.6")} label="Efficiency" dimension="dimensionless" value={values.efficiency ?? ''} onChange={(value) => set('efficiency', value)} hint="Ballscrew about 0.9. Belt about 0.95. Rack about 0.9." />
         <UnitField info={fieldNote("motorcalc.7")} label="Torque safety factor" dimension="dimensionless" value={values.sf ?? ''} onChange={(value) => set('sf', value)} />
         <UnitField info={fieldNote("motorcalc.33")} label="Inertia ratio target" dimension="dimensionless" value={values.inertiaTarget ?? '10'} onChange={(value) => set('inertiaTarget', value)} optional />
-        {values.drive !== 'rotary' ? (
+        {values.drive !== 'rotary' && values.drive !== 'reduction' ? (
           <>
             <UnitField info={fieldNote("motorcalc.8")} label="Moving mass" dimension="mass" value={values.mass ?? ''} onChange={(value) => set('mass', value)} />
             <UnitField info={fieldNote("motorcalc.9")} label="Process plus friction force" dimension="force" value={values.force ?? ''} onChange={(value) => set('force', value)} />
@@ -292,9 +294,23 @@ export function MotorCalc() {
             <UnitField info={fieldNote("motorcalc.16")} label="Screw density" dimension="density" value={values.density ?? ''} onChange={(value) => set('density', value)} />
           </>
         ) : null}
+        {values.drive === 'belt' || values.drive === 'reduction' ? (
+          <UnitField info={fieldNote("motorcalc.17")} label="Pulley pitch diameter" dimension="length" value={values.pulley ?? ''} onChange={(value) => set('pulley', value)} />
+        ) : null}
+        {values.drive === 'reduction' ? (
+          <>
+            <UnitField info={fieldNote("motorcalc.36")} label="Driven pulley diameter" dimension="length" value={values.drivenPulley ?? '80 mm'} onChange={(value) => set('drivenPulley', value)} />
+            <UnitField info={fieldNote("motorcalc.37")} label="Output shaft torque" dimension="torque" value={values.outputTorque ?? '10 N m'} onChange={(value) => set('outputTorque', value)} />
+            <KnownSwitch on={values['use:driverJ'] === 'yes'} onChange={(on) => set('use:driverJ', on ? 'yes' : 'no')}>
+              <UnitField info={fieldNote("motorcalc.38")} label="Driver pulley inertia" dimension="massMoment" value={values.driverJ ?? '1e-4 kg m^2'} onChange={(value) => set('driverJ', value)} disabled={values['use:driverJ'] !== 'yes'} />
+            </KnownSwitch>
+            <KnownSwitch on={values['use:drivenJ'] === 'yes'} onChange={(on) => set('use:drivenJ', on ? 'yes' : 'no')}>
+              <UnitField info={fieldNote("motorcalc.39")} label="Driven pulley inertia" dimension="massMoment" value={values.drivenJ ?? '4e-4 kg m^2'} onChange={(value) => set('drivenJ', value)} disabled={values['use:drivenJ'] !== 'yes'} />
+            </KnownSwitch>
+          </>
+        ) : null}
         {values.drive === 'belt' ? (
           <>
-            <UnitField info={fieldNote("motorcalc.17")} label="Pulley pitch diameter" dimension="length" value={values.pulley ?? ''} onChange={(value) => set('pulley', value)} />
             <KnownSwitch on={values['use:beltMass'] === 'yes'} onChange={(on) => set('use:beltMass', on ? 'yes' : 'no')}>
               <UnitField info={fieldNote("motorcalc.30")} label="Belt mass" dimension="mass" value={values.beltMass ?? ''} onChange={(value) => set('beltMass', value)} disabled={values['use:beltMass'] !== 'yes'} />
               {values['use:beltMass'] === 'yes' ? null : <p className="text-xs text-muted">Belt mass: Not evaluated (input off).</p>}
@@ -365,6 +381,7 @@ export function MotorCalc() {
 type Computed = ReturnType<typeof compute>
 
 function MotorResults({ values, result, sort }: { values: Record<string, string>; result: Computed; sort: MotorSort }) {
+  const { prefillCalc, go } = useApp()
   const ranked = rankMotors(
     {
       torquePeakNm: result.sizing.torquePeak,
@@ -387,7 +404,7 @@ function MotorResults({ values, result, sort }: { values: Record<string, string>
       <ProfilePlot samples={result.samples} cycle={result.sizing.cycleTime} />
       <Quantity label="Peak shaft speed" value={result.sizing.shaftSpeed} dimension="angularVelocity" />
       <Quantity label="RMS shaft speed" value={result.speedRms} dimension="angularVelocity" note="Dwell counts as zero" />
-      <Quantity label="Peak travel speed" value={result.travelSpeed} dimension={values.drive === 'rotary' ? 'angularVelocity' : 'speed'} />
+      <Quantity label="Peak travel speed" value={result.travelSpeed} dimension={values.drive === 'rotary' || values.drive === 'reduction' ? 'angularVelocity' : 'speed'} />
       <Quantity label="Load torque" value={result.sizing.loadTorque} dimension="torque" />
       <Quantity label="Peak torque" value={result.sizing.torquePeak} dimension="torque" note={`Includes the ${result.sf} margin only in the catalog check`} />
       <Quantity label="RMS torque" value={result.sizing.torqueRms} dimension="torque" note="Full cycle, dwell included" />
@@ -404,6 +421,13 @@ function MotorResults({ values, result, sort }: { values: Record<string, string>
         {result.advice.kind === 'servo' ? 'Servo is the better first read.' : 'A stepper is a reasonable first read.'}{' '}
         {result.advice.reasons[0]}
       </Callout>
+      <Button size="sm" variant="secondary" onClick={() => go({ name: 'suppliers', category: 'motors' })}>Open motor suppliers</Button>
+      <Button size="sm" variant="secondary" onClick={() => prefillCalc('beltdrive', {
+        loadFrom: 'torque',
+        torque: `${result.sizing.torquePeak.toFixed(3)} N m`,
+        speed: `${((Math.abs(result.sizing.shaftSpeed) * 60) / (2 * Math.PI)).toFixed(1)} rpm`,
+        power: `${(result.powerPeak / 1000).toFixed(3)} kW`,
+      })}>Size a belt or chain for this shaft</Button>
       <ul className="list-disc space-y-1 pl-4 text-xs text-muted">
         {result.advice.reasons.slice(1).map((reason) => (
           <li key={reason}>{reason}</li>
@@ -519,11 +543,11 @@ function ProfilePlot({ samples, cycle }: { samples: ProfileSample[]; cycle: numb
 }
 
 function compute(values: Record<string, string>) {
-  const drive = values.drive === 'belt' || values.drive === 'rack' || values.drive === 'rotary' ? values.drive : 'screw'
+  const drive = values.drive === 'belt' || values.drive === 'rack' || values.drive === 'rotary' || values.drive === 'reduction' ? values.drive : 'screw'
   const know = (key: string) => values[`use:${key}`] !== 'no'
   const kind: ProfileKind = values.profile === 'triangle' || values.profile === 'scurve' ? values.profile : 'trapezoid'
   const profileSolve = values.profileSolve ?? 'forward'
-  const rotary = drive === 'rotary'
+  const rotary = drive === 'rotary' || drive === 'reduction'
   const solved: SolvedMotion = solveProfile({
     kind,
     distance: profileSolve !== 'distance' && know('distance') ? (rotary ? read(values, 'angle', 'angle', 'Move angle') : read(values, 'distance', 'length', 'Move distance')) : null,
@@ -552,6 +576,27 @@ function compute(values: Record<string, string>) {
       extraInertia: know('extra') ? read(values, 'extra', 'massMoment', 'Extra inertia') : 0,
     })
     sizing = sized
+  } else if (drive === 'reduction') {
+    const driver = read(values, 'pulley', 'length', 'Pulley')
+    const driven = read(values, 'drivenPulley', 'length', 'Driven pulley')
+    const ratio = driven / driver
+    const output = sizeRotary({
+      motion: { distance: solved.distance, moveTime: solved.moveTime, accelTime: solved.accelTime },
+      cycleTime,
+      inertia: values['use:drivenJ'] === 'yes' ? read(values, 'drivenJ', 'massMoment', 'Driven inertia') : 0,
+      frictionTorque: read(values, 'outputTorque', 'torque', 'Output torque'),
+      efficiency: 1,
+    })
+    const reflected = reflectToMotor(output, ratio, efficiency)
+    sizing = sizeShaft({
+      profile: reflected.profile,
+      cycleTime,
+      inertia: reflected.inertia + (values['use:driverJ'] === 'yes' ? read(values, 'driverJ', 'massMoment', 'Driver inertia') : 0) + (know('extra') ? read(values, 'extra', 'massMoment', 'Extra inertia') : 0),
+      loadTorque: reflected.loadTorque,
+      holdTorque: reflected.holdTorque,
+      shaftSpeed: reflected.shaftSpeed,
+      shaftAccel: reflected.shaftAccel,
+    })
   } else if (rotary) {
     sizing = sizeRotary({
       motion: { distance: solved.distance, moveTime: solved.moveTime, accelTime: solved.accelTime },
