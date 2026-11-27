@@ -95,7 +95,7 @@ export function AppShell() {
   return (
     <div className="min-h-dvh bg-bg text-ink">
       <div className="mx-auto flex min-h-dvh max-w-[1440px]">
-        <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-line bg-panel md:flex">
+        <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-line bg-panel print:hidden md:flex">
           <Brand />
           <nav className="flex-1 overflow-y-auto px-3 py-2">
             <NavList onNavigate={() => undefined} />
@@ -109,7 +109,7 @@ export function AppShell() {
           <a href="#content" className="sr-only focus:not-sr-only focus:absolute focus:z-30 focus:m-2 focus:rounded-md focus:bg-accent focus:px-3 focus:py-2 focus:text-accent-ink">
             Skip to content
           </a>
-          <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-line bg-bg/90 px-4 py-3 backdrop-blur md:px-8">
+          <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-line bg-bg/90 px-4 py-3 backdrop-blur print:hidden md:px-8">
             <div className="flex items-center gap-2">
               <Button variant="ghost" size="icon" className="md:hidden" aria-label="Open navigation" onClick={() => setMenu(true)}>
                 <Menu size={18} />
@@ -140,7 +140,7 @@ export function AppShell() {
               </Button>
             </div>
           </header>
-          <main id="content" className="flex-1 px-4 py-5 md:px-8 md:py-6">
+          <main id="content" className="flex-1 px-4 py-5 print:bg-white print:px-0 print:py-0 md:px-8 md:py-6">
             <ErrorBoundary key={href(app.route)}>
               <Suspense fallback={<p className="text-sm text-muted">Loading.</p>}>
               {app.route.name === 'equations' ? <EquationsTab /> : null}

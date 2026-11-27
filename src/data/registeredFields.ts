@@ -474,4 +474,5 @@ export const FIELD_DEFS: { id: string; label: string; dimension: string }[] = [
   { id: "motorcalc.32", label: "Slide friction", dimension: "dimensionless" },
   { id: "motorcalc.33", label: "Inertia ratio target", dimension: "dimensionless" },
   { id: "motorcalc.34", label: "Rank motors", dimension: "" },
+  { id: "motorcalc.35", label: "Solve for", dimension: "" },
 ]

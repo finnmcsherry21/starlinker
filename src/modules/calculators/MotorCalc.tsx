@@ -161,6 +161,10 @@ export function MotorCalc() {
     ? `${result.value.advice.kind}. Peak ${formatQuantity(result.value.sizing.torquePeak, 'torque').primary}, ${formatQuantity(result.value.sizing.shaftSpeed, 'angularVelocity').primary}.`
     : ''
   const sort = (values.sort === 'price' || values.sort === 'efficiency' || values.sort === 'margin' ? values.sort : 'value') as MotorSort
+  const profileSolve = values.profileSolve ?? 'forward'
+  const distanceOff = profileSolve === 'distance' || values['use:distance'] === 'no'
+  const moveOff = profileSolve === 'move' || values['use:move'] === 'no'
+  const accelOff = profileSolve === 'accel' || values['use:accel'] === 'no'
 
   return (
     <CalculatorShell
@@ -172,7 +176,7 @@ export function MotorCalc() {
         'Symmetric trapezoid, triangle, or half-sine S-curve. Accel time equals decel time. If accel would take more than half the move, the profile becomes a triangle.',
         'A one-third profile has peak speed 1.5 s/t and acceleration 4.5 s/t². The S-curve keeps that peak speed and raises the acceleration peak by π/2.',
         'Screw inertia at the motor is m (lead / 2π)² plus the screw’s own spin inertia. Belt and rack use mass times radius squared. A gearbox divides inertia by n² and divides load torque by n η.',
-        'RMS torque includes the dwell. Gravity on a vertical axis is the holding torque during that dwell. The margin multiplies peak and RMS before a motor is accepted.',
+        'RMS torque includes the dwell. Gravity on a vertical axis is the holding torque during that dwell. The margin multiplies peak and RMS before a motor is accepted. Oriental Motor’s worked cycle (Johann Tang, Motor Sizing Basics Part 3, 27 Feb 2020) is the check: load torque 0.13 N·m, acceleration torque 0.72 N·m, 0.1 s accel, 1.9 s coast, 0.1 s decel, and a 2.5 s cycle give 0.85 N·m peak and 0.24 N·m RMS.',
         'A motor in the catalog has to cover that margined peak, the margined RMS, the peak speed, and the inertia-ratio target. Best value then prefers a motor whose RMS sits near 50–90% of continuous torque, whose speed is not far below rated, and whose price includes the drive.',
         `List prices are a snapshot from the vendor sites on ${MOTOR_PRICE_AS_OF}. They are not a quote. A stepper’s efficiency is a typical 40–70% because current does not follow the load.`,
       ]}
@@ -208,25 +212,31 @@ export function MotorCalc() {
         <Button variant="ghost" size="sm" onClick={() => replace(EXAMPLE)}>Index example</Button>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
+        <SelectField info={fieldNote("motorcalc.35")} label="Solve for" value={values.profileSolve ?? 'forward'} onChange={(value) => set('profileSolve', value)}>
+          <option value="forward">Speeds and torques</option>
+          <option value="distance">Distance or angle</option>
+          <option value="move">Move time</option>
+          <option value="accel">Accel time</option>
+        </SelectField>
         <SelectField info={fieldNote("motorcalc.22")} label="Motion profile" value={values.profile ?? 'trapezoid'} onChange={(value) => set('profile', value)}>
           <option value="trapezoid">Trapezoid</option>
           <option value="triangle">Triangle</option>
           <option value="scurve">S-curve</option>
         </SelectField>
         {values.drive === 'rotary' ? (
-          <KnownSwitch on={values['use:distance'] !== 'no'} onChange={(on) => set('use:distance', on ? 'yes' : 'no')}>
-            <UnitField info={fieldNote("motorcalc.1")} label="Move angle" dimension="angle" value={values.angle ?? ''} onChange={(value) => set('angle', value)} disabled={values['use:distance'] === 'no'} />
+          <KnownSwitch on={!distanceOff} onChange={(on) => set('use:distance', on ? 'yes' : 'no')}>
+            <UnitField info={fieldNote("motorcalc.1")} label="Move angle" dimension="angle" value={values.angle ?? ''} onChange={(value) => set('angle', value)} disabled={distanceOff} />
           </KnownSwitch>
         ) : (
-          <KnownSwitch on={values['use:distance'] !== 'no'} onChange={(on) => set('use:distance', on ? 'yes' : 'no')}>
-            <UnitField info={fieldNote("motorcalc.2")} label="Move distance" dimension="length" value={values.distance ?? ''} onChange={(value) => set('distance', value)} disabled={values['use:distance'] === 'no'} />
+          <KnownSwitch on={!distanceOff} onChange={(on) => set('use:distance', on ? 'yes' : 'no')}>
+            <UnitField info={fieldNote("motorcalc.2")} label="Move distance" dimension="length" value={values.distance ?? ''} onChange={(value) => set('distance', value)} disabled={distanceOff} />
           </KnownSwitch>
         )}
-        <KnownSwitch on={values['use:move'] !== 'no'} onChange={(on) => set('use:move', on ? 'yes' : 'no')}>
-          <UnitField info={fieldNote("motorcalc.3")} label="Move time" dimension="time" value={values.move ?? ''} onChange={(value) => set('move', value)} disabled={values['use:move'] === 'no'} />
+        <KnownSwitch on={!moveOff} onChange={(on) => set('use:move', on ? 'yes' : 'no')}>
+          <UnitField info={fieldNote("motorcalc.3")} label="Move time" dimension="time" value={values.move ?? ''} onChange={(value) => set('move', value)} disabled={moveOff} />
         </KnownSwitch>
-        <KnownSwitch on={values['use:accel'] !== 'no'} onChange={(on) => set('use:accel', on ? 'yes' : 'no')}>
-          <UnitField info={fieldNote("motorcalc.4")} label="Accel time" dimension="time" value={values.accel ?? ''} onChange={(value) => set('accel', value)} disabled={values['use:accel'] === 'no'} hint="Decel uses the same time. Off, and the fraction or the peak acceleration is used." />
+        <KnownSwitch on={!accelOff} onChange={(on) => set('use:accel', on ? 'yes' : 'no')}>
+          <UnitField info={fieldNote("motorcalc.4")} label="Accel time" dimension="time" value={values.accel ?? ''} onChange={(value) => set('accel', value)} disabled={accelOff} hint="Decel uses the same time. Off, and the fraction or the peak acceleration is used." />
         </KnownSwitch>
         <KnownSwitch on={values['use:accelFraction'] === 'yes'} onChange={(on) => set('use:accelFraction', on ? 'yes' : 'no')}>
           <UnitField info={fieldNote("motorcalc.26")} label="Accel fraction" dimension="dimensionless" value={values.accelFraction ?? ''} onChange={(value) => set('accelFraction', value)} disabled={values['use:accelFraction'] !== 'yes'} />
@@ -295,7 +305,10 @@ export function MotorCalc() {
           <UnitField info={fieldNote("motorcalc.31")} label="Pinion pitch diameter" dimension="length" value={values.pinion ?? ''} onChange={(value) => set('pinion', value)} />
         ) : null}
         {values.drive !== 'rotary' ? (
-          <UnitField info={fieldNote("motorcalc.18")} label="Extra inertia at the motor" dimension="massMoment" value={values.extra ?? ''} onChange={(value) => set('extra', value)} hint="Coupling or brake, already at the motor shaft." />
+          <KnownSwitch on={values['use:extra'] !== 'no'} onChange={(on) => set('use:extra', on ? 'yes' : 'no')}>
+            <UnitField info={fieldNote("motorcalc.18")} label="Extra inertia at the motor" dimension="massMoment" value={values.extra ?? ''} onChange={(value) => set('extra', value)} disabled={values['use:extra'] === 'no'} hint="Coupling or brake, already at the motor shaft." />
+            {values['use:extra'] === 'no' ? <p className="text-xs text-muted">Extra inertia: Not evaluated (input off).</p> : null}
+          </KnownSwitch>
         ) : null}
       </div>
       <KnownSwitch on={values['use:gearbox'] === 'yes'} onChange={(on) => set('use:gearbox', on ? 'yes' : 'no')}>
@@ -400,6 +413,7 @@ function MotorResults({ values, result, sort }: { values: Record<string, string>
       {result.kind === 'scurve' ? <Callout>S-curve acceleration is a half-sine. Peak acceleration is π/2 times the trapezoid value for the same distance and time.</Callout> : null}
       <div className="mt-3">
         <p className="text-sm font-medium">{passing.length} of {MOTOR_CATALOG.length} motors clear the move</p>
+        <p className="mt-1 text-sm font-medium">Prices as of 27 Nov 2026</p>
         <p className="mt-1 text-xs text-muted">
           Prices are vendor list prices as of {MOTOR_PRICE_AS_OF}, from {MOTOR_VENDORS.join(', ')}. A separate drive is added when the motor does not include one. Best value is 45% price, 30% efficiency at this operating point, and 25% fit. Fit penalizes RMS torque outside 50–90% of continuous and a servo running far below rated speed.
         </p>
@@ -508,12 +522,13 @@ function compute(values: Record<string, string>) {
   const drive = values.drive === 'belt' || values.drive === 'rack' || values.drive === 'rotary' ? values.drive : 'screw'
   const know = (key: string) => values[`use:${key}`] !== 'no'
   const kind: ProfileKind = values.profile === 'triangle' || values.profile === 'scurve' ? values.profile : 'trapezoid'
+  const profileSolve = values.profileSolve ?? 'forward'
   const rotary = drive === 'rotary'
   const solved: SolvedMotion = solveProfile({
     kind,
-    distance: know('distance') ? (rotary ? read(values, 'angle', 'angle', 'Move angle') : read(values, 'distance', 'length', 'Move distance')) : null,
-    moveTime: know('move') ? read(values, 'move', 'time', 'Move time') : null,
-    accelTime: know('accel') && kind !== 'triangle' ? read(values, 'accel', 'time', 'Accel time') : null,
+    distance: profileSolve !== 'distance' && know('distance') ? (rotary ? read(values, 'angle', 'angle', 'Move angle') : read(values, 'distance', 'length', 'Move distance')) : null,
+    moveTime: profileSolve !== 'move' && know('move') ? read(values, 'move', 'time', 'Move time') : null,
+    accelTime: profileSolve !== 'accel' && know('accel') && kind !== 'triangle' ? read(values, 'accel', 'time', 'Accel time') : null,
     accelFraction: values['use:accelFraction'] === 'yes' && !know('accel') ? read(values, 'accelFraction', 'dimensionless', 'Accel fraction') : null,
     maxSpeed: rotary
       ? (values['use:shaftSpeed'] === 'yes' ? read(values, 'shaftSpeed', 'angularVelocity', 'Maximum speed') : null)
@@ -534,7 +549,7 @@ function compute(values: Record<string, string>) {
       vertical: values.vertical === 'yes',
       pulleyDiameter: drive === 'rack' ? read(values, 'pinion', 'length', 'Pinion') : read(values, 'pulley', 'length', 'Pulley'),
       efficiency,
-      extraInertia: read(values, 'extra', 'massMoment', 'Extra inertia'),
+      extraInertia: know('extra') ? read(values, 'extra', 'massMoment', 'Extra inertia') : 0,
     })
     sizing = sized
   } else if (rotary) {
@@ -557,7 +572,7 @@ function compute(values: Record<string, string>) {
       screwDiameter: read(values, 'screwDiameter', 'length', 'Screw diameter'),
       screwLength: read(values, 'screwLength', 'length', 'Screw length'),
       screwDensity: read(values, 'density', 'density', 'Density'),
-      extraInertia: read(values, 'extra', 'massMoment', 'Extra inertia'),
+      extraInertia: know('extra') ? read(values, 'extra', 'massMoment', 'Extra inertia') : 0,
     })
   }
   if (values['use:gearbox'] === 'yes') {

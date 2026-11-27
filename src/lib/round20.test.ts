@@ -159,6 +159,34 @@ function allPassFirst(ranked: { pass: boolean }[]): boolean {
   return ranked.slice(0, firstFail).every((motor) => motor.pass)
 }
 
+describe('Oriental Motor worked cycle', () => {
+  it('matches the published 0.85 N·m peak and 0.24 N·m RMS', () => {
+    const omega = (1200 * 2 * Math.PI) / 60
+    const alpha = omega / 0.1
+    const sized = sizeShaft({
+      profile: {
+        triangular: false,
+        clamped: false,
+        accelTime: 0.1,
+        coastTime: 1.9,
+        decelTime: 0.1,
+        peakVelocity: 1,
+        acceleration: 1,
+      },
+      cycleTime: 2.5,
+      inertia: 0.72 / alpha,
+      loadTorque: 0.13,
+      holdTorque: 0,
+      shaftSpeed: omega,
+      shaftAccel: alpha,
+    })
+    const published = Math.sqrt(((0.72 + 0.13) ** 2 * 0.1 + 0.13 ** 2 * 1.9 + (0.72 - 0.13) ** 2 * 0.1) / 2.5)
+    expect(sized.torquePeak).toBeCloseTo(0.85, 2)
+    expect(sized.torqueRms).toBeCloseTo(published, 6)
+    expect(published).toBeCloseTo(0.24, 2)
+  })
+})
+
 describe('motor search', () => {
   it('is findable as a servo, a stepper, a motion profile, or an inertia ratio', () => {
     for (const query of ['motor', 'servo', 'stepper', 'motion profile', 'rms torque', 'inertia ratio', 'sizing']) {

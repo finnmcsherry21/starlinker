@@ -88,3 +88,10 @@ textarea {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
+
+@media print {
+  body,
+  #root {
+    background: #fff !important;
+  }
+}

@@ -41,18 +41,23 @@ export function CalculatorShell({
           <p className="text-[11px] font-semibold tracking-[0.16em] text-accent uppercase">{kicker}</p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight">{title}</h1>
         </div>
-        <Button
-          variant="secondary"
-          onClick={() => {
-            setName(title)
-            setSaved(false)
-            setOpen(true)
-          }}
-        >
-          Save to project
-        </Button>
+        <div className="flex gap-2 print:hidden">
+          <Button variant="secondary" onClick={() => window.print()}>
+            Print
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setName(title)
+              setSaved(false)
+              setOpen(true)
+            }}
+          >
+            Save to project
+          </Button>
+        </div>
       </div>
-      <div className="mt-4 overflow-hidden rounded-lg border border-line bg-panel px-4 py-2">
+      <div className="mt-4 overflow-hidden rounded-lg border border-line bg-panel px-4 py-2 print:break-inside-avoid print:bg-white">
         <Formula tex={latex} />
       </div>
       {brief ? (
@@ -73,9 +78,9 @@ export function CalculatorShell({
       <FieldGate>
         {(invalid) => (
           <>
-            <div className="mt-5 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+            <div className="mt-5 grid items-start gap-6 print:block lg:grid-cols-[minmax(0,1fr)_320px]">
               <div className="min-w-0 space-y-4">{children}</div>
-              <aside className="rounded-lg border border-line bg-panel p-4 lg:sticky lg:top-4" aria-live="polite">
+              <aside className="rounded-lg border border-line bg-panel p-4 print:static print:mt-6 print:w-full print:border-0 print:bg-white print:p-0 lg:sticky lg:top-4" aria-live="polite">
                 <h2 className="text-[11px] font-semibold tracking-[0.16em] text-muted uppercase">Results</h2>
                 <div className="mt-2 space-y-3">
                   {invalid.length > 0 ? (

@@ -100,6 +100,7 @@ export const CALC_BRIEFS: Record<string, CalcBrief> = {
       { source: 'Reflected inertia J = m (lead / 2π)² and trapezoidal RMS torque, including dwell.' },
       { source: 'Oriental Motor sizing guides, for the mechanism-first check.', href: 'https://www.orientalmotor.com/motor-sizing/index.html' },
       { source: 'Vendor list prices captured 27 Nov 2026 from AutomationDirect, StepperOnline, Teknic, and ODrive.' },
+      { source: 'Johann Tang, Motor Sizing Basics Part 3, Oriental Motor, 27 Feb 2020. Peak 0.85 N·m and RMS 0.24 N·m.', href: 'https://blog.orientalmotor.com/motor-sizing-basics-part-3-acceleration-torque-and-rms-torque' },
     ],
     validation: 'A one-third profile peaks at 1.5 s/t. RMS includes dwell. A 10 kg mass on a 5 mm lead reflects as m (lead / 2π)². An undersized catalog motor is excluded, and a failing motor never ranks first.',
   },

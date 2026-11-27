@@ -627,6 +627,7 @@ export const EQUATIONS: Equation[] = [
     ],
     assumptions: [
       'Symmetric trapezoid. RMS is over the full cycle, so a long dwell at holding torque still heats the motor.',
+      'Oriental Motor’s worked cycle (Johann Tang, Motor Sizing Basics Part 3, 27 Feb 2020) uses 0.13 N·m load torque and 0.72 N·m acceleration torque for 0.1 s, a 1.9 s coast, a 0.1 s decel, and a 2.5 s cycle: 0.85 N·m peak and 0.24 N·m RMS.',
       'Reflected screw inertia ignores the screw’s own spin until you add diameter, length, and density.',
     ],
     rich: { id: 'motor' },
