@@ -1,3 +1,7 @@
+# starlinker
+
+Helpful page: a production machine-design toolkit.
+
 # Bench
 
 Personal engineering notebook for production equipment: fixtures, tooling, automation, and test stations. Calculations, a project record, and a local work library. No account and no company data.
