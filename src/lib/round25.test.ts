@@ -19,6 +19,13 @@ const THICKNESS = 0.0015
 const K = 0.4
 const BA = (Math.PI / 2) * (RADIUS + K * THICKNESS)
 
+/**
+ * Public shop-standard bend, the same formulas as ShincoFab's worked example
+ * "1.5 mm Sheet, 90 Degree Bend" (https://shincofab.com/sheet-metal-bend-allowance-and-bend-deduction-chart/):
+ * BA = (π/180)·A·(R + K·T), OSSB = tan(A/2)·(R + T), BD = 2·OSSB − BA, flat = L1 + L2 − BD.
+ * A = 90°, R = T = 1.5 mm, K = 0.33, outside flanges 40 mm and 60 mm.
+ * They publish BA 3.134 mm, OSSB 3.000 mm, BD 2.866 mm, flat 97.134 mm.
+ */
 describe('sheet metal bends', () => {
   it('matches the closed-form allowance, setback, deduction, and flat', () => {
     expect(bendAllowance(ANGLE, RADIUS, K, THICKNESS)).toBeCloseTo(BA, 12)
@@ -52,6 +59,35 @@ describe('sheet metal bends', () => {
   it('asks for a wider radius on 6061-T6 than on 5052-H32', () => {
     expect(minInsideRadius('5052-h32', 0.002)).toBeCloseTo(0.002, 8)
     expect(minInsideRadius('6061-t6', 0.002)).toBeCloseTo(0.005, 8)
+  })
+
+  it('matches the published 1.5 mm, 90 degree shop example', () => {
+    const angle = 90
+    const radius = 0.0015
+    const thickness = 0.0015
+    const k = 0.33
+    const ba = bendAllowance(angle, radius, k, thickness)
+    const setback = outsideSetback(angle, radius, thickness)
+    const deduction = bendDeduction(angle, radius, k, thickness)
+    const flat = flatFromOutside(0.04, 0.06, 1, deduction)
+    expect(ba * 1000).toBeCloseTo(3.134, 3)
+    expect(setback * 1000).toBeCloseTo(3, 3)
+    expect(deduction * 1000).toBeCloseTo(2.866, 3)
+    expect(flat * 1000).toBeCloseTo(97.134, 3)
+    const report = buildWorkedReport('sheet', {
+      radius: '1.5 mm',
+      thickness: '1.5 mm',
+      k: '0.33',
+      flangeA: '40 mm',
+      flangeB: '60 mm',
+    })
+    const allowance = report.steps.find((step) => step.name === 'Bend allowance')
+    const length = report.steps.find((step) => step.name === 'Flat length')
+    expect(allowance?.value).toBeCloseTo(ba, 8)
+    expect(allowance?.substituted).toContain('m')
+    expect(allowance?.unit).toBe('m')
+    expect(length?.value).toBeCloseTo(flat, 8)
+    expect(length?.unit).toBe('m')
   })
 
   it('is on the worked report and in search', () => {
