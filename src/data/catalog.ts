@@ -105,6 +105,13 @@ export const CALCULATORS = [
     hidden: false,
   },
   {
+    id: 'sheet',
+    group: 'Structures',
+    title: 'Sheet metal',
+    summary: 'Bend allowance, deduction, flat length, gauges, alloys, and the shop rules for a formed part.',
+    hidden: false,
+  },
+  {
     id: 'beltdrive',
     group: 'Motion',
     title: 'Belt and chain',

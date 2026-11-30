@@ -238,6 +238,18 @@ export const CALC_BRIEFS: Record<string, CalcBrief> = {
     ],
     validation: 'An angle of 0.001 rad at 100 mm of offset contributes 0.1 mm. Shares match t² / Σt².',
   },
+  sheet: {
+    instructions: [
+      'Pick the alloy and enter the angle, inside radius, thickness, and K. Leave K off to use the R/T screening curve.',
+      'Outside flanges are the sharp-corner lengths. The flat is those lengths minus one bend deduction per bend.',
+      'A measured allowance or a measured flat solves K for the press you actually have. Call thickness in millimetres, not a gauge number.',
+    ],
+    reference: [
+      { source: 'BA = θ(π/180)(R + K T). OSSB = tan(θ/2)(R + T). BD = 2·OSSB − BA.' },
+      { source: 'Typical published tempers for 5052-H32, 6061-T6, 304, and 301 half-hard. The cert governs.' },
+    ],
+    validation: 'A 90° bend, R 2 mm, T 1.5 mm, K 0.40, gives BA = (π/2)×2.6 mm and a flat of 50 mm minus the deduction.',
+  },
   beltdrive: {
     instructions: [
       'Pick a timing belt, a V-belt, or a roller chain. Enter the two tooth counts, the driver speed, and the power or the driver torque.',

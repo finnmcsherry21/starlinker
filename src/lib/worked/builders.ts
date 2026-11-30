@@ -31,6 +31,7 @@ import { pressFit } from '@/lib/machine/pressfit'
 import { shaftFatigue } from '@/lib/machine/shaft'
 import { analyzeTrain, TRAIN_PRESETS } from '@/lib/machine/train'
 import { filletShear } from '@/lib/machine/weld'
+import { bendAllowance, bendDeduction, flatFromOutside, minInsideRadius, outsideSetback, sheetMaterial } from '@/lib/machine/sheetmetal'
 import {
   armTorque,
   cabinetRise,
@@ -1367,6 +1368,72 @@ const BUILDERS: Record<CalculatorId, (values: Record<string, string>, ctx: Repor
     const moved = si(values, 'moved', 'time', '6 min') / 60
     const result = smedSplit(internal, external, moved)
     return simpleProduct('smed', 'Changeover', 'saved = moved', 'saved', 'Minutes off the stopped clock', n(result.saved, 'min'), 'min', ['Moving minutes outside does not delete them. It takes them off the stopped clock.'], ['Saved stopped time equals the minutes you marked as movable, when they fit inside the internal pile.'], ctx, result.saved)
+  },
+  sheet: (values, ctx) => {
+    const angleDeg = si(values, 'angle', 'angle', '90 deg') * (180 / Math.PI)
+    const radius = si(values, 'radius', 'length', '2 mm')
+    const thickness = si(values, 'thickness', 'length', '1.5 mm')
+    const k = si(values, 'k', 'dimensionless', '0.4')
+    const flangeA = si(values, 'flangeA', 'length', '20 mm')
+    const flangeB = si(values, 'flangeB', 'length', '30 mm')
+    const bends = Math.round(si(values, 'bends', 'dimensionless', '1'))
+    const ba = bendAllowance(angleDeg, radius, k, thickness)
+    const ossb = outsideSetback(angleDeg, radius, thickness)
+    const bd = bendDeduction(angleDeg, radius, k, thickness)
+    const flat = flatFromOutside(flangeA, flangeB, bends, bd)
+    const material = sheetMaterial(values.material || '5052-h32')
+    const draft = openReport({
+      calculatorId: 'sheet',
+      title: 'Sheet metal',
+      assumptions: [
+        'Bend allowance is the neutral-axis arc. Outside flanges meet at a sharp apex, and the flat subtracts one deduction per bend.',
+        'K is the value you entered. The R/T table is only a starting point until a coupon is bent on the real die.',
+      ],
+      references: ['BA = θ(π/180)(R + K T). OSSB = tan(θ/2)(R + T). BD = 2·OSSB − BA.'],
+    }, ctx)
+    put(draft, values, 'angle', 'Bend angle', 'deg', '90 deg')
+    put(draft, values, 'radius', 'Inside radius', 'mm', '2 mm')
+    put(draft, values, 'thickness', 'Thickness', 'mm', '1.5 mm')
+    put(draft, values, 'k', 'K-factor', '1', '0.4')
+    draft.step({
+      symbol: 'BA',
+      name: 'Bend allowance',
+      latex: String.raw`BA=\theta(\pi/180)(R+KT)`,
+      expr: mul(n((angleDeg * Math.PI) / 180, 'rad'), add(n(radius, 'm'), mul(n(k, '1'), n(thickness, 'm')))),
+      unit: 'm',
+      matches: ba,
+    })
+    draft.step({
+      symbol: 'OSSB',
+      name: 'Outside setback',
+      latex: String.raw`OSSB=\tan(\theta/2)(R+T)`,
+      expr: mul(n(Math.tan(((angleDeg * Math.PI) / 180) / 2), '1'), add(n(radius, 'm'), n(thickness, 'm'))),
+      unit: 'm',
+      matches: ossb,
+    })
+    draft.step({
+      symbol: 'BD',
+      name: 'Bend deduction',
+      latex: String.raw`BD=2\cdot OSSB-BA`,
+      expr: sub(mul(n(2, '1'), n(ossb, 'm')), n(ba, 'm')),
+      unit: 'm',
+      matches: bd,
+    })
+    draft.step({
+      symbol: 'L',
+      name: 'Flat length',
+      latex: String.raw`L=A+B-n\cdot BD`,
+      expr: sub(add(n(flangeA, 'm'), n(flangeB, 'm')), mul(n(bends, '1'), n(bd, 'm'))),
+      unit: 'm',
+      highlight: true,
+      matches: flat,
+    })
+    const minimum = minInsideRadius(material.id, thickness)
+    draft.check({ name: `${material.name} minimum inside radius`, margin: radius / minimum, criterion: `${material.minRadiusOverT}×T`, pass: radius + 1e-12 >= minimum })
+    if ((values.solve ?? 'forward') !== 'forward') {
+      draft.rearranged(String.raw`K=BA/(\theta T)-R/T`)
+    }
+    return draft.finish()
   },
   ppap: (values, ctx) => {
     const ids = ['records', 'change', 'flow', 'fmea', 'plan', 'msa', 'dims', 'certs', 'warrant']
