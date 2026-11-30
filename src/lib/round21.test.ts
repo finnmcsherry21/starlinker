@@ -10,6 +10,8 @@ const pages = [
   { file: 'src/modules/calculators/TrainCalc.tsx', id: 'train', queries: ['gear train', 'gearbox', 'idler'] },
   { file: 'src/modules/calculators/MotorCalc.tsx', id: 'motor', queries: ['motor', 'servo', 'stepper', 'motion profile', 'rms torque', 'inertia ratio'] },
   { file: 'src/modules/calculators/BeltChainCalc.tsx', id: 'beltdrive', queries: ['timing belt', 'roller chain', 'v-belt', 'htd', 'gt2'] },
+  { file: 'src/modules/calculators/SheetCalc.tsx', id: 'sheet', queries: ['sheet metal', 'bend allowance', 'k factor', 'gauge', 'press brake'] },
+  { file: 'src/modules/suppliers/SuppliersTab.tsx', id: 'page-suppliers', queries: ['supplier', 'vendor', 'mcmaster'] },
 ]
 
 describe('newest calculator pages', () => {
@@ -18,7 +20,7 @@ describe('newest calculator pages', () => {
     const notes = new Map(registeredInputs().map((row) => [row.id, row]))
     for (const page of pages) {
       const source = readFileSync(page.file, 'utf8')
-      const found = [...source.matchAll(/fieldNote\("([^"]+)"\)/g)].map((match) => match[1] ?? '')
+      const found = [...source.matchAll(/fieldNote\((['"])([^'"]+)\1\)/g)].map((match) => match[2] ?? '')
       expect(found.length, page.id).toBeGreaterThan(5)
       for (const id of new Set(found)) {
         expect(ids.has(id), `${page.id} ${id}`).toBe(true)

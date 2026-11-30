@@ -65,13 +65,16 @@ export function SuppliersTab() {
 
   return (
     <section className="space-y-5">
-      <div>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
         <p className="text-[11px] font-semibold tracking-[0.16em] text-accent uppercase">This project</p>
         <h1 className="mt-1 text-2xl font-semibold tracking-tight">Supplier guide</h1>
-        <p className="mt-2 max-w-3xl text-sm text-muted">
+        </div>
+        <Button className="print:hidden" variant="secondary" onClick={() => window.print()}>Print</Button>
+      </div>
+      <p className="mt-2 max-w-3xl text-sm text-muted">
           Public catalogs for the parts a machine actually buys. Ratings are editorial guidance as of {SUPPLIER_AS_OF}, not a measured score, and not a statement about which vendors any employer uses. Your overrides stay in this project on this browser.
         </p>
-      </div>
       <details open className="rounded-lg border border-line bg-panel-2/60 px-3 py-2">
         <summary className="cursor-pointer text-sm font-medium">How the ratings are made</summary>
         <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-muted">

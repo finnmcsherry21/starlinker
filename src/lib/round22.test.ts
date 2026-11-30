@@ -50,6 +50,13 @@ describe('belt and chain geometry', () => {
   })
 })
 
+/**
+ * Shigley, Shigley's Mechanical Engineering Design, Chapter 17.
+ * Example 17-4: 10 hp with a 1.3 service factor is 13 hp, and 4.87 hp per belt needs 3 belts.
+ * Example 17-5: 90 hp × 1.3 × 1.5 = 175.5 hp. One strand of No. 140 on 17 teeth at 300 rpm
+ * is the published 72.2 hp, so the 2.5 multi-strand factor (3 strands) is the first that covers it.
+ * A 17/34 chain whose center is 25 pitches calculates to about 75.8 pitches and is bought as 76.
+ */
 describe('Shigley belt and chain sizing arithmetic', () => {
   it('sizes example 17-4 as 3 belts from 10 hp, a 1.3 service factor, and 4.87 hp per belt', () => {
     const design = designPower(10, 1.3)
