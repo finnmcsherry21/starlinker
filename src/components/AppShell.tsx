@@ -13,6 +13,7 @@ import {
   Library,
   ListChecks,
   Store,
+  PanelTop,
   Menu,
   Moon,
   Ruler,
@@ -53,6 +54,7 @@ const GROUPS: Array<{ label: string; items: Array<{ route: Route; label: string;
     label: 'Study',
     items: [
       { route: { name: 'calculators', calc: null, params: {} }, label: 'Calculators', icon: Calculator },
+      { route: { name: 'calculators', calc: 'sheet', params: {} }, label: 'Sheet metal', icon: PanelTop },
       { route: { name: 'equations' }, label: 'Equations', icon: BookOpen },
       { route: { name: 'materials' }, label: 'Materials', icon: Layers },
       { route: { name: 'units' }, label: 'Units', icon: Ruler },
@@ -283,5 +285,7 @@ function NavButton({
 }
 
 function isActive(route: Route, target: Route): boolean {
-  return route.name === target.name
+  if (route.name !== target.name) return false
+  if (target.name === 'calculators' && route.name === 'calculators' && target.calc) return route.calc === target.calc
+  return true
 }

@@ -1075,6 +1075,25 @@ export const EQUATIONS: Equation[] = [
     ],
     rich: { id: 'beltdrive' },
   },
+  {
+    id: 'sheet-bend',
+    topic: 'Structures',
+    title: 'Sheet metal bend allowance',
+    keywords: ['sheet metal', 'bend allowance', 'k factor', 'bend deduction', 'flat pattern'],
+    latex: String.raw`BA=\theta\dfrac{\pi}{180}(R+KT),\qquad BD=2\tan\dfrac{\theta}{2}(R+T)-BA`,
+    variables: [
+      { symbol: 'BA', name: 'Bend allowance', meaning: 'Arc length of the neutral axis.', unit: 'mm' },
+      { symbol: 'θ', name: 'Bend angle', meaning: 'The angle the sheet turns through.', unit: 'deg' },
+      { symbol: 'R', name: 'Inside radius', meaning: 'Radius on the inside of the bend.', unit: 'mm' },
+      { symbol: 'K', name: 'K-factor', meaning: 'Neutral-axis position as a fraction of thickness, from the inside.', unit: '1' },
+      { symbol: 'T', name: 'Thickness', meaning: 'Sheet thickness. Call it in millimetres on the drawing.', unit: 'mm' },
+      { symbol: 'BD', name: 'Bend deduction', meaning: 'Subtracted from the sum of the outside flanges.', unit: 'mm' },
+    ],
+    assumptions: [
+      'Air-bend geometry. A measured coupon on the real die replaces the K you started with.',
+    ],
+    rich: { id: 'sheet' },
+  },
 ]
 
 export const TOPICS = [...new Set(EQUATIONS.map((equation) => equation.topic))]

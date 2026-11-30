@@ -24,6 +24,7 @@ export type SupplierCategory =
   | 'gears'
   | 'stock'
   | 'quotes'
+  | 'sheet'
   | 'sensors'
   | 'cable'
   | 'fixture'
@@ -43,6 +44,7 @@ export const SUPPLIER_CATEGORIES: { id: SupplierCategory; label: string }[] = [
   { id: 'gears', label: 'Gears and gearboxes' },
   { id: 'stock', label: 'Raw stock' },
   { id: 'quotes', label: 'Sheet, CNC, and print quotes' },
+  { id: 'sheet', label: 'Sheet metal' },
   { id: 'sensors', label: 'Sensors and switches' },
   { id: 'cable', label: 'Cable and wire' },
   { id: 'fixture', label: 'Fixture tooling' },
@@ -165,6 +167,12 @@ export const SUPPLIERS: Supplier[] = [
   row({ id: 'professional-plastics', category: 'stock', name: 'Professional Plastics', url: 'https://www.professionalplastics.com/', quality: 4, price: 3, lead: 'days', cad: false, bestFor: 'Acetal, PTFE, PEEK, or a sheet the metal catalog does not stock', notes: 'Plastic distributor. Check the grade against the chemical and the temperature.', rubric: 'Grade names and data sheets. Mid price for engineering plastic.' }),
 
   row({ id: 'sendcutsend', category: 'quotes', name: 'SendCutSend', url: 'https://sendcutsend.com/', quality: 4, price: 2, lead: 'days', cad: false, bestFor: 'A laser-cut sheet-metal part from a DXF, with bending', notes: 'Instant or fast quote on flat and bent parts. Not a precision-machined pocket.', rubric: 'Published materials and a bend guide. Price is the low end for a one-off sheet part. Quality is a production laser shop, not a toolroom.' }),
+  row({ id: 'sendcutsend-sheet', category: 'sheet', name: 'SendCutSend', url: 'https://sendcutsend.com/', quality: 4, price: 2, lead: 'days', cad: false, bestFor: 'Laser-cut and bent sheet with a published material list', notes: 'Flat and formed parts from a DXF. Read their bend rules before you call a radius they will not form.', rubric: 'Public materials and a bend guide. A production laser shop. Price is the low end for a one-off formed part.' }),
+  row({ id: 'oshcut-sheet', category: 'sheet', name: 'OSH Cut', url: 'https://www.oshcut.com/', quality: 4, price: 2, lead: 'days', cad: false, bestFor: 'A flat laser or waterjet blank with a live price', notes: 'Strong on flat cutting. Formed parts are more limited than a brake shop.', rubric: 'Public pricing. Inexpensive flats. Quality is a laser shop with a written spec.' }),
+  row({ id: 'xometry-sheet', category: 'sheet', name: 'Xometry', url: 'https://www.xometry.com/capabilities/', quality: 4, price: 3, lead: 'days', cad: false, bestFor: 'Sheet plus machining when one upload should cover both', notes: 'A network. The tolerance on the quote is the tolerance, not the brochure.', rubric: 'The quote names the process. Quality varies by the shop in the network, so this stays a 4.' }),
+  row({ id: 'protolabs-sheet', category: 'sheet', name: 'Protolabs', url: 'https://www.protolabs.com/', quality: 4, price: 4, lead: 'days', cad: false, bestFor: 'A formed prototype on a short, stated lead time', notes: 'Quick-turn sheet and machining. A simple bracket is often cheaper at a local laser shop.', rubric: 'Documented processes and a fast lead. You pay for the speed.' }),
+  row({ id: 'onlinemetals-sheet', category: 'sheet', name: 'OnlineMetals', url: 'https://www.onlinemetals.com/', quality: 4, price: 3, lead: 'days', cad: false, bestFor: 'A cut blank of 5052, 6061, CRS, or stainless', notes: 'Material, not a brake shop. Ask for the cert if the temper matters.', rubric: 'Alloy and temper are on the page. Small-quantity retail cut. No claim that a particular program buys here.' }),
+  row({ id: 'mcmaster-sheet', category: 'sheet', name: 'McMaster-Carr', url: 'https://www.mcmaster.com/products/raw-materials/', quality: 4, price: 4, lead: 'stock', cad: false, bestFor: 'One sheet or a small blank today', notes: 'Stock aluminum, steel, and stainless. Expensive per kilogram, fast.', rubric: 'Clear alloy callouts and same-day stock. The price is the convenience.' }),
   row({ id: 'xometry', category: 'quotes', name: 'Xometry', url: 'https://www.xometry.com/capabilities/', quality: 4, price: 3, lead: 'days', cad: false, bestFor: 'CNC, sheet, or printing when you want one upload and several processes', notes: 'Network of shops. Read the tolerance they actually quote.', rubric: 'The quote states the process. Quality varies by the shop in the network, so this is a 4, not a 5. Price is mid for a prototype.' }),
   row({ id: 'protolabs', category: 'quotes', name: 'Protolabs', url: 'https://www.protolabs.com/', quality: 4, price: 4, lead: 'days', cad: false, bestFor: 'A machined or molded prototype on a short, predictable lead', notes: 'Their own machines for a lot of the quick-turn work. More expensive than a local shop for a simple plate.', rubric: 'Documented processes and a fast lead. Price is the speed premium.' }),
   row({ id: 'oshcut', category: 'quotes', name: 'OSH Cut', url: 'https://www.oshcut.com/', quality: 4, price: 2, lead: 'days', cad: false, bestFor: 'A laser or waterjet flat part with a live price', notes: 'Flat cutting. Bending is limited compared with SendCutSend.', rubric: 'Public pricing and material list. Inexpensive flat parts. Quality is a laser shop with a clear spec.' }),
