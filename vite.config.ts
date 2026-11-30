@@ -6,8 +6,9 @@ import { viteSingleFile } from 'vite-plugin-singlefile'
 
 const singleFile = process.env.SINGLE_FILE === '1'
 
-export default defineConfig({
-  base: singleFile ? './' : '/',
+export default defineConfig(({ command }) => ({
+  // GitHub Pages serves the project site at /starlinker/. The dev server stays at /.
+  base: singleFile ? './' : command === 'serve' ? '/' : '/starlinker/',
   plugins: [react(), tailwindcss(), singleFile ? viteSingleFile() : null].filter(Boolean) as PluginOption[],
   resolve: {
     alias: {
@@ -19,4 +20,4 @@ export default defineConfig({
     port: 4317,
     strictPort: true,
   },
-})
+}))
