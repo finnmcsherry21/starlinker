@@ -31,6 +31,7 @@ import { pressFit } from '@/lib/machine/pressfit'
 import { shaftFatigue } from '@/lib/machine/shaft'
 import { analyzeTrain, TRAIN_PRESETS } from '@/lib/machine/train'
 import { filletShear } from '@/lib/machine/weld'
+import { teePrying } from '@/lib/joint/prying'
 import { bendAllowance, bendDeduction, flatFromOutside, minInsideRadius, outsideSetback, sheetMaterial } from '@/lib/machine/sheetmetal'
 import {
   armTorque,
@@ -413,6 +414,42 @@ function joint(values: Record<string, string>, ctx: ReportContext): WorkedReport
   if (bolt) {
     draft.check({ name: 'Yield', margin: bolt.yieldFactor, criterion: 'yield factor ≥ 1', pass: bolt.yieldFactor >= 1 })
     draft.check({ name: 'Separation', margin: bolt.separationFactor, criterion: 'separation factor ≥ 1', pass: bolt.separationFactor >= 1 })
+  }
+  if (values['use:tee'] === 'yes') {
+    const boltTension = si(values, 'teeBoltTension', 'force', '40.2 kip')
+    const ultimate = si(values, 'teeFu', 'pressure', '58 ksi')
+    const pitch = si(values, 'teePitch', 'length', '2.90 in')
+    const phi = si(values, 'teePhi', 'dimensionless', '0.90')
+    const prying = teePrying({
+      edge: si(values, 'teeEdge', 'length', '1.43 in'),
+      stem: si(values, 'teeStem', 'length', '3.26 in'),
+      boltDiameter: si(values, 'teeBolt', 'length', '0.875 in'),
+      holeDiameter: si(values, 'teeHole', 'length', '0.9375 in'),
+      pitch,
+      thickness: si(values, 'teeThick', 'length', '0.625 in'),
+      ultimate,
+      boltTension,
+      phi,
+    })
+    draft.step({
+      symbol: 't_c',
+      name: 'Thickness with no prying',
+      latex: String.raw`t_c=\sqrt{4 B_c b'/(\phi p F_u)}`,
+      expr: sqrt(div(mul(n(4, '1'), n(boltTension, 'N'), n(prying.stemPrime, 'm')), mul(n(phi, '1'), n(pitch, 'm'), n(ultimate, 'Pa')))),
+      unit: 'm',
+      matches: prying.criticalThickness,
+      intermediates: [`a′ ${(prying.edgePrime * 1000).toFixed(2)} mm. b′ ${(prying.stemPrime * 1000).toFixed(2)} mm. ρ ${prying.rho.toFixed(3)}. δ ${prying.delta.toFixed(3)}.`],
+    })
+    draft.step({
+      symbol: 'T_c',
+      name: 'Available tension with prying',
+      latex: String.raw`T_c=B_c Q`,
+      expr: mul(n(boltTension, 'N'), n(prying.q, '1')),
+      unit: 'N',
+      highlight: true,
+      matches: prying.available,
+      intermediates: [`α′ ${prying.alpha.toFixed(3)}. Q ${prying.q.toFixed(3)}. Prying force at that limit ${(prying.prying / 1000).toFixed(2)} kN. A slip-critical joint still uses the friction check; prying does not add shear.`],
+    })
   }
   return draft.finish()
 }

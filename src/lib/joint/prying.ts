@@ -1,0 +1,72 @@
+/**
+ * Tee or angle flange prying, AISC Manual Part 9 (LRFD form).
+ * Screening only: φ is the plate-bending factor, not a building-code stamp.
+ * Slip-critical shear stays on the friction check. Prying adds tension.
+ */
+
+export type TeePrying = {
+  edgePrime: number
+  stemPrime: number
+  rho: number
+  delta: number
+  /** Flange thickness that develops the bolt with no prying. */
+  criticalThickness: number
+  /** AISC α′. Above 1, the flange cannot develop the bolt. Below 0, prying is gone. */
+  alpha: number
+  /** Available applied tension / bolt tension before prying. */
+  q: number
+  /** Applied tension the flange can deliver, per bolt. */
+  available: number
+  /** Extra bolt tension at that limit. Zero when the flange is thick enough. */
+  prying: number
+}
+
+export function teePrying(input: {
+  /** Bolt centerline to the edge of the fitting. */
+  edge: number
+  /** Bolt centerline to the face of the stem or web. */
+  stem: number
+  boltDiameter: number
+  holeDiameter: number
+  /** Tributary length per bolt (pitch, or the yield-line length). */
+  pitch: number
+  thickness: number
+  /** Ultimate strength of the fitting. */
+  ultimate: number
+  /** Available bolt tension before prying. AISC calls this Bc. */
+  boltTension: number
+  /** Plate-bending resistance factor. AISC LRFD uses 0.90. */
+  phi: number
+}): TeePrying {
+  const edge = positive('Edge distance', input.edge)
+  const stem = positive('Stem distance', input.stem)
+  const bolt = positive('Bolt diameter', input.boltDiameter)
+  const hole = positive('Hole diameter', input.holeDiameter)
+  const pitch = positive('Tributary length', input.pitch)
+  const thickness = positive('Flange thickness', input.thickness)
+  const ultimate = positive('Fitting ultimate', input.ultimate)
+  const boltTension = positive('Bolt tension', input.boltTension)
+  const phi = positive('Plate factor', input.phi)
+  if (phi > 1) throw new Error('The plate factor φ cannot be above 1.')
+  const edgePrime = Math.min(edge + bolt / 2, 1.25 * stem + bolt / 2)
+  const stemPrime = stem - bolt / 2
+  if (!(stemPrime > 0)) throw new Error('The stem distance has to clear half the bolt diameter.')
+  if (!(edgePrime > 0)) throw new Error('The edge distance has to leave a positive a′.')
+  const rho = stemPrime / edgePrime
+  const delta = 1 - hole / pitch
+  if (!(delta > 0)) throw new Error('The hole is wider than the tributary length, so δ is not positive.')
+  const criticalThickness = Math.sqrt((4 * boltTension * stemPrime) / (phi * pitch * ultimate))
+  const alpha = (((criticalThickness / thickness) ** 2) - 1) / (delta * (1 + rho))
+  let q: number
+  if (alpha < 0) q = 1
+  else if (alpha <= 1) q = (thickness / criticalThickness) ** 2 * (1 + delta * alpha)
+  else q = (thickness / criticalThickness) ** 2 * (1 + delta)
+  const available = boltTension * q
+  const prying = alpha < 0 ? 0 : boltTension - available
+  return { edgePrime, stemPrime, rho, delta, criticalThickness, alpha, q, available, prying }
+}
+
+function positive(name: string, value: number): number {
+  if (!(value > 0) || !Number.isFinite(value)) throw new Error(`${name} must be positive.`)
+  return value
+}

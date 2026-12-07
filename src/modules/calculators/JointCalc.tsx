@@ -15,19 +15,37 @@ import type { ReportDocument } from '@/lib/report'
 import { useApp } from '@/state/useApp'
 import { GRADES } from '@/lib/bolts'
 import { jointSummary, type JointResult } from '@/lib/joint/analyze'
+import { teePrying, type TeePrying } from '@/lib/joint/prying'
 import { compareColumns, compareJointResults } from '@/lib/joint/compare'
 import { INCH_LENGTHS_IN, JOINT_THREADS, METRIC_LENGTHS_MM } from '@/lib/joint/catalog'
 import { ECCENTRIC_EXAMPLE, FATIGUE_EXAMPLE } from '@/lib/joint/example'
 import { jointFromFields } from '@/lib/joint/fromFields'
 import { coordinateError } from '@/lib/joint/pattern'
 import { listRecords, saveRecord, type LibraryRecord } from '@/lib/libraryDb'
-import { attempt } from '@/modules/calculators/read'
+import { attempt, read } from '@/modules/calculators/read'
 import { parseToSi } from '@/lib/units'
 
 export function JointCalc() {
   const { values, set, replace } = useDraft('joint', ECCENTRIC_EXAMPLE)
   const { jointPresets, customFasteners, customMaterials, mutate } = useApp()
   const result = useMemo(() => attempt(() => jointFromFields(values)), [values])
+  const tee = useMemo(() => attempt(() => {
+    if (values['use:tee'] !== 'yes') return null
+    const solved = (values.teeSolve ?? 'forward') === 'thickness'
+    const geometry = {
+      edge: read(values, 'teeEdge', 'length', 'Edge a'),
+      stem: read(values, 'teeStem', 'length', 'Stem b'),
+      boltDiameter: read(values, 'teeBolt', 'length', 'Bolt diameter'),
+      holeDiameter: read(values, 'teeHole', 'length', 'Hole diameter'),
+      pitch: read(values, 'teePitch', 'length', 'Tributary length'),
+      ultimate: read(values, 'teeFu', 'pressure', 'Fitting ultimate'),
+      boltTension: read(values, 'teeBoltTension', 'force', 'Bolt tension'),
+      phi: read(values, 'teePhi', 'dimensionless', 'Plate factor'),
+    }
+    const probe = teePrying({ ...geometry, thickness: solved ? 0.01 : read(values, 'teeThick', 'length', 'Flange thickness') })
+    const thickness = solved ? probe.criticalThickness : read(values, 'teeThick', 'length', 'Flange thickness')
+    return teePrying({ ...geometry, thickness })
+  }), [values])
   const [library, setLibrary] = useState<LibraryRecord[]>([])
   const [notice, setNotice] = useState<string | null>(null)
   const refresh = () => {
@@ -54,7 +72,7 @@ export function JointCalc() {
       assumptions={[
         'First pass in the sense of Shigley Chapter 8, with the VDI 2230 tightening factor and embedding loss, and NASA-STD-5020 margins MS = n/FS − 1.',
         'In-plane shear is the elastic method: primary load shared equally, secondary load M r / Σr². It is not the instantaneous-center method.',
-        'Out-of-plane moment is heel-toe about the centroid. It assumes the joint is still closed. It is not a flange-prying model with an edge fulcrum.',
+        'Out-of-plane moment is heel-toe about the centroid. It assumes the joint is still closed. Flange prying, when you turn it on, is the separate tee or angle check from AISC Manual Part 9.',
         'Member stiffness is a pair of cones that meet at mid-grip. The default half-angle is 30°. No washer means the cone starts at 1.5 diameters.',
         'Scatter is one model. α_A = Fmax/Fmin already includes friction scatter, so a K range is used instead of α_A, not on top of it. Embedding and temperature come after that choice.',
         'Bolt stress uses the maximum preload on the temperature range. Separation and slip use the minimum on that range. The single temperature change is not added as well. Load factors multiply external loads only.',
@@ -63,7 +81,7 @@ export function JointCalc() {
       ]}
       summary={summary}
       inputs={values}
-      results={result.ok ? <Summary result={result.value} /> : <Callout tone="warn">{result.error}</Callout>}
+      results={result.ok ? <Summary result={result.value} prying={tee.ok ? tee.value : null} teeError={tee.ok ? null : tee.error} teeOn={values['use:tee'] === 'yes'} /> : <Callout tone="warn">{result.error}</Callout>}
       footer={
         result.ok ? (
           <div className="space-y-4">
@@ -400,8 +418,53 @@ export function JointCalc() {
             <UnitField label="Moment about x" info={JOINT_TIP.prying} dimension="torque" value={values.momentX} onChange={(value) => set('momentX', value)} signed disabled={!known('prying')} hint="Positive tensions bolts at +y." />
             <UnitField label="Moment about y" info={JOINT_TIP.prying} dimension="torque" value={values.momentY} onChange={(value) => set('momentY', value)} signed disabled={!known('prying')} hint="Positive tensions bolts at +x." />
           </div>
-          {known('prying') ? null : <p className="text-xs text-muted">Prying: Not evaluated (input off).</p>}
+          {known('prying') ? null : <p className="text-xs text-muted">Out-of-plane moment: Not evaluated (input off).</p>}
         </KnownSwitch>
+        <KnownSwitch on={values['use:tee'] === 'yes'} onChange={(on) => set('use:tee', on ? 'yes' : 'no')}>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <SelectField info={fieldNote("jointpry.0")} label="Prying result" value={values.teeSolve ?? 'forward'} onChange={(value) => set('teeSolve', value)} disabled={values['use:tee'] !== 'yes'}>
+              <option value="forward">Available tension, from this flange</option>
+              <option value="thickness">Thickness with no prying</option>
+            </SelectField>
+            <UnitField info={fieldNote("jointpry.1")} label="Edge a" dimension="length" value={values.teeEdge ?? '1.43 in'} onChange={(value) => set('teeEdge', value)} disabled={values['use:tee'] !== 'yes'} />
+            <UnitField info={fieldNote("jointpry.2")} label="Stem b" dimension="length" value={values.teeStem ?? '3.26 in'} onChange={(value) => set('teeStem', value)} disabled={values['use:tee'] !== 'yes'} />
+            <UnitField info={fieldNote("jointpry.3")} label="Bolt diameter" dimension="length" value={values.teeBolt ?? '0.875 in'} onChange={(value) => set('teeBolt', value)} disabled={values['use:tee'] !== 'yes'} />
+            <UnitField info={fieldNote("jointpry.4")} label="Hole diameter" dimension="length" value={values.teeHole ?? '0.9375 in'} onChange={(value) => set('teeHole', value)} disabled={values['use:tee'] !== 'yes'} />
+            <UnitField info={fieldNote("jointpry.5")} label="Tributary length" dimension="length" value={values.teePitch ?? '2.90 in'} onChange={(value) => set('teePitch', value)} disabled={values['use:tee'] !== 'yes'} />
+            <UnitField info={fieldNote("jointpry.6")} label="Flange thickness" dimension="length" value={values.teeThick ?? '0.625 in'} onChange={(value) => set('teeThick', value)} disabled={values['use:tee'] !== 'yes' || (values.teeSolve ?? 'forward') === 'thickness'} />
+            <UnitField info={fieldNote("jointpry.7")} label="Fitting ultimate" dimension="pressure" value={values.teeFu ?? '58 ksi'} onChange={(value) => set('teeFu', value)} disabled={values['use:tee'] !== 'yes'} />
+            <UnitField info={fieldNote("jointpry.8")} label="Bolt tension Bc" dimension="force" value={values.teeBoltTension ?? '40.2 kip'} onChange={(value) => set('teeBoltTension', value)} disabled={values['use:tee'] !== 'yes'} />
+            <UnitField info={fieldNote("jointpry.9")} label="Plate factor φ" dimension="dimensionless" value={values.teePhi ?? '0.90'} onChange={(value) => set('teePhi', value)} disabled={values['use:tee'] !== 'yes'} />
+          </div>
+          {values['use:tee'] === 'yes' ? null : <p className="text-xs text-muted">Flange prying: Not evaluated (input off). Combined shear and tension still use the distortion-energy check.</p>}
+        </KnownSwitch>
+        <table className="w-full text-sm">
+          <caption className="mb-1 text-left text-[11px] font-semibold tracking-[0.14em] text-muted uppercase">Prying symbols</caption>
+          <thead>
+            <tr className="text-left text-[11px] tracking-wide text-muted uppercase">
+              <th className="py-1 pr-3 font-medium">Symbol</th>
+              <th className="py-1 pr-3 font-medium">Name</th>
+              <th className="py-1 pr-3 font-medium">Meaning</th>
+              <th className="py-1 font-medium">SI units</th>
+            </tr>
+          </thead>
+          <tbody>
+            {[
+              ['a′', 'Edge lever', 'Bolt centerline to the fitting edge, plus half a bolt diameter, and not more than 1.25b plus that half diameter.', 'mm'],
+              ['b′', 'Stem lever', 'Bolt centerline to the stem face, minus half a bolt diameter.', 'mm'],
+              ['δ', 'Hole factor', '1 − hole diameter / tributary length.', '1'],
+              ['tc', 'No-prying thickness', 'Flange thickness that develops Bc with Q = 1.', 'mm'],
+              ['Q', 'Prying factor', 'Available applied tension divided by Bc. 1 means the flange does not pry.', '1'],
+            ].map((row) => (
+              <tr key={row[0]} className="border-t border-line">
+                <td className="py-1.5 pr-3">{row[0]}</td>
+                <td className="py-1.5 pr-3">{row[1]}</td>
+                <td className="py-1.5 pr-3 text-muted">{row[2]}</td>
+                <td className="py-1.5">{row[3]}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
         <UnitField label="Limit load factor" info={JOINT_TIP.load} dimension="dimensionless" value={values.limitFactor} onChange={(value) => set('limitFactor', value)} minimum={0} hint="Yield, separation, slip, fatigue, and bearing." />
         <UnitField label="Ultimate load factor" info={JOINT_TIP.load} dimension="dimensionless" value={values.ultimateFactor} onChange={(value) => set('ultimateFactor', value)} minimum={0} hint="Ultimate and thread stripping." />
       </div>
@@ -532,7 +595,7 @@ export function JointCalc() {
   )
 }
 
-function Summary({ result }: { result: JointResult }) {
+function Summary({ result, prying, teeError, teeOn }: { result: JointResult; prying: TeePrying | null; teeError: string | null; teeOn: boolean }) {
   const bolt = result.bolts.find((entry) => entry.critical)
   const dfm = result.warnings.filter((warning) => warning.startsWith('DFM'))
   return (
@@ -544,7 +607,15 @@ function Summary({ result }: { result: JointResult }) {
       <Quantity label="Nominal preload" value={result.preloadNominal} dimension="force" />
       <Quantity label="Minimum preload" value={result.preloadMin} dimension="force" note="Separation and slip" />
       <Quantity label="Maximum preload" value={result.preloadMax} dimension="force" note="Bolt stress" />
-      <p className="text-xs text-muted">{result.interaction}</p>
+      <p className="text-xs text-muted">{result.interaction} Shear plus tension is that check. A slip-critical joint still has to pass the friction slip factor; prying does not add shear.</p>
+      {teeOn && prying ? (
+        <>
+          <Quantity label="Available tension with prying" value={prying.available} dimension="force" note={`Q ${prying.q.toFixed(3)}`} />
+          <Quantity label="Prying force at that limit" value={prying.prying} dimension="force" />
+          <Quantity label="Thickness with no prying" value={prying.criticalThickness} dimension="length" note={`α′ ${prying.alpha.toFixed(2)}`} />
+        </>
+      ) : null}
+      {teeOn && teeError ? <Callout tone="warn">{teeError}</Callout> : null}
       {result.dowel ? (
         <>
           <Quantity label="Dowel shear" value={result.dowel.shearStress} dimension="pressure" note={`n ${cell(result.dowel.shearFactor)} on 0.577 Sy`} />

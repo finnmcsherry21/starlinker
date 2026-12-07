@@ -607,6 +607,17 @@ put('Hole to the edge', 'The closest distance from a hole to a free edge. About 
 put('Shortest flange', 'The shortest outside flange you plan to form. It has to reach past the die, about 4 thicknesses plus the inside radius.', 'mm', '12 mm on the example. Under about 8 mm the die will not hold it.', 'sheet')
 put('V-die opening', 'The width of the press-brake vee. Air bending usually sits between 6 and 12 thicknesses. The inside radius is then about 0.16 times that opening for mild steel.', 'mm', '12 mm is 8 times 1.5 mm, the middle of the band.', 'sheet')
 
+put('Prying check', 'Available tension after flange prying, or the thickness that removes prying. Off, and the joint uses the shear-tension check it already has.', 'n/a', 'Turn it on for a tee or an angle flange. Leave it off for a through-bolted lap.', 'thread')
+put('Fitting edge a', 'Distance from the bolt centerline to the edge of the tee or angle, the lever arm on the prying side.', 'mm', 'AISC’s double-angle example uses about 36 mm (1.43 in).', 'offset')
+put('Stem distance b', 'Distance from the bolt centerline to the face of the stem or the web. The load is applied there.', 'mm', 'The same example uses about 83 mm (3.26 in).', 'offset')
+put('Prying bolt diameter', 'Nominal bolt diameter. It shifts the lever arms to a′ and b′ by half a diameter.', 'mm', '7/8 in is 22.2 mm, the bolt in that AISC example.', 'thread')
+put('Prying hole diameter', 'Hole diameter in the flange. It reduces the tributary length through δ = 1 − d′/p.', 'mm', 'About 23.8 mm (15/16 in) in the published example.', 'thread')
+put('Tributary length', 'Length of flange that belongs to one bolt. Use the pitch when the bolts are in a row.', 'mm', 'The example uses 2.90 in, about 74 mm.', 'sheet')
+put('Flange thickness', 'Thickness of the tee flange or the angle leg that pries.', 'mm', '5/8 in is 15.9 mm in the AISC example. Thicker than tc and prying drops out.', 'sheet')
+put('Fitting ultimate', 'Ultimate tensile strength of the flange material, Fu in the AISC thickness formula.', 'MPa', 'A36 is 400 MPa (58 ksi).', 'generic')
+put('Bolt tension before prying', 'Available tension of one bolt before the flange adds prying. AISC calls this Bc.', 'N', 'The example uses 40.2 kip, about 179 kN, the LRFD tension of one bolt.', 'preload')
+put('Plate factor', 'AISC’s φ on plate bending. The Manual’s LRFD prying equations use 0.90. This is not a Shigley factor of safety.', '1', '0.90 for the published LRFD check. Use 1 only if you are comparing nominal strength.', 'generic')
+
 put('Input speed', 'How fast the first gear turns. Every later speed is this times the tooth ratios along the train.', 'rpm', '1500 rpm is a common motor speed for a small reducer. Enter rpm or rad/s.', 'motor')
 put('Train load from', 'Whether the input is a shaft torque or a shaft power. Power is torque times angular speed, so either one sets the other.', 'n/a', 'Torque makes the ratio easy to see. Power is what a motor nameplate gives you.', 'gear')
 put('Input power', 'Power into the first shaft. The output power is this times the efficiency of every external mesh.', 'W', '1.57 kW is 10 N·m at 1500 rpm. A small gearmotor is often near that.', 'motor')
