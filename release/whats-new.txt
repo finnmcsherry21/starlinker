@@ -1,1 +1,1 @@
-Sheet metal and belt/chain consistency pass: cited shop and Shigley worked examples, field-registry search checks, and a Print button on the supplier guide.
+Bolted joint: tee and angle flange prying from AISC Manual Part 9, checked against the published 8.80 kip example.
