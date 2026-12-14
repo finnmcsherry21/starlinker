@@ -5,6 +5,7 @@ import { taktAndOee } from '@/lib/oee'
 import { projectProgress } from '@/lib/progress'
 import { compareJointResults } from '@/lib/joint/compare'
 import { jointFromFields } from '@/lib/joint/fromFields'
+import { pryingReportLines } from '@/lib/joint/prying'
 import type { BoltFigure, ReportDocument, ReportSection } from '@/lib/report'
 import { measuredCpk } from '@/lib/machine/studyLink'
 import { traceStack } from '@/lib/machine/trace'
@@ -181,7 +182,10 @@ export function buildReport(state: Persisted, projectId: string, flags: ReportFl
     })
   }
   if (flags.joints) {
-    const saved = (state.jointPresets ?? []).map((preset) => `${preset.name}: ${preset.summary || 'inputs saved'}`)
+    const saved = (state.jointPresets ?? []).flatMap((preset) => [
+      `${preset.name}: ${preset.summary || 'inputs saved'}`,
+      ...pryingReportLines(preset.inputs),
+    ])
     const body = [...saved, ...joints]
     sections.push({
       id: 'joints',
