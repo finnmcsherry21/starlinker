@@ -1,1 +1,1 @@
-Bolted joint: tee and angle flange prying from AISC Manual Part 9, checked against the published 8.80 kip example.
+Bolted joint reports now include flange prying: available tension, the Q factor, and the thickness that needs no prying, with the thin, thick, and limit cases covered by tests.

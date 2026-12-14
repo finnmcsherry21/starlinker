@@ -1,3 +1,6 @@
+import { sig } from '@/lib/format'
+import { parseToSi, type Dimension } from '@/lib/units'
+
 /**
  * Tee or angle flange prying, AISC Manual Part 9 (LRFD form).
  * Screening only: φ is the plate-bending factor, not a building-code stamp.
@@ -64,6 +67,37 @@ export function teePrying(input: {
   const available = boltTension * q
   const prying = alpha < 0 ? 0 : boltTension - available
   return { edgePrime, stemPrime, rho, delta, criticalThickness, alpha, q, available, prying }
+}
+
+/** Lines for the project report and its print/PDF. Empty when flange prying is off. */
+export function pryingReportLines(inputs: Record<string, string>): string[] {
+  if (inputs['use:tee'] !== 'yes') return []
+  try {
+    const num = (key: string, dimension: Dimension) => parseToSi(inputs[key] ?? '', dimension).si
+    const boltTension = num('teeBoltTension', 'force')
+    const ultimate = num('teeFu', 'pressure')
+    const pitch = num('teePitch', 'length')
+    const phi = num('teePhi', 'dimensionless')
+    const result = teePrying({
+      edge: num('teeEdge', 'length'),
+      stem: num('teeStem', 'length'),
+      boltDiameter: num('teeBolt', 'length'),
+      holeDiameter: num('teeHole', 'length'),
+      pitch,
+      thickness: num('teeThick', 'length'),
+      ultimate,
+      boltTension,
+      phi,
+    })
+    return [
+      `No-prying thickness t_c = sqrt(4 × ${sig(boltTension, 4)} N × ${sig(result.stemPrime, 4)} m / (${sig(phi, 4)} × ${sig(pitch, 4)} m × ${sig(ultimate, 4)} Pa)) = ${sig(result.criticalThickness * 1000, 4)} mm.`,
+      `Prying factor Q = ${sig(result.q, 4)}. α′ = ${sig(result.alpha, 4)}.`,
+      `Available tension with prying T_c = B_c × Q = ${sig(boltTension, 4)} N × ${sig(result.q, 4)} = ${sig(result.available, 4)} N.`,
+      `Prying force at that limit = ${sig(result.prying, 4)} N.`,
+    ]
+  } catch (error) {
+    return [`Flange prying: ${error instanceof Error ? error.message : 'incomplete'}`]
+  }
 }
 
 function positive(name: string, value: number): number {
